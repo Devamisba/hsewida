@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Lock, XCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock, Lock, XCircle, ShieldCheck, Check, X, Minus } from "lucide-react";
 import { cn, formatPermitStatus, parseLocalDate } from "@/lib/utils";
 
 interface ApprovalRecord {
@@ -257,7 +257,7 @@ export function ApprovalWorkflowStepper({
                       isRejectedHalted && "bg-slate-200 text-slate-400"
                     )}
                   >
-                    {isPassed ? "✓" : isRejectedCurrent ? "✕" : isRejectedHalted ? "–" : step.stepNumber}
+                    {isPassed ? <Check size={14} strokeWidth={2.5} /> : isRejectedCurrent ? <X size={14} strokeWidth={2.5} /> : isRejectedHalted ? <Minus size={14} strokeWidth={2.5} /> : step.stepNumber}
                   </span>
 
                   {isPassed && (
@@ -318,12 +318,12 @@ export function ApprovalWorkflowStepper({
               <div className="mt-3 pt-2 border-t border-black/5 text-[10px]">
                 {isPassed ? (
                   <span className="text-emerald-700 font-medium block truncate">
-                    ✓ {audit?.user?.name || "Tervalidasi"}
+                    {audit?.user?.name || "Tervalidasi"}
                     {audit?.action_date && ` • ${formatApprovalDate(audit.action_date)}`}
                   </span>
                 ) : isRejectedCurrent ? (
-                  <span className="text-rose-700 font-semibold block truncate" title={`✕ Ditolak oleh ${rejectUserName}`}>
-                    ✕ Ditolak oleh {rejectUserName}
+                  <span className="text-rose-700 font-semibold block truncate" title={`Ditolak oleh ${rejectUserName}`}>
+                    Ditolak oleh {rejectUserName}
                     {rejectDateFormatted && ` • ${rejectDateFormatted}`}
                   </span>
                 ) : isRejectedHalted ? (

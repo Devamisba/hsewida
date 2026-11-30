@@ -150,7 +150,7 @@ export default function DashboardGAPage() {
                           <td className="px-4 py-3">
                             <div className="font-bold text-gray-900">{req.id}</div>
                             <div className="text-gray-500 mt-0.5">{req.jenis}</div>
-                            <span className="inline-block mt-1 bg-success-container text-on-success-container text-[10px] px-2 py-0.5 rounded-full font-bold uppercase">✓ {req.statusHSE || 'Lolos HSE'}</span>
+                            <span className="inline-block mt-1 bg-success-container text-on-success-container text-[10px] px-2 py-0.5 rounded-full font-bold uppercase">{req.statusHSE || 'Lolos HSE'}</span>
                           </td>
                           <td className="px-4 py-3 text-gray-700">
                             <div>{req.kontraktor}</div>

@@ -266,7 +266,7 @@ export function Step2PermitType({ data, updateData }: { data: any, updateData: a
                   Required PPE / APD (Master Data)
                 </h4>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  💡 APD wajib otomatis tercentang sesuai kategori izin kerja. Anda tetap dapat menambah atau menyesuaikan APD lainnya.
+                  APD wajib otomatis tercentang sesuai kategori izin kerja. Anda tetap dapat menambah atau menyesuaikan APD lainnya.
                 </p>
               </div>
               {data.permitTypes?.length > 0 && (

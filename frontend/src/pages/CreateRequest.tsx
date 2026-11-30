@@ -5,7 +5,7 @@ import { Step2PermitType } from "@/components/wizard/Step2PermitType";
 import { Step3TenagaKerja } from "@/components/wizard/Step3TenagaKerja";
 import { Step4JSA } from "@/components/wizard/Step4JSA";
 import { api } from "@/services/api";
-import { CheckCircle, AlertCircle, CalendarPlus, RotateCcw } from "lucide-react";
+import { CheckCircle, AlertCircle, CalendarPlus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useLocation } from "react-router-dom";
 import { format, addDays } from "date-fns";
@@ -567,10 +567,11 @@ export default function CreateRequestPage() {
               <button 
                 type="button" 
                 onClick={() => setSubmitError("")} 
-                className="text-red-500 hover:text-red-800 text-xs font-bold px-2 py-1 rounded-md hover:bg-red-100 transition-colors cursor-pointer shrink-0"
+                className="text-red-500 hover:text-red-800 p-1.5 rounded-md hover:bg-red-100 transition-colors cursor-pointer shrink-0"
                 title="Tutup pesan"
+                aria-label="Tutup pesan"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
           )}

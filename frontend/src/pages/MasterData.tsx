@@ -31,7 +31,6 @@ import {
   Image as ImageIcon,
   UploadCloud,
   Lock,
-  Sparkles,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -966,7 +965,7 @@ export default function MasterDataPage() {
                   activeTab === "branding" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                <Sparkles size={18} /> Branding & Tampilan Login
+                <ImageIcon size={18} /> Branding & Tampilan Login
               </button>
               <button
                 onClick={() => setActiveTab("checklists")}
@@ -2099,7 +2098,7 @@ export default function MasterDataPage() {
               <div className="p-5 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-blue-50 border border-blue-200 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xs">
                 <div className="flex items-center gap-3.5">
                   <div className="p-3 bg-white text-blue-600 rounded-xl shadow-xs border border-blue-100 shrink-0">
-                    <Sparkles size={24} className="text-amber-500" />
+                    <ImageIcon size={24} className="text-blue-600" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">Pengaturan Logo Perusahaan, Teks & Foto Halaman Login</h4>
@@ -2113,7 +2112,7 @@ export default function MasterDataPage() {
                   onClick={() => setActiveTab("branding")}
                   className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0 flex items-center gap-2"
                 >
-                  <Sparkles size={15} className="text-amber-300" />
+                  <ImageIcon size={15} className="text-blue-100" />
                   <span>Buka Tab Branding & Tampilan Login</span>
                 </button>
               </div>
@@ -2140,7 +2139,7 @@ export default function MasterDataPage() {
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className="p-3 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl shadow-md">
-                    <Sparkles size={24} className="text-amber-300" />
+                    <ImageIcon size={24} className="text-white" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -2167,7 +2166,7 @@ export default function MasterDataPage() {
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 bg-blue-50 text-blue-700 rounded-xl border border-blue-100">
-                      <Sparkles size={22} className="text-blue-600" />
+                      <ImageIcon size={22} className="text-blue-600" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -2621,7 +2620,7 @@ export default function MasterDataPage() {
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold text-emerald-800 bg-white/80 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0 self-start sm:self-auto">
-                      💡 Status aktif otomatis tayang di form scan petugas
+                      Status aktif otomatis tayang di form scan petugas
                     </span>
                   </div>
                 );
@@ -2700,7 +2699,7 @@ export default function MasterDataPage() {
                             <td className="py-3 px-4 text-center">
                               {item.is_critical ? (
                                 <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded-full">
-                                  ⚠️ Kritis
+                                  Kritis
                                 </span>
                               ) : (
                                 <span className="inline-block text-[10px] font-semibold px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full">
@@ -2719,7 +2718,7 @@ export default function MasterDataPage() {
                                 }`}
                                 title="Klik untuk mengubah status aktif/non-aktif"
                               >
-                                {item.is_active ? "✓ Aktif" : "Non-aktif"}
+                                {item.is_active ? "Aktif" : "Non-aktif"}
                               </button>
                             </td>
                             <td className="py-3 px-4 text-right">

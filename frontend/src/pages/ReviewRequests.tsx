@@ -419,7 +419,7 @@ export default function ReviewRequestsPage() {
                               </span>
                               {req.hasActiveChild && (
                                 <span className="text-[10px] text-blue-600 font-medium">
-                                  ✓ Dilanjutkan ke Fase berikutnya
+                                  Dilanjutkan ke Fase berikutnya
                                 </span>
                               )}
                             </div>

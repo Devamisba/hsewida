@@ -17,8 +17,7 @@ import {
   ArrowUpDown,
   QrCode,
   FileSpreadsheet,
-  Navigation,
-  Sparkles
+  Navigation
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -944,7 +943,7 @@ export function InspectionDataTable({
                         ))}
                         <div>
                           <div className="flex items-center gap-1 text-[10px] font-bold text-purple-800">
-                            <Sparkles size={11} />
+                            <ShieldCheck size={11} />
                             Foto Realtime Terverifikasi
                           </div>
                           <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1 mt-0.5">
@@ -1130,15 +1129,18 @@ export function InspectionDataTable({
                 {/* Watermark Card Overlay at Bottom */}
                 <div className="absolute bottom-2 left-2 right-2 sm:left-4 sm:right-4 bg-black/80 backdrop-blur-md p-2.5 rounded-xl border border-white/10 text-white text-[10px] space-y-0.5 shadow-lg">
                   <div className="flex items-center justify-between font-bold text-amber-400">
-                    <span>🏢 PT WIDATRA BHAKTI — KAWASAN PABRIK</span>
-                    <span className="text-emerald-400">🟢 GEOFENCE VALID</span>
+                    <span>PT WIDATRA BHAKTI — KAWASAN PABRIK</span>
+                    <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      GEOFENCE VALID
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between text-slate-300 gap-x-3">
-                    <span>🕒 Waktu Potret: {formatDateTime(activePhotoMeta?.inspection_date || new Date().toISOString())}</span>
-                    <span className="font-mono text-cyan-300">📍 GPS: {activePhotoMeta?.gps_coordinates || "-7.644263, 112.694194"} (±3m)</span>
+                    <span>Waktu Potret: {formatDateTime(activePhotoMeta?.inspection_date || new Date().toISOString())}</span>
+                    <span className="font-mono text-cyan-300">GPS: {activePhotoMeta?.gps_coordinates || "-7.644263, 112.694194"} (±3m)</span>
                   </div>
                   <div className="text-slate-400">
-                    🏷️ Unit: {activePhotoMeta?.facility_code || "-"} ({activePhotoMeta?.area_zone || "Area Pabrik"}) | Petugas: {activePhotoMeta?.inspector_name || "Tim Pengecekan"}
+                    Unit: {activePhotoMeta?.facility_code || "-"} ({activePhotoMeta?.area_zone || "Area Pabrik"}) | Petugas: {activePhotoMeta?.inspector_name || "Tim Pengecekan"}
                   </div>
                 </div>
               </div>

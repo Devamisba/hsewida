@@ -590,15 +590,15 @@ export default function AparScanPage() {
 
       ctx.fillStyle = "#fbbf24"; // Gold Amber
       ctx.font = `bold ${fontSizePrimary}px sans-serif`;
-      ctx.fillText(`🏢 ${PLANT_CENTER.name.toUpperCase()}`, 20, height - bannerHeight + fontSizePrimary + 12);
+      ctx.fillText(PLANT_CENTER.name.toUpperCase(), 20, height - bannerHeight + fontSizePrimary + 12);
 
       ctx.fillStyle = "#ffffff";
       ctx.font = `600 ${fontSizeSecondary}px sans-serif`;
-      ctx.fillText(`🕒 ${dateStr}  |  📍 GPS: ${latStr}, ${lngStr} (${accStr})`, 20, height - bannerHeight + fontSizePrimary + fontSizeSecondary + 20);
+      ctx.fillText(`${dateStr}  |  GPS: ${latStr}, ${lngStr} (${accStr})`, 20, height - bannerHeight + fontSizePrimary + fontSizeSecondary + 20);
 
       ctx.fillStyle = "#67e8f9"; // Cyan
       ctx.font = `500 ${fontSizeSecondary}px monospace`;
-      ctx.fillText(`🏷️ Unit: ${facility?.code || code} (${categoryConfig.badge} - ${facility?.area_zone || "Area Pabrik"})  |  📸 REALTIME CAMERA AUDIT`, 20, height - bannerHeight + fontSizePrimary + (fontSizeSecondary * 2) + 28);
+      ctx.fillText(`Unit: ${facility?.code || code} (${categoryConfig.badge} - ${facility?.area_zone || "Area Pabrik"})  |  REALTIME CAMERA AUDIT`, 20, height - bannerHeight + fontSizePrimary + (fontSizeSecondary * 2) + 28);
 
       const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
       setCapturedPhoto(dataUrl);

@@ -20,8 +20,8 @@ import {
   ArrowRight,
   Activity,
   Layers,
-  Sparkles,
-  Loader2
+  Loader2,
+  Circle
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { cn, formatDateDDMMYY } from "@/lib/utils";
@@ -511,27 +511,27 @@ export default function DashboardHSEPage() {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🧯 APAR</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Flame size={13} className="text-slate-500" /> APAR</span>
                     <span className="font-bold text-gray-900">{monitoring.aparCount || 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🚒 Hydrant</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Droplet size={13} className="text-slate-500" /> Hydrant</span>
                     <span className="font-bold text-gray-900">{monitoring.hydrantCount || 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🩹 Kotak P3K</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Cross size={13} className="text-slate-500" /> Kotak P3K</span>
                     <span className="font-bold text-gray-900">{monitoring.p3kCount || 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🚪 Exit Door</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><DoorOpen size={13} className="text-slate-500" /> Exit Door</span>
                     <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.round(monitoring.otherCount / 3) : 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🪞 Cermin</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Circle size={13} className="text-slate-500" /> Cermin</span>
                     <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.round(monitoring.otherCount / 3) : 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700">🚩 Assembly</span>
+                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><MapPin size={13} className="text-slate-500" /> Assembly</span>
                     <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.max(1, Math.round(monitoring.otherCount / 3)) : 0}</span>
                   </div>
                 </div>
@@ -551,7 +551,7 @@ export default function DashboardHSEPage() {
                     className="w-full flex items-center justify-between p-2.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold text-xs transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Sparkles size={14} className="text-amber-500" /> Antrean Refill APAR
+                      <Flame size={14} className="text-amber-600" /> Antrean Refill APAR
                     </span>
                     <ArrowRight size={14} />
                   </button>

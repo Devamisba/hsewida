@@ -500,9 +500,10 @@ export default function MyRequestsPage() {
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer p-0.5"
+                      aria-label="Hapus pencarian"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
                     >
-                      ✕
+                      <X size={14} />
                     </button>
                   )}
                 </div>
@@ -583,7 +584,7 @@ export default function MyRequestsPage() {
                               </span>
                               {req.hasActiveChild && (
                                 <span className="text-[9px] text-blue-600 font-medium">
-                                  ✓ Dilanjutkan ke Fase berikutnya
+                                  Dilanjutkan ke Fase berikutnya
                                 </span>
                               )}
                             </div>
@@ -716,7 +717,7 @@ export default function MyRequestsPage() {
                           </span>
                           {req.hasActiveChild && (
                             <span className="text-[9px] text-blue-600 font-medium">
-                              ✓ Dilanjutkan ke Fase berikutnya
+                              Dilanjutkan ke Fase berikutnya
                             </span>
                           )}
                         </div>

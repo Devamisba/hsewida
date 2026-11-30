@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Users, Plus, Trash2, UploadCloud, CheckCircle2, Eye, X, Image as ImageIcon } from "lucide-react";
+import { Users, Plus, Trash2, UploadCloud, CheckCircle2, Eye, X, Image as ImageIcon, Info } from "lucide-react";
 
 export function Step3TenagaKerja({ data, updateData }: { data: any, updateData: any }) {
   const [previewModalImg, setPreviewModalImg] = useState<string | null>(null);
@@ -404,7 +404,7 @@ export function Step3TenagaKerja({ data, updateData }: { data: any, updateData: 
       {/* Bottom Information & Add Worker Button */}
       <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600 bg-blue-50/50 p-4 rounded-xl border border-blue-200">
         <div className="flex items-center gap-2">
-          <span className="text-base">ℹ️</span>
+          <Info size={16} className="text-blue-600 shrink-0" />
           <span>
             Baris data pekerja dibuat otomatis sesuai <strong>Total Tenaga Kerja ({data.pekerja?.length || 0} Orang)</strong>.
           </span>

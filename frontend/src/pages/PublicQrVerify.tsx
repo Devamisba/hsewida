@@ -366,7 +366,7 @@ export default function PublicQrVerifyPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {data.permit_types.map((pt: string, i: number) => (
                           <span key={i} className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded text-[11px] font-medium">
-                            ✓ {pt}
+                            {pt}
                           </span>
                         ))}
                       </div>

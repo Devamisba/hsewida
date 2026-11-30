@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Eye, EyeOff, Sparkles, X } from "lucide-react";
+import { Eye, EyeOff, KeyRound, X } from "lucide-react";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3Loader } from "@/components/K3Loader";
@@ -324,7 +324,7 @@ export default function LoginPage() {
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-[11px] font-medium shadow-md backdrop-blur-sm transition cursor-pointer"
             title="Pilih akun demo cepat"
           >
-            <Sparkles size={12} className="text-amber-300" />
+            <KeyRound size={12} className="text-slate-300" />
             <span>Demo Akun</span>
           </button>
         ) : (
