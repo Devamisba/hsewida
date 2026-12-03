@@ -108,19 +108,7 @@ class RolePermissionController extends Controller
             'permission_ids.*' => 'exists:permissions,id',
         ]);
 
-        $permissionIds = $validated['permission_ids'];
-
-        // Anti-lockout: admin retains RBAC management permissions
-        if ($role->code === 'admin') {
-            $criticalRbacIds = Permission::whereIn('code', [
-                'rbac.roles.view',
-                'rbac.roles.manage',
-                'rbac.users.view',
-            ])->pluck('id')->all();
-            $permissionIds = array_values(array_unique(array_merge($permissionIds, $criticalRbacIds)));
-        }
-
-        $role->permissions()->sync($permissionIds);
+        $role->permissions()->sync($validated['permission_ids']);
 
         return response()->json([
             'success' => true,
@@ -136,7 +124,7 @@ class RolePermissionController extends Controller
     {
         $role = Role::withCount('users')->findOrFail($id);
 
-        $systemRoles = ['pemohon', 'pic_vendor', 'hse', 'pic_k3', 'ga_dept_head', 'ga_div_head', 'admin'];
+        $systemRoles = ['pemohon', 'pic_vendor', 'hse', 'ga_dept_head', 'ga_div_head', 'admin'];
         if (in_array($role->code, $systemRoles)) {
             return response()->json([
                 'success' => false,

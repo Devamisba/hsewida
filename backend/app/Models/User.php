@@ -57,8 +57,6 @@ class User extends Authenticatable
 
     public function hasPermission(string $permissionCode): bool
     {
-        $this->loadMissing('role.permissions');
-
         if (!$this->role) {
             return false;
         }
@@ -68,28 +66,6 @@ class User extends Authenticatable
         }
 
         return $this->role->permissions->contains('code', $permissionCode);
-    }
-
-    public function hasAnyPermission(array $permissionCodes): bool
-    {
-        $this->loadMissing('role.permissions');
-
-        if (!$this->role) {
-            return false;
-        }
-
-        if ($this->role->code === 'admin') {
-            return true;
-        }
-
-        $owned = $this->role->permissions->pluck('code')->all();
-        foreach ($permissionCodes as $code) {
-            if (in_array($code, $owned, true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public function hasRole(string|array $roles): bool

@@ -142,31 +142,8 @@ const CHECKLIST_CATEGORIES = [
 type MainTab = "users_roles" | "permit_types" | "ppe" | "workflow" | "locations_vendors" | "policy_settings" | "branding" | "checklists";
 
 export default function MasterDataPage() {
-  const canTabUsersRoles = auth.hasAnyPermission(["rbac.users.view", "rbac.roles.view"]);
-  const canTabPermitTypes = auth.hasPermission("master.permit_types.view");
-  const canTabPpe = auth.hasPermission("master.ppe.view");
-  const canTabWorkflow = auth.hasPermission("master.settings.view");
-  const canTabLocVendors = auth.hasPermission("master.loc_vendor.view");
-  const canTabPolicy = auth.hasPermission("master.settings.view");
-  const canTabBranding = auth.hasPermission("master.settings.view");
-  const canTabChecklists = auth.hasPermission("master.checklists.view");
-
-  const resolveInitialTab = (): MainTab => {
-    if (canTabUsersRoles) return "users_roles";
-    if (canTabPermitTypes) return "permit_types";
-    if (canTabPpe) return "ppe";
-    if (canTabWorkflow) return "workflow";
-    if (canTabLocVendors) return "locations_vendors";
-    if (canTabPolicy) return "policy_settings";
-    if (canTabBranding) return "branding";
-    if (canTabChecklists) return "checklists";
-    return "users_roles";
-  };
-
-  const [activeTab, setActiveTab] = useState<MainTab>(resolveInitialTab);
-  const [userSubTab, setUserSubTab] = useState<"users" | "roles">(
-    auth.hasPermission("rbac.users.view") ? "users" : "roles"
-  );
+  const [activeTab, setActiveTab] = useState<MainTab>("users_roles");
+  const [userSubTab, setUserSubTab] = useState<"users" | "roles">("users");
   const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "vendors">("locations");
 
   // Checklist Master Data States
@@ -252,11 +229,10 @@ export default function MasterDataPage() {
     setTimeout(() => setFeedbackMsg(null), 5000);
   };
 
-  // User auth & permission verification
+  // User auth & role verification (Only Admin can change login photo)
   const currentUser = auth.getUser();
   const currentRole = auth.getRole() || currentUser?.role?.code;
   const isAdmin = currentRole === "admin";
-  const canManageBranding = isAdmin || auth.hasPermission("master.settings.manage");
 
   const [isUploadingLoginImage, setIsUploadingLoginImage] = useState(false);
   const loginImageInputRef = useRef<HTMLInputElement>(null);
@@ -265,8 +241,8 @@ export default function MasterDataPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!canManageBranding) {
-      showFeedback("error", "Anda tidak memiliki wewenang untuk mengganti foto login.");
+    if (!isAdmin) {
+      showFeedback("error", "Hanya Administrator yang memiliki wewenang untuk mengganti foto login.");
       return;
     }
 
@@ -311,8 +287,8 @@ export default function MasterDataPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!canManageBranding) {
-      showFeedback("error", "Anda tidak memiliki wewenang untuk mengganti logo perusahaan.");
+    if (!isAdmin) {
+      showFeedback("error", "Hanya Administrator yang memiliki wewenang untuk mengganti logo perusahaan.");
       return;
     }
 
@@ -351,8 +327,8 @@ export default function MasterDataPage() {
   };
 
   const handleResetCompanyLogo = async () => {
-    if (!canManageBranding) {
-      showFeedback("error", "Anda tidak memiliki wewenang untuk mereset logo perusahaan.");
+    if (!isAdmin) {
+      showFeedback("error", "Hanya Administrator yang memiliki wewenang untuk mereset logo perusahaan.");
       return;
     }
 
@@ -382,8 +358,8 @@ export default function MasterDataPage() {
   };
 
   const handleSaveCompanyName = async () => {
-    if (!canManageBranding && !auth.hasPermission("master.settings.edit")) {
-      showFeedback("error", "Anda tidak memiliki wewenang untuk mengubah nama perusahaan.");
+    if (!isAdmin) {
+      showFeedback("error", "Hanya Administrator yang memiliki wewenang untuk mengubah nama perusahaan.");
       return;
     }
     const nameToSave = (policySettingsMap.company_name || "").trim();
@@ -416,11 +392,10 @@ export default function MasterDataPage() {
     setLoading(true);
     try {
       if (activeTab === "users_roles") {
-        const canFetchPerms = auth.hasAnyPermission(["rbac.roles.view", "rbac.roles.create", "rbac.roles.manage"]);
         const [uRes, rRes, pRes] = await Promise.all([
           api.getUsers(),
           api.getRoles(),
-          canFetchPerms ? api.getPermissions() : Promise.resolve(null),
+          api.getPermissions()
         ]);
         if (uRes?.success) setUsers(uRes.data);
         if (rRes?.success) setRoles(rRes.data);
@@ -936,86 +911,70 @@ export default function MasterDataPage() {
                 hover:[&::-webkit-scrollbar-thumb]:bg-blue-500
                 [&::-webkit-scrollbar-thumb]:rounded-full"
             >
-              {canTabUsersRoles && (
-                <button
-                  onClick={() => setActiveTab("users_roles")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "users_roles" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <ShieldCheck size={18} /> Hak Akses & Pengguna (RBAC)
-                </button>
-              )}
-              {canTabPermitTypes && (
-                <button
-                  onClick={() => setActiveTab("permit_types")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "permit_types" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <FileText size={18} /> Jenis Izin Kerja (Permit Types)
-                </button>
-              )}
-              {canTabPpe && (
-                <button
-                  onClick={() => setActiveTab("ppe")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "ppe" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <HardHat size={18} /> Alat Pelindung Diri (PPE / APD)
-                </button>
-              )}
-              {canTabWorkflow && (
-                <button
-                  onClick={() => setActiveTab("workflow")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "workflow" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <GitFork size={18} /> Status Workflow & Approval
-                </button>
-              )}
-              {canTabLocVendors && (
-                <button
-                  onClick={() => setActiveTab("locations_vendors")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "locations_vendors" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <Building size={18} /> Lokasi Pabrik & Rekanan Vendor
-                </button>
-              )}
-              {canTabPolicy && (
-                <button
-                  onClick={() => setActiveTab("policy_settings")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "policy_settings" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <SlidersHorizontal size={18} /> Kebijakan Izin Kerja & Geofence K3
-                </button>
-              )}
-              {canTabBranding && (
-                <button
-                  onClick={() => setActiveTab("branding")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "branding" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <ImageIcon size={18} /> Branding & Tampilan Login
-                </button>
-              )}
-              {canTabChecklists && (
-                <button
-                  onClick={() => setActiveTab("checklists")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
-                    activeTab === "checklists" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <ClipboardCheck size={18} /> Checklist & Parameter K3
-                </button>
-              )}
+              <button
+                onClick={() => setActiveTab("users_roles")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "users_roles" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <ShieldCheck size={18} /> Hak Akses & Pengguna (RBAC)
+              </button>
+              <button
+                onClick={() => setActiveTab("permit_types")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "permit_types" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <FileText size={18} /> Jenis Izin Kerja (Permit Types)
+              </button>
+              <button
+                onClick={() => setActiveTab("ppe")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "ppe" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <HardHat size={18} /> Alat Pelindung Diri (PPE / APD)
+              </button>
+              <button
+                onClick={() => setActiveTab("workflow")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "workflow" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <GitFork size={18} /> Status Workflow & Approval
+              </button>
+              <button
+                onClick={() => setActiveTab("locations_vendors")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "locations_vendors" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Building size={18} /> Lokasi Pabrik & Rekanan Vendor
+              </button>
+              <button
+                onClick={() => setActiveTab("policy_settings")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "policy_settings" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <SlidersHorizontal size={18} /> Kebijakan Izin Kerja & Geofence K3
+              </button>
+              <button
+                onClick={() => setActiveTab("branding")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "branding" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <ImageIcon size={18} /> Branding & Tampilan Login
+              </button>
+              <button
+                onClick={() => setActiveTab("checklists")}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  activeTab === "checklists" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <ClipboardCheck size={18} /> Checklist & Parameter K3
+              </button>
             </div>
           </div>
 
@@ -1027,29 +986,25 @@ export default function MasterDataPage() {
               {/* Sub-tab switcher */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1 self-start">
-                  {auth.hasPermission("rbac.users.view") && (
-                    <button
-                      onClick={() => setUserSubTab("users")}
-                      className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        userSubTab === "users" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      <Users size={16} /> Daftar Pengguna ({users.length})
-                    </button>
-                  )}
-                  {auth.hasPermission("rbac.roles.view") && (
-                    <button
-                      onClick={() => setUserSubTab("roles")}
-                      className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        userSubTab === "roles" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      <ShieldCheck size={16} /> Peran & Wewenang ({roles.length})
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setUserSubTab("users")}
+                    className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      userSubTab === "users" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Users size={16} /> Daftar Pengguna ({users.length})
+                  </button>
+                  <button
+                    onClick={() => setUserSubTab("roles")}
+                    className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      userSubTab === "roles" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <ShieldCheck size={16} /> Peran & Wewenang ({roles.length})
+                  </button>
                 </div>
 
-                {userSubTab === "users" && auth.hasPermission("rbac.users.create") && (
+                {userSubTab === "users" && (
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("user")}
@@ -1059,7 +1014,7 @@ export default function MasterDataPage() {
                   </button>
                 )}
 
-                {userSubTab === "roles" && auth.hasPermission("rbac.roles.create") && (
+                {userSubTab === "roles" && (
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("role")}
@@ -1142,37 +1097,31 @@ export default function MasterDataPage() {
                               <td className="px-5 py-4 text-slate-600 font-mono text-xs">{u.phone_number || "-"}</td>
                               <td className="px-5 py-4 text-right whitespace-nowrap">
                                 <div className="flex items-center justify-end gap-1.5">
-                                  {auth.hasPermission("rbac.users.edit") && (
-                                    <button
-                                      onClick={() => handleOpenEdit("user", u)}
-                                      className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                      title="Edit Pengguna"
-                                    >
-                                      <Edit3 size={16} />
-                                    </button>
-                                  )}
-                                  {auth.hasPermission("rbac.users.manage") && (
-                                    <button
-                                      onClick={() => {
-                                        setEditingItem(u);
-                                        setFormData({ new_password: "" });
-                                        setModalType("reset_password");
-                                      }}
-                                      className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                      title="Reset Password"
-                                    >
-                                      <KeyRound size={16} />
-                                    </button>
-                                  )}
-                                  {auth.hasPermission("rbac.users.delete") && (
-                                    <button
-                                      onClick={() => handleDelete("user", u.id, u.name)}
-                                      className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                      title="Hapus / Nonaktifkan"
-                                    >
-                                      <Trash2 size={16} />
-                                    </button>
-                                  )}
+                                  <button
+                                    onClick={() => handleOpenEdit("user", u)}
+                                    className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                    title="Edit Pengguna"
+                                  >
+                                    <Edit3 size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setEditingItem(u);
+                                      setFormData({ new_password: "" });
+                                      setModalType("reset_password");
+                                    }}
+                                    className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                    title="Reset Password"
+                                  >
+                                    <KeyRound size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete("user", u.id, u.name)}
+                                    className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                    title="Hapus / Nonaktifkan"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -2195,13 +2144,13 @@ export default function MasterDataPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="text-lg font-bold text-slate-900">Master Branding & Tampilan Halaman Login</h3>
-                      {canManageBranding ? (
+                      {isAdmin ? (
                         <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">
-                          Akses Terbuka
+                          Khusus Administrator
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-xs font-bold rounded-full flex items-center gap-1">
-                          <Lock size={12} /> Terkunci (Butuh Izin Manage)
+                          <Lock size={12} /> Terkunci (Hanya Admin)
                         </span>
                       )}
                     </div>
@@ -2224,13 +2173,13 @@ export default function MasterDataPage() {
                         <h4 className="text-base font-bold text-slate-900">
                           Logo & Teks Nama Perusahaan (Halaman Login & Sidebar)
                         </h4>
-                        {canManageBranding ? (
+                        {isAdmin ? (
                           <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded-full">
-                            Akses Terbuka
+                            Khusus Administrator
                           </span>
                         ) : (
                           <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full flex items-center gap-1">
-                            <Lock size={11} /> Terkunci
+                            <Lock size={11} /> Hanya Admin
                           </span>
                         )}
                       </div>
@@ -2276,13 +2225,13 @@ export default function MasterDataPage() {
                       <div className="flex gap-2">
                         <input
                           type="text"
-                          disabled={!canManageBranding || isSavingCompanyName}
+                          disabled={!isAdmin || isSavingCompanyName}
                           value={policySettingsMap.company_name ?? "PT WIDATRA BHAKTI"}
                           onChange={(e) => setPolicySettingsMap(prev => ({ ...prev, company_name: e.target.value }))}
                           placeholder="Contoh: PT WIDATRA BHAKTI"
                           className="flex-1 p-2.5 border border-slate-200 rounded-xl text-sm font-bold uppercase tracking-tight focus:ring-2 focus:ring-blue-500 outline-none"
                         />
-                        {canManageBranding && (
+                        {isAdmin && (
                           <button
                             type="button"
                             disabled={isSavingCompanyName}
@@ -2298,7 +2247,7 @@ export default function MasterDataPage() {
                       </p>
                     </div>
 
-                    {canManageBranding ? (
+                    {isAdmin ? (
                       <div className="space-y-2 pt-2 border-t border-slate-100">
                         <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                           File Logo Resmi Perusahaan
@@ -2372,13 +2321,13 @@ export default function MasterDataPage() {
                         <h4 className="text-base font-bold text-slate-900">
                           Foto Showcase Halaman Login (Kanan)
                         </h4>
-                        {canManageBranding ? (
+                        {isAdmin ? (
                           <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded-full">
-                            Akses Terbuka
+                            Khusus Administrator
                           </span>
                         ) : (
                           <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full flex items-center gap-1">
-                            <Lock size={11} /> Terkunci
+                            <Lock size={11} /> Hanya Admin
                           </span>
                         )}
                       </div>
@@ -2428,7 +2377,7 @@ export default function MasterDataPage() {
                       </div>
                     </div>
 
-                    {canManageBranding ? (
+                    {isAdmin ? (
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <input

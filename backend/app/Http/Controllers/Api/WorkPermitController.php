@@ -163,63 +163,49 @@ class WorkPermitController extends Controller
                     $aq->where('action', 'Approve');
                 });
             } else {
-                $stageRoleCodes = [];
-                if ($user->hasAnyPermission(['review.pic.view', 'review.pic.approve'])) {
-                    array_push($stageRoleCodes, 'pic_vendor', 'pic_widatra');
-                }
-                if ($user->hasAnyPermission(['review.hse.view', 'review.hse.approve'])) {
-                    array_push($stageRoleCodes, 'hse', 'pic_k3');
-                }
-                if ($user->hasAnyPermission(['review.ga_dept.view', 'review.ga_dept.approve'])) {
-                    $stageRoleCodes[] = 'ga_dept_head';
-                }
-                if ($user->hasAnyPermission(['review.ga_div.view', 'review.ga_div.approve'])) {
-                    $stageRoleCodes[] = 'ga_div_head';
-                }
-
-                $query->whereHas('approvals', function ($aq) use ($roleCode, $user, $stageRoleCodes) {
+                $query->whereHas('approvals', function ($aq) use ($roleCode, $user) {
                     $aq->where('action', 'Approve')
-                       ->where(function ($sub) use ($roleCode, $user, $stageRoleCodes) {
+                       ->where(function ($sub) use ($roleCode, $user) {
                            $sub->where('user_id', $user->id)
                                ->orWhere('role_at_action', $roleCode);
-                           if (!empty($stageRoleCodes)) {
-                               $sub->orWhereIn('role_at_action', $stageRoleCodes);
+                           if ($roleCode === 'pic_vendor') {
+                               $sub->orWhere('role_at_action', 'pic_widatra');
+                           }
+                           if (in_array($roleCode, ['hse', 'pic_k3'])) {
+                               $sub->orWhereIn('role_at_action', ['hse', 'pic_k3']);
                            }
                        });
                 });
             }
         } else {
-            if ($roleCode === 'admin') {
-                $query->whereIn('status', [
-                    'Menunggu PIC Widatra',
-                    'Menunggu PIC Vendor',
-                    'Menunggu HSE',
-                    'Menunggu Dept Head HRD&GA',
-                    'Menunggu Head Dept HRD&GA',
-                    'Menunggu Head Division HRD&GA',
-                    'Menunggu GA Dept Head',
-                    'Menunggu GA Div Head',
-                ]);
-            } else {
-                $allowedStatuses = [];
-                if ($user->hasAnyPermission(['review.pic.view', 'review.pic.approve'])) {
-                    array_push($allowedStatuses, 'Menunggu PIC Widatra', 'Menunggu PIC Vendor');
-                }
-                if ($user->hasAnyPermission(['review.hse.view', 'review.hse.approve'])) {
-                    $allowedStatuses[] = 'Menunggu HSE';
-                }
-                if ($user->hasAnyPermission(['review.ga_dept.view', 'review.ga_dept.approve'])) {
-                    array_push($allowedStatuses, 'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head');
-                }
-                if ($user->hasAnyPermission(['review.ga_div.view', 'review.ga_div.approve'])) {
-                    array_push($allowedStatuses, 'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head');
-                }
-
-                if (empty($allowedStatuses)) {
+            switch ($roleCode) {
+                case 'pic_vendor':
+                    $query->whereIn('status', ['Menunggu PIC Widatra', 'Menunggu PIC Vendor']);
+                    break;
+                case 'hse':
+                case 'pic_k3':
+                    $query->where('status', 'Menunggu HSE');
+                    break;
+                case 'ga_dept_head':
+                    $query->whereIn('status', ['Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head']);
+                    break;
+                case 'ga_div_head':
+                    $query->whereIn('status', ['Menunggu Head Division HRD&GA', 'Menunggu GA Div Head']);
+                    break;
+                case 'admin':
+                    $query->whereIn('status', [
+                        'Menunggu PIC Widatra',
+                        'Menunggu PIC Vendor', 
+                        'Menunggu HSE', 
+                        'Menunggu Dept Head HRD&GA',
+                        'Menunggu Head Dept HRD&GA', 
+                        'Menunggu Head Division HRD&GA',
+                        'Menunggu GA Dept Head', 
+                        'Menunggu GA Div Head'
+                    ]);
+                    break;
+                default:
                     return response()->json(['success' => true, 'data' => []]);
-                }
-
-                $query->whereIn('status', array_values(array_unique($allowedStatuses)));
             }
         }
 
@@ -258,8 +244,9 @@ class WorkPermitController extends Controller
 
         $today = now()->format('Y-m-d');
 
-        // Tanpa izin lihat semua (permits.history.manage), pengguna hanya melihat arsip miliknya (anti-IDOR)
-        if (!$user->hasPermission('permits.history.manage') && $roleCode !== 'admin') {
+        // Untuk role Pemohon / Kontraktor / Vendor luar:
+        // Riwayat menampilkan seluruh arsip izin kerja milik mereka (Disetujui/Habis Kontrak, Selesai, Ditolak).
+        if (in_array($roleCode, ['pemohon', 'kontraktor', 'vendor', 'contractor'])) {
             $query->where(function ($sub) use ($user) {
                 $sub->where('user_id', $user->id);
                 if (!empty($user->vendor_id)) {
@@ -577,10 +564,11 @@ class WorkPermitController extends Controller
                 ], 422);
             }
 
-            // Authorization check: Admin can do anything, others require permits.request.create + ownership
+            // Authorization check: Admin can do anything, others can only extend their own permit
             $roleCode = strtolower($user->role ? $user->role->code : '');
             if ($roleCode !== 'admin') {
-                $hasCreatePermission = $user->hasPermission('permits.request.create');
+                $allowedRoles = ['admin', 'hse', 'pic_k3', 'pemohon', 'kontraktor', 'vendor', 'contractor'];
+                $hasCreatePermission = in_array($roleCode, $allowedRoles) || ($user->role && $user->role->hasPermission('permits.create'));
 
                 if (!$hasCreatePermission) {
                     return response()->json([
@@ -719,21 +707,10 @@ class WorkPermitController extends Controller
         });
     }
 
-    private function resolveStagePermission(string $status): ?string
-    {
-        return match ($status) {
-            'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'review.pic.approve',
-            'Menunggu HSE' => 'review.hse.approve',
-            'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'review.ga_dept.approve',
-            'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head' => 'review.ga_div.approve',
-            default => null,
-        };
-    }
-
     /**
      * Get full details of a specific permit.
      */
-    public function show(Request $request, $id)
+    public function show($id)
     {
         WorkPermitService::syncExpiredPermits();
 
@@ -755,25 +732,6 @@ class WorkPermitController extends Controller
         $permit = is_numeric($id) 
             ? $query->findOrFail($id) 
             : $query->where('permit_number', $id)->firstOrFail();
-
-        $user = $request->user();
-        $canViewAll = $user->hasAnyPermission([
-            'permits.history.manage',
-            'review.pic.view', 'review.pic.approve',
-            'review.hse.view', 'review.hse.approve',
-            'review.ga_dept.view', 'review.ga_dept.approve',
-            'review.ga_div.view', 'review.ga_div.approve',
-            'review.close.manage',
-        ]);
-        $isOwner = ($permit->user_id && (int)$permit->user_id === (int)$user->id)
-            || ($permit->vendor_id && !empty($user->vendor_id) && (int)$permit->vendor_id === (int)$user->vendor_id);
-
-        if (!$canViewAll && !$isOwner) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akses ditolak: Anda tidak berhak melihat detail izin kerja milik pihak lain.',
-            ], 403);
-        }
 
         return response()->json([
             'success' => true,
@@ -799,22 +757,30 @@ class WorkPermitController extends Controller
             ], 422);
         }
 
-        $requiredPermission = $this->resolveStagePermission($permit->status);
+        $requiredRole = match ($permit->status) {
+            'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'pic_vendor',
+            'Menunggu HSE' => 'hse',
+            'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'ga_dept_head',
+            'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head' => 'ga_div_head',
+            default => null,
+        };
 
-        if (!$requiredPermission) {
+        if (!$requiredRole) {
             return response()->json([
                 'success' => false,
                 'message' => 'Status permit tidak valid untuk disetujui (Status saat ini: ' . $permit->status . ').'
             ], 422);
         }
 
-        // Strict sequential enforcement: only roles granted the active stage's approve permission (or admin) can approve
-        $isAuthorized = ($roleCode === 'admin') || $user->hasPermission($requiredPermission);
+        // Strict sequential enforcement: only the designated role for the active stage (or admin) can approve!
+        $isAuthorized = ($roleCode === 'admin') ||
+            ($requiredRole === 'hse' && in_array($roleCode, ['hse', 'pic_k3'])) ||
+            ($roleCode === $requiredRole);
 
         if (!$isAuthorized) {
             return response()->json([
                 'success' => false,
-                'message' => 'Wewenang terkunci: Tahap ' . $permit->status . ' memerlukan hak akses ' . $requiredPermission . '.',
+                'message' => 'Wewenang terkunci: Tahap ' . $permit->status . ' hanya dapat disetujui oleh role ' . $requiredRole . '. Role Anda saat ini: ' . ($roleCode ?: 'unauthorized') . '.',
             ], 403);
         }
 
@@ -878,9 +844,15 @@ class WorkPermitController extends Controller
             ], 422);
         }
 
-        $requiredPermission = $this->resolveStagePermission($permit->status);
+        $requiredRole = match ($permit->status) {
+            'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'pic_vendor',
+            'Menunggu HSE' => 'hse',
+            'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'ga_dept_head',
+            'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head' => 'ga_div_head',
+            default => null,
+        };
 
-        if (!$requiredPermission) {
+        if (!$requiredRole) {
             return response()->json([
                 'success' => false,
                 'message' => 'Status permit tidak valid untuk ditolak (Status saat ini: ' . $permit->status . ').'
@@ -888,12 +860,14 @@ class WorkPermitController extends Controller
         }
 
         // Strict sequential enforcement for rejection as well
-        $isAuthorized = ($roleCode === 'admin') || $user->hasPermission($requiredPermission);
+        $isAuthorized = ($roleCode === 'admin') ||
+            ($requiredRole === 'hse' && in_array($roleCode, ['hse', 'pic_k3'])) ||
+            ($roleCode === $requiredRole);
 
         if (!$isAuthorized) {
             return response()->json([
                 'success' => false,
-                'message' => 'Wewenang terkunci: Penolakan pada tahap ' . $permit->status . ' memerlukan hak akses ' . $requiredPermission . '.',
+                'message' => 'Wewenang terkunci: Penolakan pada tahap ' . $permit->status . ' hanya dapat dilakukan oleh role ' . $requiredRole . '. Role Anda saat ini: ' . ($roleCode ?: 'unauthorized') . '.',
             ], 403);
         }
 
@@ -942,9 +916,10 @@ class WorkPermitController extends Controller
         $user = $request->user();
         $roleCode = strtolower($user->role ? $user->role->code : '');
 
-        // Rule: Admin can do anything, other roles require permits.request.create + ownership
+        // Rule: Admin can do anything, other roles can only extend their own permits
         if ($roleCode !== 'admin') {
-            $hasCreatePermission = $user->hasPermission('permits.request.create');
+            $allowedRoles = ['admin', 'hse', 'pic_k3', 'pemohon', 'kontraktor', 'vendor', 'contractor'];
+            $hasCreatePermission = in_array($roleCode, $allowedRoles) || ($user->role && $user->role->hasPermission('permits.create'));
 
             if (!$hasCreatePermission) {
                 return response()->json([
@@ -1035,8 +1010,9 @@ class WorkPermitController extends Controller
         $user = $request->user();
         $roleCode = strtolower($user->role ? $user->role->code : '');
 
-        // Only users with permits.request.create can extend
-        $hasCreatePermission = $user->hasPermission('permits.request.create');
+        // Only roles that can create permits can extend
+        $allowedRoles = ['admin', 'hse', 'pic_k3', 'pemohon', 'kontraktor', 'vendor', 'contractor'];
+        $hasCreatePermission = in_array($roleCode, $allowedRoles) || ($user->role && $user->role->hasPermission('permits.create'));
 
         if (!$hasCreatePermission) {
             return response()->json([
