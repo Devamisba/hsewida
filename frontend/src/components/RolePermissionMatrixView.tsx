@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { Fragment, useState, useMemo } from "react";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -8,6 +8,7 @@ import {
   Building2, 
   Shield, 
   Check, 
+  Minus,
   Save, 
   Plus, 
   Edit3, 
@@ -20,7 +21,10 @@ import {
   Building, 
   KeyRound,
   History,
-  RotateCcw
+  RotateCcw,
+  ChevronRight,
+  ChevronDown,
+  ChevronsUpDown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -35,118 +39,340 @@ interface RolePermissionMatrixViewProps {
   onOpenEditUser: (user: any) => void;
 }
 
-// Map each module to the database permissions for its supported actions
+type ActionKey = "view" | "create" | "edit" | "delete" | "approve" | "manage";
+
+interface MatrixSubmoduleDef {
+  id: string;
+  name: string;
+  description: string;
+  actions: Partial<Record<ActionKey, string>>;
+}
+
 interface MatrixModuleDef {
   id: string;
   name: string;
   description: string;
   icon: any;
-  actions: {
-    view?: string[];    // permission codes
-    create?: string[];
-    edit?: string[];
-    delete?: string[];
-    approve?: string[];
-    manage?: string[];
-  };
+  submodules: MatrixSubmoduleDef[];
 }
 
 const MATRIX_MODULES: MatrixModuleDef[] = [
   {
     id: "dashboard",
     name: "Dashboard & Statistik",
-    description: "Ringkasan metrik K3, status izin kerja aktif, dan analitik pabrik",
+    description: "Ringkasan metrik, statistik tren izin kerja, dan monitor aktivitas lapangan",
     icon: LayoutDashboard,
-    actions: {
-      view: ["permits.view_own", "permits.view_all", "monitoring.view"],
-      manage: ["master.roles"],
-    }
+    submodules: [
+      {
+        id: "dashboard_permits",
+        name: "Ringkasan Izin Kerja & Statistik",
+        description: "Kartu status izin kerja, Safe Man-Hours & grafik tren pengajuan",
+        actions: { view: "dashboard.permits.view" },
+      },
+      {
+        id: "dashboard_monitoring",
+        name: "Monitor Vendor & Patroli Aktif",
+        description: "Tabel Fokus Patroli Risiko Tinggi (HSE) & Monitor Vendor Hari Ini (HRD&GA)",
+        actions: { view: "dashboard.monitoring.view" },
+      },
+      {
+        id: "dashboard_k3_summary",
+        name: "Ringkasan Kesiapan Fasilitas K3",
+        description: "Rekap status inspeksi bulanan APAR, Hydrant, P3K & rambu di Dashboard",
+        actions: { view: "dashboard.k3_summary.view" },
+      },
+    ],
   },
   {
     id: "permits",
-    name: "Surat Izin Kerja (Permits)",
-    description: "Pengajuan dan manajemen Izin Kerja (Work Permit)",
+    name: "Pengajuan & Arsip Work Permit",
+    description: "Pembuatan izin kerja, pelacakan Izin Saya, cetak QR, riwayat & verifikasi gerbang",
     icon: FileText,
-    actions: {
-      view: ["permits.view_own", "permits.view_all"],
-      create: ["permits.create"],
-      edit: ["permits.create"],
-      delete: ["permits.create"],
-      approve: ["permits.review_pic", "permits.review_hse", "permits.review_ga_dept", "permits.review_ga_div"],
-      manage: ["permits.verify_qr"],
-    }
+    submodules: [
+      {
+        id: "permits_request",
+        name: "Pengajuan Izin Kerja (Baru & Perpanjangan)",
+        description: "Menu Izin Kerja (/create-request), perpanjangan H-3 & pengajuan ulang",
+        actions: {
+          view: "permits.request.view",
+          create: "permits.request.create",
+          edit: "permits.request.edit",
+        },
+      },
+      {
+        id: "permits_own",
+        name: "Izin Saya & Cetak Lembar QR",
+        description: "Menu Izin Saya (/my-requests) & pencetakan dokumen Work Permit",
+        actions: {
+          view: "permits.own.view",
+          manage: "permits.own.manage",
+        },
+      },
+      {
+        id: "permits_history",
+        name: "Riwayat & Ekspor Arsip Izin",
+        description: "VIEW = lihat arsip sendiri, MANAGE = lihat semua vendor & Export Excel",
+        actions: {
+          view: "permits.history.view",
+          manage: "permits.history.manage",
+        },
+      },
+      {
+        id: "permits_qr",
+        name: "Verifikasi QR Publik / Gerbang",
+        description: "Validasi keabsahan lembar izin kerja lewat pemindaian QR Code",
+        actions: {
+          view: "permits.qr.view",
+        },
+      },
+    ],
   },
   {
-    id: "workflow",
+    id: "review",
     name: "Review & Otorisasi Berjenjang",
-    description: "Alur verifikasi bertahap PIC Widatra, Safety Officer, HRD&GA Dept Head, dan HRD&GA Division Head",
+    description: "Alur persetujuan 4 level (PIC Widatra, Safety Officer, Dept Head, Div Head) & Close-Out",
     icon: GitFork,
-    actions: {
-      view: ["permits.view_all"],
-      approve: ["permits.review_pic", "permits.review_hse", "permits.review_ga_dept", "permits.review_ga_div"],
-      manage: ["permits.verify_qr"],
-    }
-  },
-  {
-    id: "monitoring",
-    name: "Monitoring & Fasilitas K3",
-    description: "Inspeksi rutin APAR, Hydrant, P3K, Pintu & Rambu Darurat",
-    icon: Activity,
-    actions: {
-      view: ["monitoring.view"],
-      create: ["inspections.create"],
-      edit: ["inspections.create"],
-      manage: ["capa.manage"],
-    }
+    submodules: [
+      {
+        id: "review_pic",
+        name: "Tahap 1: Review PIC Widatra",
+        description: "Antrean & keputusan Setujui/Tolak tahap PIC Internal PT Widatra Bhakti",
+        actions: {
+          view: "review.pic.view",
+          approve: "review.pic.approve",
+        },
+      },
+      {
+        id: "review_hse",
+        name: "Tahap 2: Review Safety Officer / HSE",
+        description: "Antrean & verifikasi K3, APD wajib, serta JSA tahap Safety Officer",
+        actions: {
+          view: "review.hse.view",
+          approve: "review.hse.approve",
+        },
+      },
+      {
+        id: "review_ga_dept",
+        name: "Tahap 3: Review HRD&GA Dept Head",
+        description: "Antrean & validasi administratif area serta dokumen pekerja",
+        actions: {
+          view: "review.ga_dept.view",
+          approve: "review.ga_dept.approve",
+        },
+      },
+      {
+        id: "review_ga_div",
+        name: "Tahap 4: Otorisasi Final HRD&GA Div Head",
+        description: "Antrean & otorisasi akhir untuk menerbitkan status izin Disetujui",
+        actions: {
+          view: "review.ga_div.view",
+          approve: "review.ga_div.approve",
+        },
+      },
+      {
+        id: "review_close",
+        name: "Penutupan Izin Kerja (Close-Out)",
+        description: "Aksi menutup izin kerja aktif menjadi Selesai setelah housekeeping aman",
+        actions: {
+          manage: "review.close.manage",
+        },
+      },
+    ],
   },
   {
     id: "workers",
-    name: "Tenaga Kerja & Dokumen",
-    description: "Data pekerja eksternal, KTP, dan kepesertaan BPJS Ketenagakerjaan",
+    name: "Tenaga Kerja & Dokumen Pendukung",
+    description: "Data personel kontraktor, foto KTP/ID Card, dan verifikasi dokumen BPJS/Asuransi",
     icon: Users,
-    actions: {
-      view: ["permits.view_own", "permits.view_all"],
-      create: ["documents.upload"],
-      approve: ["documents.verify"],
-      manage: ["documents.verify"],
-    }
+    submodules: [
+      {
+        id: "workers_data",
+        name: "Data Tenaga Kerja & ID Card",
+        description: "Input dan pengelolaan daftar pekerja eksternal beserta foto KTP",
+        actions: {
+          view: "workers.data.view",
+          create: "workers.data.create",
+          edit: "workers.data.edit",
+          delete: "workers.data.delete",
+        },
+      },
+      {
+        id: "workers_docs",
+        name: "Dokumen BPJS & Asuransi Pekerja",
+        description: "CREATE = unggah berkas kepesertaan, APPROVE = verifikasi kelayakan dokumen",
+        actions: {
+          view: "workers.docs.view",
+          create: "workers.docs.create",
+          approve: "workers.docs.approve",
+          manage: "workers.docs.manage",
+        },
+      },
+    ],
+  },
+  {
+    id: "monitoring",
+    name: "Monitoring & Inspeksi Fasilitas K3",
+    description: "Unit fasilitas K3 (APAR, Hydrant, P3K, dll.), inspeksi QR, Refill/CAPA, & Peta GIS",
+    icon: Activity,
+    submodules: [
+      {
+        id: "mon_facilities",
+        name: "Data Unit Fasilitas K3 & SPI",
+        description: "Halaman Monitoring K3 (/monitoring), import Excel, cetak stiker QR & grafik SPI",
+        actions: {
+          view: "monitoring.facilities.view",
+          create: "monitoring.facilities.create",
+          edit: "monitoring.facilities.edit",
+          delete: "monitoring.facilities.delete",
+          manage: "monitoring.facilities.manage",
+        },
+      },
+      {
+        id: "mon_inspections",
+        name: "Inspeksi K3 & Scan QR Lapangan",
+        description: "Halaman Inspeksi (/inspeksi) & Scan QR: CREATE = Tier 1 Petugas, APPROVE = Tier 2 PIC K3",
+        actions: {
+          view: "monitoring.inspections.view",
+          create: "monitoring.inspections.create",
+          approve: "monitoring.inspections.approve",
+          manage: "monitoring.inspections.manage",
+        },
+      },
+      {
+        id: "mon_capa",
+        name: "Refill APAR/P3K & Manajemen CAPA",
+        description: "Catat pengisian ulang APAR, restock 21 item P3K, serta buka/tutup CAPA",
+        actions: {
+          view: "monitoring.capa.view",
+          create: "monitoring.capa.create",
+          approve: "monitoring.capa.approve",
+          manage: "monitoring.capa.manage",
+        },
+      },
+      {
+        id: "mon_gis",
+        name: "Peta GIS & Geofence",
+        description: "Halaman Peta GIS (/gis-map): EDIT = geser koordinat unit, MANAGE = atur radius pabrik",
+        actions: {
+          view: "monitoring.gis.view",
+          edit: "monitoring.gis.edit",
+          manage: "monitoring.gis.manage",
+        },
+      },
+    ],
   },
   {
     id: "master",
-    name: "Master Data Pabrik",
-    description: "Konfigurasi area lokasi, vendor rekanan, APD, dan kategori izin",
+    name: "Master Data Operasional Pabrik",
+    description: "Konfigurasi jenis izin, APD, lokasi, vendor, kebijakan K3, branding & parameter checklist",
     icon: Building2,
-    actions: {
-      view: ["master.vendors", "master.locations", "master.permit_options"],
-      create: ["master.vendors", "master.locations", "master.permit_options"],
-      edit: ["master.vendors", "master.locations", "master.permit_options"],
-      delete: ["master.vendors", "master.locations", "master.permit_options"],
-      manage: ["master.vendors", "master.locations", "master.permit_options"],
-    }
+    submodules: [
+      {
+        id: "master_permit_types",
+        name: "Jenis Izin Kerja (Permit Types)",
+        description: "Kategori izin kerja & MANAGE untuk mapping APD wajib per jenis izin",
+        actions: {
+          view: "master.permit_types.view",
+          create: "master.permit_types.create",
+          edit: "master.permit_types.edit",
+          delete: "master.permit_types.delete",
+          manage: "master.permit_types.manage",
+        },
+      },
+      {
+        id: "master_ppe",
+        name: "Alat Pelindung Diri (PPE / APD)",
+        description: "Daftar perlengkapan APD standar per kategori risiko",
+        actions: {
+          view: "master.ppe.view",
+          create: "master.ppe.create",
+          edit: "master.ppe.edit",
+          delete: "master.ppe.delete",
+        },
+      },
+      {
+        id: "master_loc_vendor",
+        name: "Lokasi Pabrik & Rekanan Vendor",
+        description: "Master area lokasi kerja pabrik dan database perusahaan rekanan vendor",
+        actions: {
+          view: "master.loc_vendor.view",
+          create: "master.loc_vendor.create",
+          edit: "master.loc_vendor.edit",
+          delete: "master.loc_vendor.delete",
+        },
+      },
+      {
+        id: "master_settings",
+        name: "Kebijakan K3, Workflow & Branding",
+        description: "Durasi maksimal izin, lead time H-3, radius geofence, logo & tampilan login",
+        actions: {
+          view: "master.settings.view",
+          edit: "master.settings.edit",
+          manage: "master.settings.manage",
+        },
+      },
+      {
+        id: "master_checklists",
+        name: "Checklist & Parameter K3",
+        description: "Parameter inspeksi APAR, Hydrant, P3K (21 item), dll. + MANAGE urutan tampil",
+        actions: {
+          view: "master.checklists.view",
+          create: "master.checklists.create",
+          edit: "master.checklists.edit",
+          delete: "master.checklists.delete",
+          manage: "master.checklists.manage",
+        },
+      },
+    ],
   },
   {
-    id: "users_rbac",
+    id: "rbac",
     name: "Manajemen Pengguna & RBAC",
-    description: "Pengelolaan akun pengguna, hak akses, dan konfigurasi wewenang",
+    description: "Pengelolaan akun login, peran (role), reset password, dan matriks hak akses",
     icon: Shield,
-    actions: {
-      view: ["master.roles"],
-      create: ["master.roles"],
-      edit: ["master.roles"],
-      delete: ["master.roles"],
-      manage: ["master.roles"],
-    }
-  }
+    submodules: [
+      {
+        id: "rbac_users",
+        name: "Daftar Pengguna (Users)",
+        description: "CRUD akun login user/vendor serta MANAGE untuk Reset Password",
+        actions: {
+          view: "rbac.users.view",
+          create: "rbac.users.create",
+          edit: "rbac.users.edit",
+          delete: "rbac.users.delete",
+          manage: "rbac.users.manage",
+        },
+      },
+      {
+        id: "rbac_roles",
+        name: "Peran & Matriks Wewenang (RBAC)",
+        description: "Kelola role kustom dan simpan perubahan Permission Matrix",
+        actions: {
+          view: "rbac.roles.view",
+          create: "rbac.roles.create",
+          edit: "rbac.roles.edit",
+          delete: "rbac.roles.delete",
+          manage: "rbac.roles.manage",
+        },
+      },
+    ],
+  },
 ];
 
-const ACTION_COLUMNS = [
+const ACTION_COLUMNS: { key: ActionKey; label: string }[] = [
   { key: "view", label: "VIEW" },
   { key: "create", label: "CREATE" },
   { key: "edit", label: "EDIT" },
   { key: "delete", label: "DELETE" },
   { key: "approve", label: "APPROVE" },
   { key: "manage", label: "MANAGE" },
-] as const;
+];
+
+const ADMIN_LOCKED_CODES = new Set([
+  "rbac.roles.view",
+  "rbac.roles.manage",
+  "rbac.users.view",
+]);
 
 export function RolePermissionMatrixView({
   roles,
@@ -158,11 +384,10 @@ export function RolePermissionMatrixView({
   onDeleteRole,
   onOpenEditUser,
 }: RolePermissionMatrixViewProps) {
-  // Selected active role in left sidebar
   const [selectedRoleId, setSelectedRoleId] = useState<number>(roles[0]?.id || 1);
   const [isSaving, setIsSaving] = useState(false);
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
 
-  // Flatten all available permissions for quick lookup by code
   const allPermissionsByCode = useMemo(() => {
     const map = new Map<string, any>();
     Object.values(permissionsGrouped).forEach((group) => {
@@ -173,15 +398,12 @@ export function RolePermissionMatrixView({
     return map;
   }, [permissionsGrouped]);
 
-  // Selected role object
   const selectedRole = useMemo(() => {
     return roles.find((r) => r.id === selectedRoleId) || roles[0];
   }, [roles, selectedRoleId]);
 
-  // Track modified permission IDs for each role (local state before saving)
   const [rolePermissionsState, setRolePermissionsState] = useState<Record<number, number[]>>({});
 
-  // Get currently active permission IDs for selected role
   const currentPermissions = useMemo<number[]>(() => {
     if (!selectedRole) return [];
     if (rolePermissionsState[selectedRole.id] !== undefined) {
@@ -190,7 +412,6 @@ export function RolePermissionMatrixView({
     return selectedRole.permissions ? selectedRole.permissions.map((p: any) => p.id) : [];
   }, [selectedRole, rolePermissionsState]);
 
-  // Check if there are unsaved changes for the selected role
   const hasUnsavedChanges = useMemo(() => {
     if (!selectedRole || rolePermissionsState[selectedRole.id] === undefined) return false;
     const original = (selectedRole.permissions || []).map((p: any) => p.id).sort();
@@ -199,7 +420,6 @@ export function RolePermissionMatrixView({
     return original.some((id: number, idx: number) => id !== modified[idx]);
   }, [selectedRole, rolePermissionsState]);
 
-  // Get users belonging to selected role
   const usersForSelectedRole = useMemo(() => {
     if (!selectedRole) return [];
     return users.filter(
@@ -210,61 +430,115 @@ export function RolePermissionMatrixView({
     );
   }, [users, selectedRole]);
 
-  // Check if a specific cell in the matrix is checked
-  const isCellChecked = (moduleDef: MatrixModuleDef, actionKey: keyof MatrixModuleDef["actions"]) => {
-    const codes = moduleDef.actions[actionKey];
-    if (!codes || codes.length === 0) return false;
+  const isAllExpanded = useMemo(() => {
+    return MATRIX_MODULES.every((m) => !!expandedModules[m.id]);
+  }, [expandedModules]);
 
-    // For APPROVE action, check if relevant permission for this role or any code is active
-    const targetCodes = codes.filter((code) => {
-      if (actionKey === "approve") {
-        if (selectedRole?.code === "pic_vendor") return code === "permits.review_pic";
-        if (selectedRole?.code === "hse") return code === "permits.review_hse";
-        if (selectedRole?.code === "ga_dept_head") return code === "permits.review_ga_dept";
-        if (selectedRole?.code === "ga_div_head") return code === "permits.review_ga_div";
-      }
-      return true;
-    });
-
-    // Check if at least one target permission is active in currentPermissions
-    return targetCodes.some((code) => {
-      const perm = allPermissionsByCode.get(code);
-      return perm && currentPermissions.includes(perm.id);
-    });
+  const toggleExpandModule = (moduleId: string) => {
+    setExpandedModules((prev) => ({
+      ...prev,
+      [moduleId]: !prev[moduleId],
+    }));
   };
 
-  // Toggle a specific cell in the matrix
-  const handleToggleCell = (moduleDef: MatrixModuleDef, actionKey: keyof MatrixModuleDef["actions"]) => {
-    if (!selectedRole) return;
-    const codes = moduleDef.actions[actionKey];
-    if (!codes || codes.length === 0) return;
+  const toggleExpandAll = () => {
+    const nextState: Record<string, boolean> = {};
+    const target = !isAllExpanded;
+    MATRIX_MODULES.forEach((m) => {
+      nextState[m.id] = target;
+    });
+    setExpandedModules(nextState);
+  };
 
-    // Filter relevant codes for this role if action is APPROVE
-    const targetCodes = codes.filter((code) => {
-      if (actionKey === "approve") {
-        if (selectedRole.code === "pic_vendor") return code === "permits.review_pic";
-        if (selectedRole.code === "hse") return code === "permits.review_hse";
-        if (selectedRole.code === "ga_dept_head") return code === "permits.review_ga_dept";
-        if (selectedRole.code === "ga_div_head") return code === "permits.review_ga_div";
+  const getPermId = (code?: string): number | undefined => {
+    if (!code) return undefined;
+    return allPermissionsByCode.get(code)?.id;
+  };
+
+  const isLockedForAdmin = (code?: string): boolean => {
+    return selectedRole?.code === "admin" && !!code && ADMIN_LOCKED_CODES.has(code);
+  };
+
+  const isSubmoduleChecked = (sub: MatrixSubmoduleDef, actionKey: ActionKey): boolean => {
+    const code = sub.actions[actionKey];
+    const permId = getPermId(code);
+    return permId !== undefined && currentPermissions.includes(permId);
+  };
+
+  const getModuleActionState = (
+    mod: MatrixModuleDef,
+    actionKey: ActionKey
+  ): { supported: boolean; state: "none" | "partial" | "all"; activeCount: number; totalCount: number } => {
+    const supportedSubs = mod.submodules.filter((sub) => !!sub.actions[actionKey]);
+    if (supportedSubs.length === 0) {
+      return { supported: false, state: "none", activeCount: 0, totalCount: 0 };
+    }
+    const activeCount = supportedSubs.filter((sub) => isSubmoduleChecked(sub, actionKey)).length;
+    const state = activeCount === 0 ? "none" : activeCount === supportedSubs.length ? "all" : "partial";
+    return { supported: true, state, activeCount, totalCount: supportedSubs.length };
+  };
+
+  const getModuleActivePermCount = (mod: MatrixModuleDef): { active: number; total: number } => {
+    let active = 0;
+    let total = 0;
+    mod.submodules.forEach((sub) => {
+      ACTION_COLUMNS.forEach((col) => {
+        const code = sub.actions[col.key];
+        const permId = getPermId(code);
+        if (permId !== undefined) {
+          total += 1;
+          if (currentPermissions.includes(permId)) {
+            active += 1;
+          }
+        }
+      });
+    });
+    return { active, total };
+  };
+
+  const handleToggleSubmoduleCell = (sub: MatrixSubmoduleDef, actionKey: ActionKey) => {
+    if (!selectedRole) return;
+    const code = sub.actions[actionKey];
+    const permId = getPermId(code);
+    if (permId === undefined || isLockedForAdmin(code)) return;
+
+    const checked = currentPermissions.includes(permId);
+    const updated = checked
+      ? currentPermissions.filter((id) => id !== permId)
+      : Array.from(new Set([...currentPermissions, permId]));
+
+    setRolePermissionsState((prev) => ({
+      ...prev,
+      [selectedRole.id]: updated,
+    }));
+  };
+
+  const handleToggleModuleCell = (mod: MatrixModuleDef, actionKey: ActionKey) => {
+    if (!selectedRole) return;
+    const { supported, state } = getModuleActionState(mod, actionKey);
+    if (!supported) return;
+
+    const targetIds: number[] = [];
+    const unlockableIds: number[] = [];
+
+    mod.submodules.forEach((sub) => {
+      const code = sub.actions[actionKey];
+      const permId = getPermId(code);
+      if (permId !== undefined) {
+        targetIds.push(permId);
+        if (!isLockedForAdmin(code)) {
+          unlockableIds.push(permId);
+        }
       }
-      return true;
     });
 
-    const targetPermIds = targetCodes
-      .map((code) => allPermissionsByCode.get(code)?.id)
-      .filter((id): id is number => id !== undefined);
+    if (targetIds.length === 0) return;
 
-    if (targetPermIds.length === 0) return;
-
-    const currentlyChecked = isCellChecked(moduleDef, actionKey);
     let updated: number[];
-
-    if (currentlyChecked) {
-      // Remove these permissions
-      updated = currentPermissions.filter((id: number) => !targetPermIds.includes(id));
+    if (state === "all") {
+      updated = currentPermissions.filter((id) => !unlockableIds.includes(id));
     } else {
-      // Add these permissions
-      updated = Array.from(new Set([...currentPermissions, ...targetPermIds]));
+      updated = Array.from(new Set([...currentPermissions, ...targetIds]));
     }
 
     setRolePermissionsState((prev) => ({
@@ -273,22 +547,23 @@ export function RolePermissionMatrixView({
     }));
   };
 
-  // Toggle Select All Actions
   const handleToggleSelectAll = () => {
     if (!selectedRole) return;
 
-    // Gather all valid permission IDs referenced in the matrix
     const allMatrixPermIds: number[] = [];
+    const lockedIds: number[] = [];
+
     MATRIX_MODULES.forEach((mod) => {
-      Object.values(mod.actions).forEach((codes) => {
-        if (codes) {
-          codes.forEach((code) => {
-            const p = allPermissionsByCode.get(code);
-            if (p && !allMatrixPermIds.includes(p.id)) {
-              allMatrixPermIds.push(p.id);
+      mod.submodules.forEach((sub) => {
+        Object.values(sub.actions).forEach((code) => {
+          const permId = getPermId(code);
+          if (permId !== undefined && !allMatrixPermIds.includes(permId)) {
+            allMatrixPermIds.push(permId);
+            if (isLockedForAdmin(code)) {
+              lockedIds.push(permId);
             }
-          });
-        }
+          }
+        });
       });
     });
 
@@ -296,17 +571,15 @@ export function RolePermissionMatrixView({
 
     setRolePermissionsState((prev) => ({
       ...prev,
-      [selectedRole.id]: isAllSelected ? [] : allMatrixPermIds,
+      [selectedRole.id]: isAllSelected ? lockedIds : allMatrixPermIds,
     }));
   };
 
-  // Save changes to backend
   const handleSave = async () => {
     if (!selectedRole || isSaving) return;
     setIsSaving(true);
     try {
       await onSavePermissions(selectedRole.id, currentPermissions);
-      // Reset local changes tracking for this role
       setRolePermissionsState((prev) => {
         const next = { ...prev };
         delete next[selectedRole.id];
@@ -317,7 +590,6 @@ export function RolePermissionMatrixView({
     }
   };
 
-  // Reset local changes
   const handleReset = () => {
     if (!selectedRole) return;
     setRolePermissionsState((prev) => {
@@ -342,13 +614,9 @@ export function RolePermissionMatrixView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      
-      {/* ========================================================================= */}
       {/* 1. LEFT SIDEBAR: ROLE SELECTOR LIST */}
-      {/* ========================================================================= */}
       <div className="lg:col-span-4 xl:col-span-3 space-y-3">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
-          
           <div className="flex justify-between items-center pb-2 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">Daftar Peran & Role</h3>
@@ -357,14 +625,14 @@ export function RolePermissionMatrixView({
             <button
               type="button"
               onClick={onOpenAddRole}
-              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
               title="Tambah Role Baru"
+              aria-label="Tambah Role Baru"
             >
               <Plus size={16} />
             </button>
           </div>
 
-          {/* Role Cards List */}
           <div className="space-y-2">
             {roles.map((r) => {
               const IconComp = getRoleIcon(r.code);
@@ -384,12 +652,10 @@ export function RolePermissionMatrixView({
                       : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60"
                   )}
                 >
-                  {/* Active Indicator Bar */}
                   {isSelected && (
                     <div className="absolute left-0 top-2 bottom-2 w-1 bg-blue-600 rounded-r-full" />
                   )}
 
-                  {/* Icon Box */}
                   <div
                     className={cn(
                       "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors",
@@ -401,7 +667,6 @@ export function RolePermissionMatrixView({
                     <IconComp size={17} />
                   </div>
 
-                  {/* Text Details */}
                   <div className="flex-1 min-w-0 pr-1">
                     <div className="flex items-center justify-between gap-1">
                       <h4
@@ -425,29 +690,30 @@ export function RolePermissionMatrixView({
                       <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-slate-400">
                         {r.code}
                       </span>
-                      
-                      {/* Action buttons on role */}
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+
+                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onOpenEditRole(r);
                           }}
-                          className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                          className="p-1 text-slate-400 hover:text-blue-600 rounded cursor-pointer"
                           title="Edit Info Role"
+                          aria-label={`Edit role ${r.name}`}
                         >
                           <Edit3 size={12} />
                         </button>
-                        {!["pemohon", "pic_vendor", "hse", "ga_dept_head", "ga_div_head", "admin"].includes(r.code) && (
+                        {!["pemohon", "pic_vendor", "hse", "pic_k3", "ga_dept_head", "ga_div_head", "admin"].includes(r.code) && (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onDeleteRole(r);
                             }}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                             title="Hapus Role"
+                            aria-label={`Hapus role ${r.name}`}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -463,25 +729,20 @@ export function RolePermissionMatrixView({
           <button
             type="button"
             onClick={onOpenAddRole}
-            className="w-full py-2 px-3 border border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 text-blue-600 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            className="w-full py-2.5 px-3 border border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 text-blue-600 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus size={14} /> Tambah Role Baru
           </button>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 2. RIGHT CONTENT AREA: PERMISSION MATRIX & BOTTOM SPLIT */}
-      {/* ========================================================================= */}
-      <div className="lg:col-span-8 xl:col-span-9 space-y-5">
-        
-        {/* TOP PANEL: PERMISSION MATRIX */}
+      {/* 2. RIGHT CONTENT AREA: HIERARCHICAL PERMISSION MATRIX */}
+      <div className="lg:col-span-8 xl:col-span-9 space-y-5 min-w-0">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          
           {/* Header */}
-          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white">
+          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 bg-white">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-bold text-slate-900 text-base">Permission Matrix</h3>
                 <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-md font-mono">
                   {selectedRole?.code}
@@ -493,11 +754,20 @@ export function RolePermissionMatrixView({
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Konfigurasi tingkat akses per modul untuk peran <strong>{selectedRole?.name}</strong>.
+                Klik baris modul untuk membuka atau menyembunyikan sub-modul bagi peran <strong>{selectedRole?.name}</strong>.
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-stretch sm:self-end xl:self-auto">
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                className="px-3 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <ChevronsUpDown size={13} />
+                <span>{isAllExpanded ? "Tutup Semua" : "Buka Semua"}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleSelectAll}
@@ -512,6 +782,7 @@ export function RolePermissionMatrixView({
                   onClick={handleReset}
                   className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs rounded-lg transition-colors cursor-pointer"
                   title="Batalkan perubahan lokal"
+                  aria-label="Batalkan perubahan lokal"
                 >
                   <RotateCcw size={14} />
                 </button>
@@ -545,10 +816,10 @@ export function RolePermissionMatrixView({
 
           {/* Matrix Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse min-w-[680px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="px-5 py-3.5 w-64">MODULE</th>
+                  <th className="px-5 py-3.5 w-72">MODULE / SUB-MODUL</th>
                   {ACTION_COLUMNS.map((col) => (
                     <th key={col.key} className="px-3 py-3.5 text-center w-20">
                       {col.label}
@@ -559,50 +830,133 @@ export function RolePermissionMatrixView({
               <tbody className="divide-y divide-slate-100">
                 {MATRIX_MODULES.map((mod) => {
                   const ModIcon = mod.icon;
+                  const isExpanded = !!expandedModules[mod.id];
+                  const { active, total } = getModuleActivePermCount(mod);
+
                   return (
-                    <tr key={mod.id} className="hover:bg-slate-50/60 transition-colors">
-                      
-                      {/* Module Info */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                            <ModIcon size={15} />
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-xs">{mod.name}</div>
-                            <div className="text-[11px] text-slate-400 line-clamp-1">{mod.description}</div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Action Checkboxes */}
-                      {ACTION_COLUMNS.map((col) => {
-                        const isSupported = !!mod.actions[col.key];
-                        const checked = isSupported && isCellChecked(mod, col.key);
-
-                        return (
-                          <td key={col.key} className="px-3 py-3.5 text-center">
-                            {isSupported ? (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleCell(mod, col.key)}
-                                className={cn(
-                                  "w-5 h-5 rounded mx-auto flex items-center justify-center transition-all cursor-pointer",
-                                  checked
-                                    ? "bg-blue-600 border border-blue-600 text-white shadow-xs"
-                                    : "bg-white border border-slate-300 hover:border-slate-400"
+                    <Fragment key={mod.id}>
+                      {/* PARENT MODULE ROW */}
+                      <tr
+                        className={cn(
+                          "transition-colors",
+                          isExpanded ? "bg-slate-50/90" : "hover:bg-slate-50/70 bg-white"
+                        )}
+                      >
+                        <td className="px-4 py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandModule(mod.id)}
+                            aria-expanded={isExpanded}
+                            className="w-full flex items-center gap-2.5 text-left cursor-pointer group"
+                          >
+                            <span className="w-6 h-6 rounded-md bg-slate-100 group-hover:bg-blue-100 text-slate-600 group-hover:text-blue-700 flex items-center justify-center shrink-0 transition-colors">
+                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                              <ModIcon size={15} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-slate-900 text-xs">{mod.name}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                  {mod.submodules.length} sub-modul
+                                </span>
+                                {active > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">
+                                    {active}/{total}
+                                  </span>
                                 )}
-                                title={`${col.label} - ${mod.name}`}
-                              >
-                                {checked && <Check size={12} strokeWidth={3} />}
-                              </button>
-                            ) : (
-                              <span className="w-5 h-5 rounded bg-slate-100/60 border border-slate-200/60 block mx-auto opacity-30 cursor-not-allowed" />
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
+                              </div>
+                              <div className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
+                                {mod.description}
+                              </div>
+                            </div>
+                          </button>
+                        </td>
+
+                        {ACTION_COLUMNS.map((col) => {
+                          const { supported, state } = getModuleActionState(mod, col.key);
+
+                          return (
+                            <td key={col.key} className="px-3 py-3.5 text-center">
+                              {supported ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleModuleCell(mod, col.key)}
+                                  className={cn(
+                                    "w-5 h-5 rounded mx-auto flex items-center justify-center transition-all cursor-pointer",
+                                    state === "all"
+                                      ? "bg-blue-600 border border-blue-600 text-white shadow-xs"
+                                      : state === "partial"
+                                      ? "bg-blue-100 border border-blue-500 text-blue-700"
+                                      : "bg-white border border-slate-300 hover:border-slate-400"
+                                  )}
+                                  title={`Toggle semua ${col.label} pada ${mod.name}`}
+                                  aria-label={`Toggle semua ${col.label} pada ${mod.name}`}
+                                >
+                                  {state === "all" && <Check size={12} strokeWidth={3} />}
+                                  {state === "partial" && <Minus size={12} strokeWidth={3} />}
+                                </button>
+                              ) : (
+                                <span className="w-5 h-5 rounded bg-slate-100/60 border border-slate-200/60 block mx-auto opacity-30 cursor-not-allowed" />
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+
+                      {/* CHILD SUBMODULE ROWS (HIDDEN WHEN COLLAPSED) */}
+                      {isExpanded &&
+                        mod.submodules.map((sub) => (
+                          <tr
+                            key={sub.id}
+                            className="bg-slate-50/40 hover:bg-blue-50/30 transition-colors"
+                          >
+                            <td className="pl-14 pr-4 py-2.5">
+                              <div className="border-l-2 border-blue-200 pl-3">
+                                <div className="font-semibold text-slate-800 text-xs">{sub.name}</div>
+                                <div className="text-[11px] text-slate-500 leading-snug">{sub.description}</div>
+                              </div>
+                            </td>
+
+                            {ACTION_COLUMNS.map((col) => {
+                              const code = sub.actions[col.key];
+                              const isSupported = !!code;
+                              const checked = isSupported && isSubmoduleChecked(sub, col.key);
+                              const locked = isLockedForAdmin(code);
+
+                              return (
+                                <td key={col.key} className="px-3 py-2.5 text-center">
+                                  {isSupported ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleSubmoduleCell(sub, col.key)}
+                                      disabled={locked}
+                                      className={cn(
+                                        "w-5 h-5 rounded mx-auto flex items-center justify-center transition-all",
+                                        locked ? "cursor-not-allowed opacity-75" : "cursor-pointer",
+                                        checked
+                                          ? "bg-blue-600 border border-blue-600 text-white shadow-xs"
+                                          : "bg-white border border-slate-300 hover:border-slate-400"
+                                      )}
+                                      title={
+                                        locked
+                                          ? `${col.label} - ${sub.name} (Wajib aktif untuk System Administrator)`
+                                          : `${col.label} - ${sub.name}`
+                                      }
+                                      aria-label={`${col.label} ${sub.name}`}
+                                    >
+                                      {checked && <Check size={12} strokeWidth={3} />}
+                                    </button>
+                                  ) : (
+                                    <span className="w-5 h-5 rounded bg-slate-100/60 border border-slate-200/60 block mx-auto opacity-30 cursor-not-allowed" />
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -610,21 +964,18 @@ export function RolePermissionMatrixView({
           </div>
 
           {/* Matrix Footer Notes */}
-          <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-[11px] text-slate-500">
+          <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-[11px] text-slate-500">
             <div>
-              * Hak akses yang dicentang akan langsung berlaku untuk semua pengguna yang memiliki peran <strong>{selectedRole?.name}</strong>.
+              * Hak akses yang disimpan berlaku langsung pada menu Sidebar, halaman, dan API backend untuk seluruh pengguna dengan peran <strong>{selectedRole?.name}</strong> (refresh halaman bila sesi sedang aktif).
             </div>
-            <div className="font-mono text-[10px]">
+            <div className="font-mono text-[10px] shrink-0">
               Active permissions: {currentPermissions.length} hak akses
             </div>
           </div>
-
         </div>
 
         {/* BOTTOM SPLIT: USER ASSIGNMENT & AUDIT TIMELINE */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          
-          {/* BOTTOM LEFT: USER ASSIGNMENT */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100">
@@ -637,7 +988,6 @@ export function RolePermissionMatrixView({
                 </span>
               </div>
 
-              {/* Users List */}
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                 {usersForSelectedRole.length > 0 ? (
                   usersForSelectedRole.map((u) => {
@@ -666,8 +1016,9 @@ export function RolePermissionMatrixView({
                           <button
                             type="button"
                             onClick={() => onOpenEditUser(u)}
-                            className="p-1 text-slate-400 hover:text-blue-600 rounded transition-colors"
+                            className="p-1 text-slate-400 hover:text-blue-600 rounded transition-colors cursor-pointer"
                             title="Edit Pengguna"
+                            aria-label={`Edit pengguna ${u.name}`}
                           >
                             <Edit3 size={13} />
                           </button>
@@ -690,7 +1041,6 @@ export function RolePermissionMatrixView({
             </div>
           </div>
 
-          {/* BOTTOM RIGHT: AUDIT TIMELINE */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100">
@@ -703,10 +1053,7 @@ export function RolePermissionMatrixView({
                 </span>
               </div>
 
-              {/* Timeline Track */}
               <div className="border-l-2 border-slate-200 ml-2.5 space-y-4 pl-4 py-1 text-xs">
-                
-                {/* Event 1 */}
                 <div className="relative">
                   <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-white" />
                   <div className="font-bold text-slate-900 leading-tight">Role Modification</div>
@@ -718,7 +1065,6 @@ export function RolePermissionMatrixView({
                   </div>
                 </div>
 
-                {/* Event 2 */}
                 <div className="relative">
                   <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-white" />
                   <div className="font-bold text-slate-900 leading-tight">User Assignment</div>
@@ -730,7 +1076,6 @@ export function RolePermissionMatrixView({
                   </div>
                 </div>
 
-                {/* Event 3 */}
                 <div className="relative">
                   <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-amber-600 ring-4 ring-white" />
                   <div className="font-bold text-slate-900 leading-tight">SOP K3 Compliance</div>
@@ -741,7 +1086,6 @@ export function RolePermissionMatrixView({
                     Standar SMK3 & ISO 45001
                   </div>
                 </div>
-
               </div>
             </div>
 
@@ -750,11 +1094,8 @@ export function RolePermissionMatrixView({
               <span className="font-mono text-[10px]">Session #RBAC-SEC</span>
             </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 }

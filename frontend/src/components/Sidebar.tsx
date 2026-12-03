@@ -34,6 +34,7 @@ export interface NavChildItem {
   href: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   roles?: string[];
+  permissions?: string[];
   badge?: string | number;
 }
 
@@ -41,6 +42,7 @@ export interface NavParentItem {
   name: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   roles?: string[];
+  permissions?: string[];
   children: NavChildItem[];
 }
 
@@ -51,13 +53,7 @@ export function isParentItem(item: NavItem): item is NavParentItem {
 }
 
 // ---------------------------------------------------------------------------
-// SINGLE NAVIGATION CONFIGURATION
-// Struktur hierarki 5 item level atas sesuai instruksi:
-// 1. Dashboard (berdiri sendiri)
-// 2. Perizinan (induk dropdown -> Izin Kerja Baru, Izin Saya, Review Izin, Riwayat)
-// 3. Monitoring (induk dropdown -> Monitoring K3, Peta GIS & Geofence)
-// 4. Master Data (berdiri sendiri)
-// 5. Profil (berdiri sendiri)
+// SINGLE NAVIGATION CONFIGURATION (Permission-driven + Role fallback)
 // ---------------------------------------------------------------------------
 
 export const NAVIGATION_CONFIG: NavItem[] = [
@@ -67,6 +63,7 @@ export const NAVIGATION_CONFIG: NavItem[] = [
     href: "/dashboard",
     icon: LayoutDashboard,
     roles: ["*"],
+    permissions: ["*"],
   },
 
   // 2. Perizinan (Parent Dropdown / Accordion)
@@ -74,30 +71,41 @@ export const NAVIGATION_CONFIG: NavItem[] = [
     name: "Perizinan",
     icon: FileText,
     roles: ["*"],
+    permissions: ["*"],
     children: [
       {
         name: "Izin Kerja",
         href: "/create-request",
         icon: FilePlus2,
         roles: ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"],
+        permissions: ["permits.request.view", "permits.request.create", "permits.request.edit"],
       },
       {
         name: "Izin Saya",
         href: "/my-requests",
         icon: Files,
         roles: ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"],
+        permissions: ["permits.own.view", "permits.own.manage"],
       },
       {
         name: "Review Izin",
         href: "/review",
         icon: CheckSquare,
         roles: ["admin", "hse", "pic_k3", "ga_dept_head", "ga_div_head", "pic_vendor"],
+        permissions: [
+          "review.pic.view", "review.pic.approve",
+          "review.hse.view", "review.hse.approve",
+          "review.ga_dept.view", "review.ga_dept.approve",
+          "review.ga_div.view", "review.ga_div.approve",
+          "review.close.manage",
+        ],
       },
       {
         name: "Riwayat",
         href: "/history",
         icon: Clock,
         roles: ["*"],
+        permissions: ["permits.history.view", "permits.history.manage", "permits.own.view"],
       },
     ],
   },
@@ -107,24 +115,37 @@ export const NAVIGATION_CONFIG: NavItem[] = [
     name: "Monitoring",
     icon: Activity,
     roles: ["admin", "hse", "pic_k3"],
+    permissions: ["*"],
     children: [
       {
         name: "Monitoring K3",
         href: "/monitoring",
         icon: ShieldCheck,
         roles: ["admin", "hse", "pic_k3"],
+        permissions: [
+          "monitoring.facilities.view", "monitoring.facilities.create",
+          "monitoring.facilities.edit", "monitoring.facilities.delete",
+          "monitoring.facilities.manage", "monitoring.capa.view",
+          "monitoring.capa.create", "monitoring.capa.approve",
+          "monitoring.capa.manage",
+        ],
       },
       {
         name: "Inspeksi K3",
         href: "/inspeksi",
         icon: ClipboardCheck,
         roles: ["admin", "hse", "pic_k3"],
+        permissions: [
+          "monitoring.inspections.view", "monitoring.inspections.create",
+          "monitoring.inspections.approve", "monitoring.inspections.manage",
+        ],
       },
       {
         name: "Peta GIS & Geofence",
         href: "/gis-map",
         icon: MapPin,
         roles: ["admin", "hse", "pic_k3"],
+        permissions: ["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"],
       },
     ],
   },
@@ -135,6 +156,12 @@ export const NAVIGATION_CONFIG: NavItem[] = [
     href: "/master-data",
     icon: Database,
     roles: ["admin", "hse", "ga_dept_head", "ga_div_head"],
+    permissions: [
+      "rbac.users.view", "rbac.roles.view",
+      "master.permit_types.view", "master.ppe.view",
+      "master.loc_vendor.view", "master.settings.view",
+      "master.checklists.view",
+    ],
   },
 
   // 5. Profil (Standalone)
@@ -143,25 +170,36 @@ export const NAVIGATION_CONFIG: NavItem[] = [
     href: "/profile",
     icon: User,
     roles: ["*"],
+    permissions: ["*"],
   },
 ];
 
-// Helper: Memeriksa apakah role saat ini memiliki akses ke item
-function isRoleAllowed(allowedRoles?: string[], currentRole?: string | null): boolean {
-  if (!allowedRoles || allowedRoles.includes("*")) return true;
+// Helper: Memeriksa apakah pengguna memiliki izin akses ke item navigasi
+function isRoleAllowed(
+  allowedRoles?: string[],
+  currentRole?: string | null,
+  requiredPermissions?: string[]
+): boolean {
   const rawRole = (currentRole || "pemohon").toLowerCase().trim();
-  
-  // Normalisasi alias vendor / kontraktor / contractor / pemohon
+  if (rawRole === "admin") return true;
+
+  if (requiredPermissions && requiredPermissions.length > 0) {
+    if (requiredPermissions.includes("*")) return true;
+    return auth.hasAnyPermission(requiredPermissions);
+  }
+
+  if (!allowedRoles || allowedRoles.includes("*")) return true;
+
   const isVendorLike = ["pemohon", "vendor", "kontraktor", "contractor"].includes(rawRole);
   if (isVendorLike && (
-    allowedRoles.includes("pemohon") || 
-    allowedRoles.includes("vendor") || 
-    allowedRoles.includes("kontraktor") || 
+    allowedRoles.includes("pemohon") ||
+    allowedRoles.includes("vendor") ||
+    allowedRoles.includes("kontraktor") ||
     allowedRoles.includes("contractor")
   )) {
     return true;
   }
-  
+
   return allowedRoles.includes(rawRole);
 }
 
@@ -173,7 +211,14 @@ export function Sidebar() {
   const { isOpen, isPinned, isMobile, closeSidebar } = useSidebar();
   const location = useLocation();
   const pathname = location.pathname;
+  const [authTick, setAuthTick] = useState(0);
   const role = auth.getRole();
+
+  useEffect(() => {
+    const handleAuthUpdate = () => setAuthTick((prev) => prev + 1);
+    window.addEventListener("auth:user-updated", handleAuthUpdate);
+    return () => window.removeEventListener("auth:user-updated", handleAuthUpdate);
+  }, []);
 
   // Dynamic branding dari Master Data
   const [companyLogo, setCompanyLogo] = useState<string>(() => localStorage.getItem("hse_company_logo") || "/logo-widatra.png");
@@ -209,15 +254,15 @@ export function Sidebar() {
     };
   }, []);
 
-  // Filter daftar menu berdasarkan izin role pengguna
+  // Filter daftar menu berdasarkan permission & izin role pengguna
   const filteredNavItems = useMemo(() => {
     return NAVIGATION_CONFIG.map((item) => {
       if (isParentItem(item)) {
-        if (!isRoleAllowed(item.roles, role)) return null;
+        if (!isRoleAllowed(item.roles, role, item.permissions)) return null;
 
-        // Filter anak yang diizinkan untuk role ini
+        // Filter anak yang diizinkan untuk permission ini
         const allowedChildren = item.children.filter((child) =>
-          isRoleAllowed(child.roles, role)
+          isRoleAllowed(child.roles, role, child.permissions)
         );
 
         // Jika semua anak tidak diizinkan, sembunyikan induknya
@@ -228,11 +273,11 @@ export function Sidebar() {
           children: allowedChildren,
         };
       } else {
-        if (!isRoleAllowed(item.roles, role)) return null;
+        if (!isRoleAllowed(item.roles, role, item.permissions)) return null;
         return item;
       }
     }).filter(Boolean) as NavItem[];
-  }, [role]);
+  }, [role, authTick]);
 
   // Status expand/collapse setiap menu induk (accordion)
   const [openParents, setOpenParents] = useState<Record<string, boolean>>(() => {

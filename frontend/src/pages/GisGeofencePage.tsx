@@ -28,6 +28,7 @@ import {
   DEFAULT_PLANT_CENTER 
 } from "@/utils/facilityCoordinates";
 import { api, SafetyFacility } from "@/services/api";
+import { auth } from "@/lib/auth";
 
 export default function GisGeofencePage() {
   const navigate = useNavigate();
@@ -209,15 +210,17 @@ export default function GisGeofencePage() {
                 <span>Scan QR Lapangan</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setPlantSettingsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
-                title="Atur Titik Pusat & Radius Pagar Pabrik di Master"
-              >
-                <SlidersHorizontal size={14} />
-                <span>Atur Titik Pabrik (Master)</span>
-              </button>
+              {auth.hasPermission("monitoring.gis.manage") && (
+                <button
+                  type="button"
+                  onClick={() => setPlantSettingsModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                  title="Atur Titik Pusat & Radius Pagar Pabrik di Master"
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>Atur Titik Pabrik (Master)</span>
+                </button>
+              )}
 
               <button
                 type="button"

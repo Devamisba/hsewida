@@ -1,8 +1,10 @@
+import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { Sidebar } from '@/components/Sidebar';
 import { SidebarProvider } from '@/context/SidebarContext';
 import { LoadingProvider } from '@/context/LoadingContext';
 import { auth } from '@/lib/auth';
+import { api } from '@/services/api';
 import LoginPage from '@/pages/Login';
 import DashboardPage from '@/pages/Dashboard';
 import DashboardHSEPage from '@/pages/DashboardHSE';
@@ -20,6 +22,23 @@ import PublicQrVerifyPage from '@/pages/PublicQrVerify';
 import AparScanPage from '@/pages/AparScanPage';
 
 function ProtectedRoute() {
+  useEffect(() => {
+    if (!auth.isAuthenticated()) return;
+    let active = true;
+    api.getCurrentUser()
+      .then((res) => {
+        if (active && res?.success && res.data) {
+          auth.setUser(res.data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors; keep current session state
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   if (!auth.isAuthenticated()) {
     return <Navigate to="/login" replace />;
   }
@@ -36,10 +55,42 @@ function ProtectedRoute() {
   );
 }
 
+function PermissionRoute({
+  permissions,
+  children,
+}: {
+  permissions: string[];
+  children: ReactNode;
+}) {
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = () => setSyncTick((t) => t + 1);
+    window.addEventListener('auth:user-updated', onUpdate);
+    return () => window.removeEventListener('auth:user-updated', onUpdate);
+  }, []);
+
+  if (!auth.hasAnyPermission(permissions)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function RootDashboard() {
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = () => setSyncTick((t) => t + 1);
+    window.addEventListener('auth:user-updated', onUpdate);
+    return () => window.removeEventListener('auth:user-updated', onUpdate);
+  }, []);
+
   const role = auth.getRole();
   if (role === 'hse' || role === 'pic_k3') return <DashboardHSEPage />;
   if (role === 'ga_dept_head' || role === 'ga_div_head') return <DashboardGAPage />;
+  if (auth.hasAnyPermission(['dashboard.k3_summary.view'])) return <DashboardHSEPage />;
+  if (auth.hasAnyPermission(['review.ga_dept.view', 'review.ga_div.view'])) return <DashboardGAPage />;
   return <DashboardPage />;
 }
 
@@ -51,19 +102,115 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/verify-permit/:token" element={<PublicQrVerifyPage />} />
           <Route path="/scan/apar/:code" element={<AparScanPage />} />
-          
+
           <Route path="/" element={<ProtectedRoute />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<RootDashboard />} />
-            <Route path="create-request" element={<CreateRequestPage />} />
-            <Route path="my-requests" element={<MyRequestsPage />} />
-            <Route path="history" element={<HistoryPage />} />
-            <Route path="review" element={<ReviewRequestsPage />} />
-            <Route path="monitoring" element={<MonitoringHSEPage />} />
-            <Route path="inspeksi" element={<InspectionPage />} />
-            <Route path="monitoring/inspeksi" element={<InspectionPage />} />
-            <Route path="gis-map" element={<GisGeofencePage />} />
-            <Route path="master-data" element={<MasterDataPage />} />
+            <Route
+              path="create-request"
+              element={
+                <PermissionRoute permissions={['permits.request.view', 'permits.request.create', 'permits.request.edit']}>
+                  <CreateRequestPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="my-requests"
+              element={
+                <PermissionRoute permissions={['permits.own.view', 'permits.own.manage']}>
+                  <MyRequestsPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="history"
+              element={
+                <PermissionRoute permissions={['permits.history.view', 'permits.history.manage', 'permits.own.view']}>
+                  <HistoryPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="review"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'review.pic.view', 'review.pic.approve',
+                    'review.hse.view', 'review.hse.approve',
+                    'review.ga_dept.view', 'review.ga_dept.approve',
+                    'review.ga_div.view', 'review.ga_div.approve',
+                    'review.close.manage',
+                  ]}
+                >
+                  <ReviewRequestsPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="monitoring"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'monitoring.facilities.view', 'monitoring.facilities.create',
+                    'monitoring.facilities.edit', 'monitoring.facilities.delete',
+                    'monitoring.facilities.manage', 'monitoring.capa.view',
+                    'monitoring.capa.create', 'monitoring.capa.approve',
+                    'monitoring.capa.manage',
+                  ]}
+                >
+                  <MonitoringHSEPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="inspeksi"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'monitoring.inspections.view', 'monitoring.inspections.create',
+                    'monitoring.inspections.approve', 'monitoring.inspections.manage',
+                  ]}
+                >
+                  <InspectionPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="monitoring/inspeksi"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'monitoring.inspections.view', 'monitoring.inspections.create',
+                    'monitoring.inspections.approve', 'monitoring.inspections.manage',
+                  ]}
+                >
+                  <InspectionPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="gis-map"
+              element={
+                <PermissionRoute permissions={['monitoring.gis.view', 'monitoring.gis.edit', 'monitoring.gis.manage']}>
+                  <GisGeofencePage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="master-data"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'rbac.users.view', 'rbac.roles.view',
+                    'master.permit_types.view', 'master.ppe.view',
+                    'master.loc_vendor.view', 'master.settings.view',
+                    'master.checklists.view',
+                  ]}
+                >
+                  <MasterDataPage />
+                </PermissionRoute>
+              }
+            />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Routes>

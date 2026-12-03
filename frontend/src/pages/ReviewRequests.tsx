@@ -248,13 +248,24 @@ export default function ReviewRequestsPage() {
     }
   };
 
-  // Filter data berdasarkan role (jika bukan admin)
+  // Filter data berdasarkan permission review pengguna (atau admin)
   const filteredRequests = requests.filter(req => {
     if (role === 'admin') return true;
-    if (role === 'pic_vendor') return req.status === "Menunggu PIC Vendor" || req.status === "Menunggu PIC Widatra";
-    if (role === 'hse' || role === 'pic_k3') return req.status === "Menunggu HSE";
-    if (role === 'ga_dept_head') return req.status === "Menunggu Dept Head HRD&GA" || req.status === "Menunggu Head Dept HRD&GA" || req.status === "Menunggu GA Dept Head";
-    if (role === 'ga_div_head') return req.status === "Menunggu Head Division HRD&GA" || req.status === "Menunggu GA Div Head";
+    if (req.status === "Menunggu PIC Vendor" || req.status === "Menunggu PIC Widatra") {
+      return auth.hasAnyPermission(["review.pic.view", "review.pic.approve"]);
+    }
+    if (req.status === "Menunggu HSE") {
+      return auth.hasAnyPermission(["review.hse.view", "review.hse.approve"]);
+    }
+    if (req.status === "Menunggu Dept Head HRD&GA" || req.status === "Menunggu Head Dept HRD&GA" || req.status === "Menunggu GA Dept Head") {
+      return auth.hasAnyPermission(["review.ga_dept.view", "review.ga_dept.approve"]);
+    }
+    if (req.status === "Menunggu Head Division HRD&GA" || req.status === "Menunggu GA Div Head") {
+      return auth.hasAnyPermission(["review.ga_div.view", "review.ga_div.approve"]);
+    }
+    if (req.status === "Disetujui") {
+      return auth.hasPermission("review.close.manage");
+    }
     return false;
   });
 
@@ -272,13 +283,13 @@ export default function ReviewRequestsPage() {
   const getRequiredRoleForStatus = (st: string) => {
     switch (st) {
       case "Menunggu PIC Vendor": 
-      case "Menunggu PIC Widatra": return { role: "pic_vendor", label: "PIC Widatra", step: 1 };
-      case "Menunggu HSE": return { role: "hse", label: "Safety Officer", step: 2 };
+      case "Menunggu PIC Widatra": return { role: "pic_vendor", permission: "review.pic.approve", label: "PIC Widatra", step: 1 };
+      case "Menunggu HSE": return { role: "hse", permission: "review.hse.approve", label: "Safety Officer", step: 2 };
       case "Menunggu Dept Head HRD&GA":
       case "Menunggu Head Dept HRD&GA":
-      case "Menunggu GA Dept Head": return { role: "ga_dept_head", label: "HRD&GA Dept Head", step: 3 };
+      case "Menunggu GA Dept Head": return { role: "ga_dept_head", permission: "review.ga_dept.approve", label: "HRD&GA Dept Head", step: 3 };
       case "Menunggu Head Division HRD&GA":
-      case "Menunggu GA Div Head": return { role: "ga_div_head", label: "HRD&GA Division Head", step: 4 };
+      case "Menunggu GA Div Head": return { role: "ga_div_head", permission: "review.ga_div.approve", label: "HRD&GA Division Head", step: 4 };
       default: return null;
     }
   };
@@ -871,7 +882,7 @@ export default function ReviewRequestsPage() {
                 >
                   Tutup
                 </button>
-                {selectedRequest.status === 'Disetujui' && (role === 'hse' || role === 'pic_k3' || role === 'admin' || role === 'pic_vendor') ? (
+                {selectedRequest.status === 'Disetujui' && auth.hasPermission('review.close.manage') ? (
                   <button 
                     onClick={() => setCloseModal({ isOpen: true, id: selectedRequest.id, rawId: selectedRequest.rawId, notes: '' })}
                     className="flex-1 sm:flex-none px-5 py-2 text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center justify-center gap-1.5 transition-colors shadow-sm cursor-pointer"
@@ -881,7 +892,7 @@ export default function ReviewRequestsPage() {
                 ) : selectedRequest.status !== 'Disetujui' && selectedRequest.status !== 'Selesai' && selectedRequest.status !== 'Ditolak' ? (
                   (() => {
                     const reqInfo = getRequiredRoleForStatus(selectedRequest.status);
-                    const isAuthorized = role === 'admin' || (reqInfo && (reqInfo.role === role || (reqInfo.role === 'hse' && role === 'pic_k3')));
+                    const isAuthorized = role === 'admin' || (reqInfo && auth.hasPermission(reqInfo.permission));
 
                     if (!isAuthorized) {
                       return (

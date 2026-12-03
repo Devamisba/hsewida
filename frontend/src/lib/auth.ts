@@ -100,8 +100,31 @@ export const auth = {
       user.name = 'Ahli K3 Umum';
     }
     const userStr = JSON.stringify(user);
+    if (user?.role?.code) {
+      sessionStorage.setItem(ROLE_KEY, user.role.code);
+    }
     sessionStorage.setItem(USER_KEY, userStr);
     window.dispatchEvent(new CustomEvent('auth:user-updated', { detail: user }));
+  },
+
+  getPermissions(): string[] {
+    const user = this.getUser();
+    if (!user || !Array.isArray(user.permissions)) return [];
+    return user.permissions.filter((p: unknown): p is string => typeof p === 'string');
+  },
+
+  hasPermission(permissionCode: string): boolean {
+    const role = (this.getRole() || '').toLowerCase();
+    if (role === 'admin') return true;
+    return this.getPermissions().includes(permissionCode);
+  },
+
+  hasAnyPermission(permissionCodes: string[]): boolean {
+    const role = (this.getRole() || '').toLowerCase();
+    if (role === 'admin') return true;
+    if (!permissionCodes || permissionCodes.length === 0) return true;
+    const owned = this.getPermissions();
+    return permissionCodes.some((code) => owned.includes(code));
   },
 
   clearSession() {
