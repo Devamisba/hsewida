@@ -101,8 +101,10 @@ export function InspectionDataTable({
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const currentUser = auth.getUser();
-  const currentRole = auth.getRole();
-  const canVerify = currentRole === "pic_k3" || currentRole === "hse" || currentRole === "admin";
+  const canInspect = auth.hasPermission("monitoring.inspections.create");
+  const canVerify = auth.hasPermission("monitoring.inspections.approve");
+  const canExport = auth.hasPermission("monitoring.inspections.manage");
+  const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
 
   const fetchInspections = useCallback(async () => {
     setLoading(true);
@@ -503,16 +505,18 @@ export function InspectionDataTable({
               />
             </div>
 
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={items.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-              title="Download Laporan Resmi Kesiapan K3 PT Widatra Bhakti ke Format Excel (.xlsx)"
-            >
-              <FileSpreadsheet size={14} />
-              <span>Export Laporan Excel ({items.length})</span>
-            </button>
+            {canExport && (
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={items.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Download Laporan Resmi Kesiapan K3 PT Widatra Bhakti ke Format Excel (.xlsx)"
+              >
+                <FileSpreadsheet size={14} />
+                <span>Export Laporan Excel ({items.length})</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -724,7 +728,7 @@ export function InspectionDataTable({
                         <div className="flex items-center gap-1.5 justify-end">
                           
                           {/* JIKA BELUM DICEK: Tombol Cek Sekarang */}
-                          {!hasInspection && (
+                          {!hasInspection && canInspect && (
                             <button
                               type="button"
                               onClick={() => {
@@ -756,7 +760,7 @@ export function InspectionDataTable({
                           )}
 
                           {/* Tombol Cetak QR Stiker */}
-                          {facility && onShowSticker && (
+                          {facility && onShowSticker && canPrintSticker && (
                             <button
                               type="button"
                               onClick={() => onShowSticker(facility)}
@@ -960,7 +964,7 @@ export function InspectionDataTable({
 
                   {/* Action Buttons */}
                   <div className="flex items-center gap-2 pt-1 border-t border-slate-100 justify-end flex-wrap">
-                    {!hasInspection && (
+                    {!hasInspection && canInspect && (
                       <button
                         type="button"
                         onClick={() => {
@@ -988,7 +992,7 @@ export function InspectionDataTable({
                       </button>
                     )}
 
-                    {facility && onShowSticker && (
+                    {facility && onShowSticker && canPrintSticker && (
                       <button
                         type="button"
                         onClick={() => onShowSticker(facility)}

@@ -27,6 +27,7 @@ import {
   Inbox
 } from "lucide-react";
 import { SafetyFacility, api } from "@/services/api";
+import { auth } from "@/lib/auth";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { QRCodeSVG } from "./QRCodeSVG";
 import { getFacilityCoordinates } from "@/utils/facilityCoordinates";
@@ -50,9 +51,9 @@ interface FacilityDetailActionModalProps {
   isOpen: boolean;
   onClose: () => void;
   facility: SafetyFacility | null;
-  onInspect: (f: SafetyFacility) => void;
-  onShowSticker: (f: SafetyFacility) => void;
-  onRefill: (f: SafetyFacility) => void;
+  onInspect?: (f: SafetyFacility) => void;
+  onShowSticker?: (f: SafetyFacility) => void;
+  onRefill?: (f: SafetyFacility) => void;
   onFacilityUpdated?: (updated: SafetyFacility) => void;
   onEdit?: (f: SafetyFacility) => void;
   onDelete?: (f: SafetyFacility) => void;
@@ -72,6 +73,15 @@ export function FacilityDetailActionModal({
   const [inspections, setInspections] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
+
+  const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canEditCoords = auth.hasAnyPermission(["monitoring.gis.edit", "monitoring.facilities.edit"]);
+  const canScanForm = auth.hasAnyPermission(["monitoring.inspections.create", "monitoring.inspections.approve"]);
+  const canChecklist = Boolean(onInspect) && auth.hasPermission("monitoring.inspections.create");
+  const canShowQrSticker = Boolean(onShowSticker) && auth.hasPermission("monitoring.facilities.manage");
+  const canRecordRefill = Boolean(onRefill) && auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]);
+  const canEditUnit = Boolean(onEdit) && auth.hasPermission("monitoring.facilities.edit");
+  const canDeleteUnit = Boolean(onDelete) && auth.hasPermission("monitoring.facilities.delete");
 
   // Filter Kalender Tahunan & Pilihan Bulan
   const currentYear = new Date().getFullYear();
@@ -503,30 +513,36 @@ export function FacilityDetailActionModal({
               <p className="text-[11px] text-slate-600 leading-relaxed">
                 Stiker barcode fisik resmi PT Widatra Bhakti untuk dipindai kamera HP petugas K3 & verifikasi PIC di lapangan.
               </p>
-              <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onShowSticker(facility);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
-                  title="Cetak Stiker Label QR Fisik"
-                >
-                  <Printer size={14} />
-                  <span>Cetak Stiker QR</span>
-                </button>
+              {(canShowQrSticker || canScanForm) && (
+                <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  {canShowQrSticker && onShowSticker && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onShowSticker(facility);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
+                      title="Cetak Stiker Label QR Fisik"
+                    >
+                      <Printer size={14} />
+                      <span>Cetak Stiker QR</span>
+                    </button>
+                  )}
 
-                <Link
-                    to={`/scan/apar/${facility.code}`}
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-purple-300 hover:bg-purple-100/60 text-purple-900 rounded-lg text-xs font-semibold transition cursor-pointer"
-                    title="Buka formulir pengecekan lapangan"
-                  >
-                    <ExternalLink size={13} />
-                    <span>Buka Pengecekan</span>
-                  </Link>
-              </div>
+                  {canScanForm && (
+                    <Link
+                      to={`/scan/apar/${facility.code}`}
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-purple-300 hover:bg-purple-100/60 text-purple-900 rounded-lg text-xs font-semibold transition cursor-pointer"
+                      title="Buka formulir pengecekan lapangan"
+                    >
+                      <ExternalLink size={13} />
+                      <span>Buka Pengecekan</span>
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -551,209 +567,236 @@ export function FacilityDetailActionModal({
               </div>
 
               {/* Action: Lihat di Peta GIS */}
-              <Link
-                to={`/gis-map?focus=${facility.id}`}
-                onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition shrink-0 shadow-2xs"
-                title="Buka Peta GIS dan arahkan kamera ke unit ini"
-              >
-                <MapPin size={13} className="text-emerald-600" />
-                <span>Lihat di Peta GIS</span>
-              </Link>
+              {canViewGis && (
+                <Link
+                  to={`/gis-map?focus=${facility.id}`}
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition shrink-0 shadow-2xs"
+                  title="Buka Peta GIS dan arahkan kamera ke unit ini"
+                >
+                  <MapPin size={13} className="text-emerald-600" />
+                  <span>Lihat di Peta GIS</span>
+                </Link>
+              )}
             </div>
 
-            {/* Form Edit Koordinat */}
-            <form onSubmit={handleSaveCoordinates} className="space-y-2.5 pt-1 border-t border-slate-200/70">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
-                    Latitude
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editLat}
-                    onChange={(e) => setEditLat(e.target.value)}
-                    placeholder="-7.644263"
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
-                  />
+            {/* Form Edit Koordinat (Hanya jika memiliki izin edit GIS / fasilitas, jika tidak tampilkan read-only) */}
+            {canEditCoords ? (
+              <form onSubmit={handleSaveCoordinates} className="space-y-2.5 pt-1 border-t border-slate-200/70">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
+                      Latitude
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editLat}
+                      onChange={(e) => setEditLat(e.target.value)}
+                      placeholder="-7.644263"
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
+                      Longitude
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editLng}
+                      onChange={(e) => setEditLng(e.target.value)}
+                      placeholder="112.694194"
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
+                      Zona Kawasan
+                    </label>
+                    <select
+                      value={editZone}
+                      onChange={(e) => setEditZone(e.target.value)}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                    >
+                      <option value="UMUM">UMUM</option>
+                      <option value="FACTORY 1">FACTORY 1</option>
+                      <option value="FACTORY 2 & WORKSHOP">FACTORY 2 & WORKSHOP</option>
+                      <option value="WARE HOUSE">WARE HOUSE</option>
+                      <option value="LAB QC">LAB QC</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
-                    Longitude
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editLng}
-                    onChange={(e) => setEditLng(e.target.value)}
-                    placeholder="112.694194"
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
-                    Zona Kawasan
-                  </label>
-                  <select
-                    value={editZone}
-                    onChange={(e) => setEditZone(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
+
+                {coordSuccessMsg && (
+                  <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md flex items-center gap-1.5">
+                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                    <span>{coordSuccessMsg}</span>
+                  </div>
+                )}
+
+                {coordErrorMsg && (
+                  <div className="text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-1 rounded-md flex items-center gap-1.5">
+                    <AlertCircle size={13} className="text-rose-600 shrink-0" />
+                    <span>{coordErrorMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleCaptureCurrentGps}
+                    disabled={isCapturingGps}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+                    title="Ambil titik koordinat dari posisi GPS perangkat Anda saat ini di depan alat"
                   >
-                    <option value="UMUM">UMUM</option>
-                    <option value="FACTORY 1">FACTORY 1</option>
-                    <option value="FACTORY 2 & WORKSHOP">FACTORY 2 & WORKSHOP</option>
-                    <option value="WARE HOUSE">WARE HOUSE</option>
-                    <option value="LAB QC">LAB QC</option>
-                  </select>
+                    <Crosshair size={13} className="text-blue-600" />
+                    <span>{isCapturingGps ? "Membaca GPS..." : "Ambil GPS Saya Saat Ini"}</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingCoords}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-400 text-white rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                  >
+                    <Save size={13} />
+                    <span>{isSavingCoords ? "Menyimpan..." : "Simpan Titik Koordinat"}</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-slate-200/70 text-xs">
+                <div className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Latitude</span>
+                  <span className="font-mono font-bold text-slate-800">{editLat || "-"}</span>
+                </div>
+                <div className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Longitude</span>
+                  <span className="font-mono font-bold text-slate-800">{editLng || "-"}</span>
+                </div>
+                <div className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Zona Kawasan</span>
+                  <span className="font-semibold text-slate-800">{editZone || "-"}</span>
                 </div>
               </div>
-
-              {coordSuccessMsg && (
-                <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md flex items-center gap-1.5">
-                  <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
-                  <span>{coordSuccessMsg}</span>
-                </div>
-              )}
-
-              {coordErrorMsg && (
-                <div className="text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-1 rounded-md flex items-center gap-1.5">
-                  <AlertCircle size={13} className="text-rose-600 shrink-0" />
-                  <span>{coordErrorMsg}</span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleCaptureCurrentGps}
-                  disabled={isCapturingGps}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition cursor-pointer"
-                  title="Ambil titik koordinat dari posisi GPS perangkat Anda saat ini di depan alat"
-                >
-                  <Crosshair size={13} className="text-blue-600" />
-                  <span>{isCapturingGps ? "Membaca GPS..." : "Ambil GPS Saya Saat Ini"}</span>
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isSavingCoords}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-400 text-white rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
-                >
-                  <Save size={13} />
-                  <span>{isSavingCoords ? "Menyimpan..." : "Simpan Titik Koordinat"}</span>
-                </button>
-              </div>
-            </form>
+            )}
           </div>
 
           {/* SECTION 2: BUNDEL AKSI FASILITAS */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Aksi Fasilitas
-            </h3>
+          {(canScanForm || canChecklist || canShowQrSticker || (isConsumable && canRecordRefill)) && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Aksi Fasilitas
+              </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {/* 1. Form K3 Lapangan (Scan / Kamera Realtime & Verifikasi PIC - Untuk Seluruh Fasilitas) */}
-              <Link
-                to={`/scan/apar/${facility.code}`}
-                onClick={onClose}
-                className="flex items-center justify-between p-3 rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100/70 hover:border-rose-300 transition text-left group"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                    <ExternalLink size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-rose-900 flex items-center gap-1">
-                      Form K3 Lapangan
-                    </div>
-                    <p className="text-[11px] text-rose-700 truncate">
-                      Pengecekan Petugas & Verifikasi PIC
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight size={15} className="text-rose-400 group-hover:translate-x-0.5 transition" />
-              </Link>
-
-              {/* 2. Checklist Inspeksi K3 (Modal Checklist Desktop & CAPA - Untuk Seluruh Fasilitas Termasuk APAR) */}
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onInspect(facility);
-                }}
-                className="flex items-center justify-between p-3 rounded-lg border border-sky-200 bg-sky-50/50 hover:bg-sky-100/70 hover:border-sky-300 transition text-left group cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-md bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                    <ClipboardCheck size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-sky-900">
-                      Checklist Inspeksi
-                    </div>
-                    <p className="text-[11px] text-sky-700 truncate">
-                      Input form checklist berkala
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight size={15} className="text-sky-400 group-hover:translate-x-0.5 transition" />
-              </button>
-
-              {/* 3. Cetak Label QR Stiker */}
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onShowSticker(facility);
-                }}
-                className="flex items-center justify-between p-3 rounded-lg border border-purple-200 bg-purple-50/50 hover:bg-purple-100/70 hover:border-purple-300 transition text-left group cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                    <QrCode size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-purple-900">
-                      Cetak Label Stiker QR
-                    </div>
-                    <p className="text-[11px] text-purple-700 truncate">
-                      Cetak QR barcode fisik tabung
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight size={15} className="text-purple-400 group-hover:translate-x-0.5 transition" />
-              </button>
-
-              {/* 4. Refill Media Tabung */}
-              {isConsumable && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onRefill(facility);
-                  }}
-                  className="flex items-center justify-between p-3 rounded-lg border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/70 hover:border-emerald-300 transition text-left group cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <RefreshCw size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-xs text-emerald-900">
-                        {facility.category === 'p3k' ? 'Catat Refill / Restock P3K' : 'Catat Refill Media'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* 1. Form K3 Lapangan (Scan / Kamera Realtime & Verifikasi PIC - Untuk Seluruh Fasilitas) */}
+                {canScanForm && (
+                  <Link
+                    to={`/scan/apar/${facility.code}`}
+                    onClick={onClose}
+                    className="flex items-center justify-between p-3 rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100/70 hover:border-rose-300 transition text-left group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                        <ExternalLink size={16} />
                       </div>
-                      <p className="text-[11px] text-emerald-700 truncate">
-                        {facility.category === 'p3k' ? 'Isi ulang obat & perpanjangan masa kadaluarsa' : 'Pengisian ulang & perpanjangan masa'}
-                      </p>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-rose-900 flex items-center gap-1">
+                          Form K3 Lapangan
+                        </div>
+                        <p className="text-[11px] text-rose-700 truncate">
+                          Pengecekan Petugas & Verifikasi PIC
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <ChevronRight size={15} className="text-emerald-400 group-hover:translate-x-0.5 transition" />
-                </button>
-              )}
+                    <ChevronRight size={15} className="text-rose-400 group-hover:translate-x-0.5 transition" />
+                  </Link>
+                )}
+
+                {/* 2. Checklist Inspeksi K3 (Modal Checklist Desktop & CAPA - Untuk Seluruh Fasilitas Termasuk APAR) */}
+                {canChecklist && onInspect && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onInspect(facility);
+                    }}
+                    className="flex items-center justify-between p-3 rounded-lg border border-sky-200 bg-sky-50/50 hover:bg-sky-100/70 hover:border-sky-300 transition text-left group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-md bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <ClipboardCheck size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-sky-900">
+                          Checklist Inspeksi
+                        </div>
+                        <p className="text-[11px] text-sky-700 truncate">
+                          Input form checklist berkala
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} className="text-sky-400 group-hover:translate-x-0.5 transition" />
+                  </button>
+                )}
+
+                {/* 3. Cetak Label QR Stiker */}
+                {canShowQrSticker && onShowSticker && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onShowSticker(facility);
+                    }}
+                    className="flex items-center justify-between p-3 rounded-lg border border-purple-200 bg-purple-50/50 hover:bg-purple-100/70 hover:border-purple-300 transition text-left group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                        <QrCode size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-purple-900">
+                          Cetak Label Stiker QR
+                        </div>
+                        <p className="text-[11px] text-purple-700 truncate">
+                          Cetak QR barcode fisik tabung
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} className="text-purple-400 group-hover:translate-x-0.5 transition" />
+                  </button>
+                )}
+
+                {/* 4. Refill Media Tabung */}
+                {isConsumable && canRecordRefill && onRefill && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onRefill(facility);
+                    }}
+                    className="flex items-center justify-between p-3 rounded-lg border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/70 hover:border-emerald-300 transition text-left group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <RefreshCw size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-emerald-900">
+                          {facility.category === 'p3k' ? 'Catat Refill / Restock P3K' : 'Catat Refill Media'}
+                        </div>
+                        <p className="text-[11px] text-emerald-700 truncate">
+                          {facility.category === 'p3k' ? 'Isi ulang obat & perpanjangan masa kadaluarsa' : 'Pengisian ulang & perpanjangan masa'}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} className="text-emerald-400 group-hover:translate-x-0.5 transition" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* SECTION 3: RIWAYAT MONITORING & VERIFIKASI (KALENDER 12 BULAN & FILTER PERIODE) */}
           <div className="space-y-3 pt-3 border-t border-slate-200">
@@ -1234,7 +1277,7 @@ export function FacilityDetailActionModal({
         {/* MODAL FOOTER */}
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500 shrink-0">
           <div className="flex items-center gap-2">
-            {onDelete && (
+            {canDeleteUnit && onDelete && (
               <button
                 type="button"
                 onClick={() => {
@@ -1251,7 +1294,7 @@ export function FacilityDetailActionModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {onEdit && (
+            {canEditUnit && onEdit && (
               <button
                 type="button"
                 onClick={() => {

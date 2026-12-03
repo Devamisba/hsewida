@@ -17,9 +17,17 @@ import { QrScanFieldModal } from "@/components/QrScanFieldModal";
 import { EditFacilityModal } from "@/components/EditFacilityModal";
 import { RecordRefillModal } from "@/components/RecordRefillModal";
 import { api, SafetyFacility } from "@/services/api";
+import { auth } from "@/lib/auth";
 
 export default function InspectionPage() {
   const navigate = useNavigate();
+  const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canInspect = auth.hasPermission("monitoring.inspections.create");
+  const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
+  const canManageCapa = auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]);
+  const canEditFacility = auth.hasPermission("monitoring.facilities.edit");
+  const canDeleteFacility = auth.hasPermission("monitoring.facilities.delete");
+
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -138,14 +146,16 @@ export default function InspectionPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap w-full xl:w-auto justify-start xl:justify-end">
-              <Link
-                to="/gis-map"
-                className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-2 rounded-xl transition-all text-xs font-bold shadow-2xs cursor-pointer active:scale-95"
-                title="Buka Peta GIS & Radius Geofence Pabrik"
-              >
-                <MapPin size={14} className="text-emerald-700" />
-                <span>Peta GIS</span>
-              </Link>
+              {canViewGis && (
+                <Link
+                  to="/gis-map"
+                  className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-2 rounded-xl transition-all text-xs font-bold shadow-2xs cursor-pointer active:scale-95"
+                  title="Buka Peta GIS & Radius Geofence Pabrik"
+                >
+                  <MapPin size={14} className="text-emerald-700" />
+                  <span>Peta GIS</span>
+                </Link>
+              )}
 
               <button
                 type="button"
@@ -158,15 +168,17 @@ export default function InspectionPage() {
                 <span>Refresh</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setScannerModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95"
-                title="Scan QR Code Alat di Lapangan"
-              >
-                <QrCode size={14} />
-                <span>Scan QR Lapangan</span>
-              </button>
+              {canInspect && (
+                <button
+                  type="button"
+                  onClick={() => setScannerModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95"
+                  title="Scan QR Code Alat di Lapangan"
+                >
+                  <QrCode size={14} />
+                  <span>Scan QR Lapangan</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -175,14 +187,18 @@ export default function InspectionPage() {
             <InspectionDataTable
               key={refreshKey}
               onOpenFacilityDetail={handleOpenDetail}
-              onShowSticker={handleShowSticker}
-              onInspectFacility={(f) => {
-                if (!f.category || f.category === "apar") {
-                  navigate(`/scan/apar/${f.code}`);
-                } else {
-                  handleInspect(f, getCategoryTitle(f.category));
-                }
-              }}
+              onShowSticker={canPrintSticker ? handleShowSticker : undefined}
+              onInspectFacility={
+                canInspect
+                  ? (f) => {
+                      if (!f.category || f.category === "apar") {
+                        navigate(`/scan/apar/${f.code}`);
+                      } else {
+                        handleInspect(f, getCategoryTitle(f.category));
+                      }
+                    }
+                  : undefined
+              }
             />
           </div>
 
@@ -217,18 +233,26 @@ export default function InspectionPage() {
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
         facility={selectedFacility}
-        onInspect={(f) => handleInspect(f, getCategoryTitle(f.category))}
-        onShowSticker={handleShowSticker}
-        onRefill={handleRefill}
+        onInspect={canInspect ? (f) => handleInspect(f, getCategoryTitle(f.category)) : undefined}
+        onShowSticker={canPrintSticker ? handleShowSticker : undefined}
+        onRefill={canManageCapa ? handleRefill : undefined}
         onFacilityUpdated={handleRefresh}
-        onEdit={(f) => {
-          setDetailModalOpen(false);
-          handleOpenEdit(f);
-        }}
-        onDelete={(f) => {
-          setDetailModalOpen(false);
-          handleRequestDelete(f);
-        }}
+        onEdit={
+          canEditFacility
+            ? (f) => {
+                setDetailModalOpen(false);
+                handleOpenEdit(f);
+              }
+            : undefined
+        }
+        onDelete={
+          canDeleteFacility
+            ? (f) => {
+                setDetailModalOpen(false);
+                handleRequestDelete(f);
+              }
+            : undefined
+        }
       />
 
       {/* Modal Catat Refill Media Baru */}

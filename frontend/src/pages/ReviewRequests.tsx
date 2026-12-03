@@ -830,7 +830,7 @@ export default function ReviewRequestsPage() {
                   const isFullyApproved = selectedRequest.status === 'Disetujui' || selectedRequest.status === 'Selesai';
                   const isRejected = selectedRequest.status === 'Ditolak';
                   const myApproval = getMyApproval(selectedRequest);
-                  const isAuthorizedNow = (role === 'admin' || (reqInfo && (reqInfo.role === role || (reqInfo.role === 'hse' && role === 'pic_k3')))) && !isFullyApproved && !isRejected;
+                  const isAuthorizedNow = (role === 'admin' || (reqInfo && auth.hasPermission(reqInfo.permission))) && !isFullyApproved && !isRejected;
 
                   // Hanya tampil jika user berwenang dan saat ini sedang dalam giliran menyetujui izin ini
                   if (isAuthorizedNow && !myApproval) {
@@ -866,13 +866,23 @@ export default function ReviewRequestsPage() {
             {/* Footer Modal - Action Buttons (Mobile-Optimized) */}
             <div className="p-3.5 sm:p-5 border-t border-gray-100 bg-white flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPrintPermit(selectedRequest)}
-                  className="w-full sm:w-auto px-4 py-2 text-xs sm:text-sm font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Printer size={15} /> Cetak Lembar Izin
-                </button>
+                {auth.hasAnyPermission([
+                  "permits.own.manage",
+                  "permits.history.manage",
+                  "review.pic.approve",
+                  "review.hse.approve",
+                  "review.ga_dept.approve",
+                  "review.ga_div.approve",
+                  "review.close.manage"
+                ]) && (
+                  <button
+                    type="button"
+                    onClick={() => setPrintPermit(selectedRequest)}
+                    className="w-full sm:w-auto px-4 py-2 text-xs sm:text-sm font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Printer size={15} /> Cetak Lembar Izin
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">

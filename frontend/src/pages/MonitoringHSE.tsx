@@ -87,6 +87,14 @@ const TAB_TO_CATEGORY: Record<string, string | undefined> = {
 
 export default function MonitoringHSEPage() {
   const navigate = useNavigate();
+  const canViewCapa = auth.hasAnyPermission(["monitoring.capa.view", "monitoring.capa.create", "monitoring.capa.approve", "monitoring.capa.manage"]);
+  const canManageCapa = auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]);
+  const canManageFacilities = auth.hasPermission("monitoring.facilities.manage");
+  const canEditFacilities = auth.hasPermission("monitoring.facilities.edit");
+  const canDeleteFacilities = auth.hasPermission("monitoring.facilities.delete");
+  const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canCreateInspection = auth.hasPermission("monitoring.inspections.create");
+
   const [activeTab, setActiveTab] = useState("apar");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
@@ -290,43 +298,49 @@ export default function MonitoringHSEPage() {
             </div>
             
             <div className="flex items-center gap-2 flex-wrap w-full 2xl:w-auto justify-start 2xl:justify-end">
-              {activeTab === "apar" && (
+              {activeTab === "apar" && (canViewCapa || canManageFacilities) && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setRefillQueueOpen(true)}
-                    className="inline-flex items-center gap-1.5 bg-white hover:bg-amber-50/70 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
-                    title="Lihat Antrean Refill APAR"
-                  >
-                    <RefreshCw size={14} className="text-amber-600" />
-                    <span>Antrean Refill</span>
-                    <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                      {refillCount}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedItem(facilities[0] || null);
-                      setStickerModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
-                    title="Cetak Stiker Label QR per Zona"
-                  >
-                    <Layers size={14} className="text-slate-500" />
-                    <span>Cetak Label</span>
-                  </button>
+                  {canViewCapa && (
+                    <button
+                      type="button"
+                      onClick={() => setRefillQueueOpen(true)}
+                      className="inline-flex items-center gap-1.5 bg-white hover:bg-amber-50/70 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
+                      title="Lihat Antrean Refill APAR"
+                    >
+                      <RefreshCw size={14} className="text-amber-600" />
+                      <span>Antrean Refill</span>
+                      <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {refillCount}
+                      </span>
+                    </button>
+                  )}
+                  {canManageFacilities && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedItem(facilities[0] || null);
+                        setStickerModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
+                      title="Cetak Stiker Label QR per Zona"
+                    >
+                      <Layers size={14} className="text-slate-500" />
+                      <span>Cetak Label</span>
+                    </button>
+                  )}
                 </>
               )}
 
-              <Link
-                to="/gis-map"
-                className="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50/70 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
-                title="Buka Peta GIS & Radius Geofence Pabrik"
-              >
-                <MapPin size={14} className="text-emerald-600" />
-                <span>Peta GIS</span>
-              </Link>
+              {canViewGis && (
+                <Link
+                  to="/gis-map"
+                  className="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50/70 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 px-3 py-2 rounded-xl transition-all text-xs font-semibold shadow-2xs cursor-pointer active:scale-95 shrink-0"
+                  title="Buka Peta GIS & Radius Geofence Pabrik"
+                >
+                  <MapPin size={14} className="text-emerald-600" />
+                  <span>Peta GIS</span>
+                </Link>
+              )}
 
               <button
                 type="button"
@@ -339,15 +353,17 @@ export default function MonitoringHSEPage() {
                 <span>Refresh</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setScannerModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95 shrink-0"
-                title="Scan QR Code Alat di Lapangan"
-              >
-                <QrCode size={15} />
-                <span>Scan QR</span>
-              </button>
+              {canCreateInspection && (
+                <button
+                  type="button"
+                  onClick={() => setScannerModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95 shrink-0"
+                  title="Scan QR Code Alat di Lapangan"
+                >
+                  <QrCode size={15} />
+                  <span>Scan QR</span>
+                </button>
+              )}
 
               {activeTab !== "spi" && activeTab !== "inspeksi" && auth.hasPermission("monitoring.facilities.create") && (
                 <>
@@ -654,11 +670,11 @@ export default function MonitoringHSEPage() {
                     zoneFilter={zoneFilter}
                     onZoneFilterChange={setZoneFilter}
                     refillCount={refillCount}
-                    onOpenRefillQueue={() => setRefillQueueOpen(true)}
+                    onOpenRefillQueue={canViewCapa ? () => setRefillQueueOpen(true) : undefined}
                     onOpenDetail={handleOpenDetail}
-                    onShowSticker={handleShowSticker}
-                    onEdit={handleOpenEdit}
-                    onDelete={handleRequestDelete}
+                    onShowSticker={canManageFacilities ? handleShowSticker : undefined}
+                    onEdit={canEditFacilities ? handleOpenEdit : undefined}
+                    onDelete={canDeleteFacilities ? handleRequestDelete : undefined}
                   />
                 )}
               </>
@@ -719,7 +735,7 @@ export default function MonitoringHSEPage() {
       <RefillQueueModal
         isOpen={refillQueueOpen}
         onClose={() => setRefillQueueOpen(false)}
-        onSelectFacilityForRefill={handleRefill}
+        onSelectFacilityForRefill={canManageCapa ? handleRefill : undefined}
       />
 
       {/* 7. Modal Bundel Aksi & Riwayat Monitoring Fasilitas */}
@@ -727,18 +743,26 @@ export default function MonitoringHSEPage() {
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
         facility={selectedItem}
-        onInspect={(f) => handleInspect(f, getCategoryTitle(f.category))}
-        onShowSticker={handleShowSticker}
-        onRefill={handleRefill}
+        onInspect={canCreateInspection ? (f) => handleInspect(f, getCategoryTitle(f.category)) : undefined}
+        onShowSticker={canManageFacilities ? handleShowSticker : undefined}
+        onRefill={canManageCapa ? handleRefill : undefined}
         onFacilityUpdated={() => loadData(true)}
-        onEdit={(f) => {
-          setDetailModalOpen(false);
-          handleOpenEdit(f);
-        }}
-        onDelete={(f) => {
-          setDetailModalOpen(false);
-          handleRequestDelete(f);
-        }}
+        onEdit={
+          canEditFacilities
+            ? (f) => {
+                setDetailModalOpen(false);
+                handleOpenEdit(f);
+              }
+            : undefined
+        }
+        onDelete={
+          canDeleteFacilities
+            ? (f) => {
+                setDetailModalOpen(false);
+                handleRequestDelete(f);
+              }
+            : undefined
+        }
       />
 
       {/* 8. Modal Edit Data Fasilitas (§CRUD) */}
@@ -831,7 +855,7 @@ interface FacilityDataTableProps {
   refillCount?: number;
   onOpenRefillQueue?: () => void;
   onOpenDetail: (f: SafetyFacility) => void;
-  onShowSticker: (f: SafetyFacility) => void;
+  onShowSticker?: (f: SafetyFacility) => void;
   onEdit?: (f: SafetyFacility) => void;
   onDelete?: (f: SafetyFacility) => void;
 }
@@ -1401,6 +1425,7 @@ function FacilityDataTable({
                           <span>Detail</span>
                         </button>
 
+                        {(onShowSticker || onEdit || onDelete) && (
                         <div className="relative">
                           <button
                             type="button"
@@ -1434,18 +1459,20 @@ function FacilityDataTable({
                                   isNearBottom ? "bottom-full mb-1.5" : "top-full mt-1.5"
                                 )}
                               >
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setOpenActionMenuId(null);
-                                    onShowSticker(facility);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-700 text-left transition cursor-pointer"
-                                >
-                                  <QrCode size={13} className="text-purple-600 shrink-0" />
-                                  <span>Cetak Label QR</span>
-                                </button>
+                                {onShowSticker && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setOpenActionMenuId(null);
+                                      onShowSticker(facility);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-700 text-left transition cursor-pointer"
+                                  >
+                                    <QrCode size={13} className="text-purple-600 shrink-0" />
+                                    <span>Cetak Label QR</span>
+                                  </button>
+                                )}
 
                                 {onEdit && (
                                   <button
@@ -1464,7 +1491,7 @@ function FacilityDataTable({
 
                                 {onDelete && (
                                   <>
-                                    <div className="my-1 border-t border-slate-100" />
+                                    {(onShowSticker || onEdit) && <div className="my-1 border-t border-slate-100" />}
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -1483,6 +1510,7 @@ function FacilityDataTable({
                             </>
                           )}
                         </div>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1641,6 +1669,7 @@ function FacilityDataTable({
                     <span>Detail & Riwayat</span>
                   </button>
 
+                  {(onShowSticker || onEdit || onDelete) && (
                   <div className="relative">
                     <button
                       type="button"
@@ -1671,18 +1700,20 @@ function FacilityDataTable({
                         <div 
                           className="absolute right-0 bottom-full mb-1.5 z-40 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 text-left animate-in fade-in zoom-in-95 duration-100"
                         >
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenActionMenuId(null);
-                              onShowSticker(facility);
-                            }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-700 text-left transition cursor-pointer"
-                          >
-                            <QrCode size={13} className="text-purple-600 shrink-0" />
-                            <span>Cetak Label QR</span>
-                          </button>
+                          {onShowSticker && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenActionMenuId(null);
+                                onShowSticker(facility);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-700 text-left transition cursor-pointer"
+                            >
+                              <QrCode size={13} className="text-purple-600 shrink-0" />
+                              <span>Cetak Label QR</span>
+                            </button>
+                          )}
 
                           {onEdit && (
                             <button
@@ -1701,7 +1732,7 @@ function FacilityDataTable({
 
                           {onDelete && (
                             <>
-                              <div className="my-1 border-t border-slate-100" />
+                              {(onShowSticker || onEdit) && <div className="my-1 border-t border-slate-100" />}
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1720,6 +1751,7 @@ function FacilityDataTable({
                       </>
                     )}
                   </div>
+                  )}
                 </div>
               </div>
             );

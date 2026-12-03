@@ -1405,6 +1405,14 @@ class MonitoringController extends Controller
      */
     public function submitPetugasInspection(Request $request, $code)
     {
+        $authUser = $request->user('sanctum');
+        if ($authUser && !$authUser->hasPermission('monitoring.inspections.create')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak: Role Anda tidak memiliki izin melakukan inspeksi K3 (hanya View Only).',
+            ], 403);
+        }
+
         $cleanCode = strtoupper(trim($code));
         $facility = SafetyFacility::where('code', $cleanCode)
             ->orWhere('qr_code_id', $cleanCode)
@@ -1631,6 +1639,14 @@ class MonitoringController extends Controller
      */
     public function submitPicVerification(Request $request, $code)
     {
+        $authUser = $request->user('sanctum');
+        if ($authUser && !$authUser->hasPermission('monitoring.inspections.approve')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak: Role Anda tidak memiliki izin melakukan verifikasi PIC K3.',
+            ], 403);
+        }
+
         $cleanCode = strtoupper(trim($code));
         $facility = SafetyFacility::where('code', $cleanCode)
             ->orWhere('qr_code_id', $cleanCode)

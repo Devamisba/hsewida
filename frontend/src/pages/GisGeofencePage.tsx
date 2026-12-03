@@ -200,15 +200,17 @@ export default function GisGeofencePage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-              <button
-                type="button"
-                onClick={() => setScannerModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
-                title="Scan QR Code Alat di Lapangan"
-              >
-                <QrCode size={15} />
-                <span>Scan QR Lapangan</span>
-              </button>
+              {auth.hasPermission("monitoring.inspections.create") && (
+                <button
+                  type="button"
+                  onClick={() => setScannerModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
+                  title="Scan QR Code Alat di Lapangan"
+                >
+                  <QrCode size={15} />
+                  <span>Scan QR Lapangan</span>
+                </button>
+              )}
 
               {auth.hasPermission("monitoring.gis.manage") && (
                 <button
@@ -314,13 +316,15 @@ export default function GisGeofencePage() {
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
         facility={selectedFacility}
-        onInspect={(f) => {
-          if (!f.category || f.category === "apar") {
-            navigate(`/scan/apar/${f.code}`);
-          }
-        }}
-        onShowSticker={() => {}}
-        onRefill={() => {}}
+        onInspect={
+          auth.hasPermission("monitoring.inspections.create")
+            ? (f) => {
+                if (!f.category || f.category === "apar") {
+                  navigate(`/scan/apar/${f.code}`);
+                }
+              }
+            : undefined
+        }
         onFacilityUpdated={(updated) => {
           setFacilities(prev => prev.map(item => item.id === updated.id ? updated : item));
           setSelectedFacility(updated);

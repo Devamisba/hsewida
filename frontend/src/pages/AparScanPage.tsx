@@ -461,10 +461,12 @@ export default function AparScanPage() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     if (searchParams.get("action") === "start" && auth.isAuthenticated()) {
-      setViewMode("PENGECEKAN");
-      setPetugasSubmitted(false);
-      if (user?.name) {
-        setPetugasName(user.name);
+      if (auth.hasPermission("monitoring.inspections.create")) {
+        setViewMode("PENGECEKAN");
+        setPetugasSubmitted(false);
+        if (user?.name) {
+          setPetugasName(user.name);
+        }
       }
       // Bersihkan URL tanpa refresh agar rapi
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -850,23 +852,30 @@ export default function AparScanPage() {
               <div className="p-4 sm:p-5 space-y-5">
                 
                 {/* 1. Tombol Tindakan Tunggal: Pemeriksaan Fisik Lapangan */}
-                <div>
-                  <button
-                    type="button"
-                    onClick={handleSelectPengecekan}
-                    className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold text-center transition shadow-md cursor-pointer active:scale-98 flex items-center justify-center gap-3"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                      <ClipboardCheck size={20} />
-                    </div>
-                    <div className="text-left flex-1">
-                      <div className="text-sm font-bold text-white">Mulai Pemeriksaan Lapangan</div>
-                      <div className="text-[11px] font-normal text-slate-300">
-                        {categoryConfig.subtitle} oleh Petugas HSE
+                {(!isAuthenticated || auth.hasPermission("monitoring.inspections.create")) ? (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleSelectPengecekan}
+                      className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold text-center transition shadow-md cursor-pointer active:scale-98 flex items-center justify-center gap-3"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                        <ClipboardCheck size={20} />
                       </div>
-                    </div>
-                  </button>
-                </div>
+                      <div className="text-left flex-1">
+                        <div className="text-sm font-bold text-white">Mulai Pemeriksaan Lapangan</div>
+                        <div className="text-[11px] font-normal text-slate-300">
+                          {categoryConfig.subtitle} oleh Petugas HSE
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 flex items-center gap-2.5">
+                    <Lock size={15} className="text-slate-400 shrink-0" />
+                    <span>Akun Anda hanya memiliki akses <strong>View Only</strong> (lihat riwayat & kartu kendali inspeksi).</span>
+                  </div>
+                )}
 
                 {/* 2. Informasi & Kartu Kendali Kalender Tahunan Inspeksi */}
                 <div className="space-y-3.5 pt-1 border-t border-slate-200">

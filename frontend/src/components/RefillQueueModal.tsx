@@ -9,6 +9,7 @@ import {
   Filter
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
+import { auth } from "@/lib/auth";
 
 interface RefillQueueModalProps {
   isOpen: boolean;
@@ -222,7 +223,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right print:hidden">
-                              {onSelectFacilityForRefill && (
+                              {onSelectFacilityForRefill && auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]) && (
                                 <button
                                   type="button"
                                   onClick={() => {

@@ -189,9 +189,8 @@ export const canUserExtendPermit = (
   // 1. Pengecualian: Admin bisa apa saja
   if (roleCode === "admin") return true;
 
-  // 2. Wajib dari role yang memiliki hak membuat izin kerja
-  const allowedCreateRoles = ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"];
-  if (!allowedCreateRoles.includes(roleCode)) return false;
+  // 2. Wajib memiliki hak membuat/memperpanjang izin kerja
+  if (!auth.hasPermission("permits.request.create")) return false;
 
   // 3. Wajib merupakan pihak yang membuat izin kerja tersebut (Ownership check)
   const permitUserId = permit.userId || permit.user_id || permit.user?.id;
@@ -220,8 +219,7 @@ export const canUserResubmitPermit = (
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;
 
-  const allowedCreateRoles = ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"];
-  if (!allowedCreateRoles.includes(roleCode)) return false;
+  if (!auth.hasPermission("permits.request.edit")) return false;
 
   const permitUserId = permit.userId || permit.user_id || permit.user?.id;
   const currentUserId = currentUser.id;
@@ -864,7 +862,7 @@ export default function HistoryPage() {
                   Menampilkan <strong>{filteredRequests.length}</strong> dari {requests.length} izin
                 </span>
 
-                {!isVendorRole && (
+                {auth.hasPermission("permits.history.manage") && (
                   <button
                     type="button"
                     onClick={handleExportExcel}
@@ -997,22 +995,24 @@ export default function HistoryPage() {
                                 >
                                   <Eye size={18} />
                                 </button>
-                                {canPrintPermit(req.status) ? (
-                                  <button 
-                                    onClick={() => handleOpenPrintModal(req)}
-                                    className="p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" 
-                                    title="Cetak & Unduh Surat Izin Kerja Resmi"
-                                  >
-                                    <Printer size={18} />
-                                  </button>
-                                ) : (
-                                  <button 
-                                    disabled
-                                    className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60" 
-                                    title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
-                                  >
-                                    <Printer size={18} className="text-gray-400" />
-                                  </button>
+                                {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                                  canPrintPermit(req.status) ? (
+                                    <button 
+                                      onClick={() => handleOpenPrintModal(req)}
+                                      className="p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" 
+                                      title="Cetak & Unduh Surat Izin Kerja Resmi"
+                                    >
+                                      <Printer size={18} />
+                                    </button>
+                                  ) : (
+                                    <button 
+                                      disabled
+                                      className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60" 
+                                      title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
+                                    >
+                                      <Printer size={18} className="text-gray-400" />
+                                    </button>
+                                  )
                                 )}
                               </div>
                             </td>
@@ -1085,22 +1085,24 @@ export default function HistoryPage() {
                                 >
                                   <Eye size={18} />
                                 </button>
-                                {canPrintPermit(req.status) ? (
-                                  <button 
-                                    onClick={() => handleOpenPrintModal(req)}
-                                    className="p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" 
-                                    title="Cetak & Unduh Surat Izin Kerja Resmi"
-                                  >
-                                    <Printer size={18} />
-                                  </button>
-                                ) : (
-                                  <button 
-                                    disabled
-                                    className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60" 
-                                    title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
-                                  >
-                                    <Printer size={18} className="text-gray-400" />
-                                  </button>
+                                {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                                  canPrintPermit(req.status) ? (
+                                    <button 
+                                      onClick={() => handleOpenPrintModal(req)}
+                                      className="p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" 
+                                      title="Cetak & Unduh Surat Izin Kerja Resmi"
+                                    >
+                                      <Printer size={18} />
+                                    </button>
+                                  ) : (
+                                    <button 
+                                      disabled
+                                      className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60" 
+                                      title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
+                                    >
+                                      <Printer size={18} className="text-gray-400" />
+                                    </button>
+                                  )
                                 )}
                               </div>
                             </td>
@@ -1232,22 +1234,24 @@ export default function HistoryPage() {
                       >
                         <Eye size={16} />
                       </button>
-                      {canPrintPermit(req.status) ? (
-                        <button 
-                          onClick={() => handleOpenPrintModal(req)}
-                          className="p-2 text-emerald-600 hover:text-emerald-700 bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                          title="Cetak Permit"
-                        >
-                          <Printer size={16} />
-                        </button>
-                      ) : (
-                        <button 
-                          disabled
-                          className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60"
-                          title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
-                        >
-                          <Printer size={16} className="text-gray-400" />
-                        </button>
+                      {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                        canPrintPermit(req.status) ? (
+                          <button 
+                            onClick={() => handleOpenPrintModal(req)}
+                            className="p-2 text-emerald-600 hover:text-emerald-700 bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                            title="Cetak Permit"
+                          >
+                            <Printer size={16} />
+                          </button>
+                        ) : (
+                          <button 
+                            disabled
+                            className="p-2 text-gray-300 bg-gray-50/80 rounded-lg cursor-not-allowed opacity-60"
+                            title={`Cetak Belum Tersedia: Menunggu persetujuan (Status: ${formatPermitStatus(req.status)})`}
+                          >
+                            <Printer size={16} className="text-gray-400" />
+                          </button>
+                        )
                       )}
                     </div>
                   </div>
@@ -1605,21 +1609,23 @@ export default function HistoryPage() {
                 >
                   Tutup
                 </button>
-                {canPrintPermit(selectedRequest.status) ? (
-                  <button 
-                    onClick={() => handleOpenPrintModal(selectedRequest)}
-                    className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
-                  >
-                    <Printer size={18} /> Cetak & Unduh Permit Resmi
-                  </button>
-                ) : (
-                  <button 
-                    disabled
-                    className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
-                    title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"
-                  >
-                    <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
-                  </button>
+                {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                  canPrintPermit(selectedRequest.status) ? (
+                    <button 
+                      onClick={() => handleOpenPrintModal(selectedRequest)}
+                      className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
+                    >
+                      <Printer size={18} /> Cetak & Unduh Permit Resmi
+                    </button>
+                  ) : (
+                    <button 
+                      disabled
+                      className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
+                      title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"
+                    >
+                      <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
+                    </button>
+                  )
                 )}
               </div>
             </div>

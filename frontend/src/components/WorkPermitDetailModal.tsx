@@ -52,8 +52,7 @@ export const canUserExtendPermit = (
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;
 
-  const allowedCreateRoles = ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"];
-  if (!allowedCreateRoles.includes(roleCode)) return false;
+  if (!auth.hasPermission("permits.request.create")) return false;
 
   const permitUserId = permit.userId || permit.user_id || permit.user?.id;
   const currentUserId = currentUser.id;
@@ -80,8 +79,7 @@ export const canUserResubmitPermit = (
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;
 
-  const allowedCreateRoles = ["admin", "hse", "pic_k3", "kontraktor", "contractor", "pemohon", "vendor"];
-  if (!allowedCreateRoles.includes(roleCode)) return false;
+  if (!auth.hasPermission("permits.request.create")) return false;
 
   const permitUserId = permit.userId || permit.user_id || permit.user?.id;
   const currentUserId = currentUser.id;
@@ -575,23 +573,25 @@ export function WorkPermitDetailModal({
               >
                 Tutup
               </button>
-              {canPrintPermit(permit.status) ? (
-                <button 
-                  type="button"
-                  onClick={() => handleOpenPrint(permit)}
-                  className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
-                >
-                  <Printer size={18} /> Cetak & Unduh Permit Resmi
-                </button>
-              ) : (
-                <button 
-                  type="button"
-                  disabled
-                  className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
-                  title={permit.status === "Ditolak" ? "Izin kerja ditolak dan tidak dapat dicetak" : "Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"}
-                >
-                  <Lock size={16} /> {permit.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
-                </button>
+              {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                canPrintPermit(permit.status) ? (
+                  <button 
+                    type="button"
+                    onClick={() => handleOpenPrint(permit)}
+                    className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Printer size={18} /> Cetak & Unduh Permit Resmi
+                  </button>
+                ) : (
+                  <button 
+                    type="button"
+                    disabled
+                    className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
+                    title={permit.status === "Ditolak" ? "Izin kerja ditolak dan tidak dapat dicetak" : "Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"}
+                  >
+                    <Lock size={16} /> {permit.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
+                  </button>
+                )
               )}
             </div>
           </div>

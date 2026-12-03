@@ -1233,13 +1233,15 @@ export default function MasterDataPage() {
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">Izin kerja terdaftar yang wajib dipilih kontraktor saat mengajukan izin kerja di pabrik.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleOpenAdd("permit_type")}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
-                >
-                  <Plus size={15} /> Tambah Jenis Izin Baru
-                </button>
+                {auth.hasPermission("master.permit_types.create") && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAdd("permit_type")}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                  >
+                    <Plus size={15} /> Tambah Jenis Izin Baru
+                  </button>
+                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -1281,7 +1283,7 @@ export default function MasterDataPage() {
                                       <HardHat size={11} className="text-blue-500" /> {p.name}
                                     </span>
                                   ))}
-                                  {ppeList.length > 3 && (
+                                  {ppeList.length > 3 && auth.hasPermission("master.permit_types.manage") && (
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEdit("permit_type", pt)}
@@ -1307,27 +1309,33 @@ export default function MasterDataPage() {
                           </td>
                           <td className="px-5 py-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleOpenEdit("permit_type", pt)}
-                                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-200 shadow-xs cursor-pointer"
-                                title="Edit & Atur APD Wajib"
-                              >
-                                <HardHat size={13} /> Atur APD ({ppeList.length})
-                              </button>
-                              <button
-                                onClick={() => handleOpenEdit("permit_type", pt)}
-                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
-                                title="Edit Data Izin"
-                              >
-                                <Edit3 size={16} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete("permit_type", pt.id, pt.name)}
-                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                                title="Hapus"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {auth.hasPermission("master.permit_types.manage") && (
+                                <button
+                                  onClick={() => handleOpenEdit("permit_type", pt)}
+                                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-200 shadow-xs cursor-pointer"
+                                  title="Edit & Atur APD Wajib"
+                                >
+                                  <HardHat size={13} /> Atur APD ({ppeList.length})
+                                </button>
+                              )}
+                              {auth.hasPermission("master.permit_types.edit") && (
+                                <button
+                                  onClick={() => handleOpenEdit("permit_type", pt)}
+                                  className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                                  title="Edit Data Izin"
+                                >
+                                  <Edit3 size={16} />
+                                </button>
+                              )}
+                              {auth.hasPermission("master.permit_types.delete") && (
+                                <button
+                                  onClick={() => handleDelete("permit_type", pt.id, pt.name)}
+                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                  title="Hapus"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1386,13 +1394,15 @@ export default function MasterDataPage() {
                       Daftar kelengkapan keselamatan kerja wajib di PT Widatra Bhakti. Klik kartu APD untuk melihat rincian proteksi & katalog izin kerja terkait.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAdd("ppe")}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all shrink-0 cursor-pointer"
-                  >
-                    <Plus size={15} /> Tambah APD Baru
-                  </button>
+                  {auth.hasPermission("master.ppe.create") && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAdd("ppe")}
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all shrink-0 cursor-pointer"
+                    >
+                      <Plus size={15} /> Tambah APD Baru
+                    </button>
+                  )}
                 </div>
 
                 {/* Filter & Pencarian Bar */}
@@ -1462,30 +1472,36 @@ export default function MasterDataPage() {
                             {catMeta.label}
                           </span>
                           
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenEdit("ppe", item);
-                              }}
-                              className="p-1 text-slate-400 hover:text-blue-600 rounded hover:bg-slate-100 transition-colors"
-                              title="Edit APD"
-                            >
-                              <Edit3 size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete("ppe", item.id, item.name);
-                              }}
-                              className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100 transition-colors"
-                              title="Hapus APD"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
+                          {(auth.hasPermission("master.ppe.edit") || auth.hasPermission("master.ppe.delete")) && (
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                              {auth.hasPermission("master.ppe.edit") && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenEdit("ppe", item);
+                                  }}
+                                  className="p-1 text-slate-400 hover:text-blue-600 rounded hover:bg-slate-100 transition-colors"
+                                  title="Edit APD"
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+                              )}
+                              {auth.hasPermission("master.ppe.delete") && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDelete("ppe", item.id, item.name);
+                                  }}
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100 transition-colors"
+                                  title="Hapus APD"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Baris Tengah: Icon + Nama APD & Deskripsi */}
@@ -1634,7 +1650,7 @@ export default function MasterDataPage() {
                   </button>
                 </div>
 
-                {locVendorSubTab === "locations" && (
+                {locVendorSubTab === "locations" && auth.hasPermission("master.loc_vendor.create") && (
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("location")}
@@ -1644,7 +1660,7 @@ export default function MasterDataPage() {
                   </button>
                 )}
 
-                {locVendorSubTab === "vendors" && (
+                {locVendorSubTab === "vendors" && auth.hasPermission("master.loc_vendor.create") && (
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("vendor")}
@@ -1681,20 +1697,24 @@ export default function MasterDataPage() {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleOpenEdit("location", loc)}
-                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
-                                title="Edit"
-                              >
-                                <Edit3 size={16} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete("location", loc.id, loc.name)}
-                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                                title="Hapus"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {auth.hasPermission("master.loc_vendor.edit") && (
+                                <button
+                                  onClick={() => handleOpenEdit("location", loc)}
+                                  className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                  title="Edit"
+                                >
+                                  <Edit3 size={16} />
+                                </button>
+                              )}
+                              {auth.hasPermission("master.loc_vendor.delete") && (
+                                <button
+                                  onClick={() => handleDelete("location", loc.id, loc.name)}
+                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                                  title="Hapus"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1740,20 +1760,24 @@ export default function MasterDataPage() {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleOpenEdit("vendor", v)}
-                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
-                                title="Edit"
-                              >
-                                <Edit3 size={16} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete("vendor", v.id, v.company_name)}
-                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                                title="Hapus"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {auth.hasPermission("master.loc_vendor.edit") && (
+                                <button
+                                  onClick={() => handleOpenEdit("vendor", v)}
+                                  className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                  title="Edit"
+                                >
+                                  <Edit3 size={16} />
+                                </button>
+                              )}
+                              {auth.hasPermission("master.loc_vendor.delete") && (
+                                <button
+                                  onClick={() => handleDelete("vendor", v.id, v.company_name)}
+                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                                  title="Hapus"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1783,14 +1807,16 @@ export default function MasterDataPage() {
                     Konfigurasi terpusat untuk batas maksimal masa berlaku izin kerja, batas waktu pengajuan awal (lead time), dan jendela pembukaan perpanjangan. Pengaturan ini langsung mengontrol validasi kalender vendor dan otorisasi sistem tanpa perlu mengubah kode program.
                   </p>
                 </div>
-                <button
-                  onClick={handleSaveSettings}
-                  disabled={isSavingSettings}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
-                >
-                  <Save size={16} />
-                  <span>{isSavingSettings ? "Menyimpan..." : "Simpan Pengaturan Kebijakan"}</span>
-                </button>
+                {auth.hasPermission("master.settings.edit") && (
+                  <button
+                    onClick={handleSaveSettings}
+                    disabled={isSavingSettings}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                  >
+                    <Save size={16} />
+                    <span>{isSavingSettings ? "Menyimpan..." : "Simpan Pengaturan Kebijakan"}</span>
+                  </button>
+                )}
               </div>
 
               {/* Form Policy Cards Grid */}
@@ -2607,16 +2633,18 @@ export default function MasterDataPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAdd("checklist_item")}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
-                  >
-                    <Plus size={16} />
-                    <span>Tambah Parameter Baru</span>
-                  </button>
-                </div>
+                {auth.hasPermission("master.checklists.create") && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAdd("checklist_item")}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                    >
+                      <Plus size={16} />
+                      <span>Tambah Parameter Baru</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Kategori Fasilitas Switcher Pills (Style Gambar 1) */}
@@ -2701,13 +2729,15 @@ export default function MasterDataPage() {
                         Belum ada butir parameter pemeriksaan untuk kategori fasilitas ini.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAdd("checklist_item")}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
-                    >
-                      <Plus size={15} /> Tambah Parameter Pertama
-                    </button>
+                    {auth.hasPermission("master.checklists.create") && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAdd("checklist_item")}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                      >
+                        <Plus size={15} /> Tambah Parameter Pertama
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -2769,35 +2799,44 @@ export default function MasterDataPage() {
                             <td className="py-3 px-4 text-center">
                               <button
                                 type="button"
+                                disabled={!auth.hasPermission("master.checklists.edit") && !auth.hasPermission("master.checklists.manage")}
                                 onClick={() => handleToggleChecklistActive(item)}
-                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full transition-all cursor-pointer border ${
+                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full transition-all border ${
+                                  !auth.hasPermission("master.checklists.edit") && !auth.hasPermission("master.checklists.manage")
+                                    ? "cursor-default opacity-80 "
+                                    : "cursor-pointer "
+                                }${
                                   item.is_active
                                     ? "bg-emerald-100/80 text-emerald-800 border-emerald-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
                                     : "bg-slate-100 text-slate-500 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300"
                                 }`}
-                                title="Klik untuk mengubah status aktif/non-aktif"
+                                title={auth.hasPermission("master.checklists.edit") || auth.hasPermission("master.checklists.manage") ? "Klik untuk mengubah status aktif/non-aktif" : "Mode Lihat Saja"}
                               >
                                 {item.is_active ? "Aktif" : "Non-aktif"}
                               </button>
                             </td>
                             <td className="py-3 px-4 text-right">
                               <div className="inline-flex items-center gap-1 justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEdit("checklist_item", item)}
-                                  className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Edit Parameter"
-                                >
-                                  <Edit3 size={15} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete("checklist_item", item.id, item.title)}
-                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Hapus Parameter"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
+                                {auth.hasPermission("master.checklists.edit") && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEdit("checklist_item", item)}
+                                    className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Edit Parameter"
+                                  >
+                                    <Edit3 size={15} />
+                                  </button>
+                                )}
+                                {auth.hasPermission("master.checklists.delete") && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete("checklist_item", item.id, item.title)}
+                                    className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Hapus Parameter"
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -3818,17 +3857,19 @@ export default function MasterDataPage() {
                 >
                   Tutup
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const itemToEdit = detailPpe;
-                    setDetailPpe(null);
-                    handleOpenEdit("ppe", itemToEdit);
-                  }}
-                  className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm flex items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Edit3 size={14} /> Edit Data APD
-                </button>
+                {auth.hasPermission("master.ppe.edit") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const itemToEdit = detailPpe;
+                      setDetailPpe(null);
+                      handleOpenEdit("ppe", itemToEdit);
+                    }}
+                    className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Edit3 size={14} /> Edit Data APD
+                  </button>
+                )}
               </div>
             </div>
           </div>
