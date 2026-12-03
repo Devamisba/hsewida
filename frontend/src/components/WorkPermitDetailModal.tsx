@@ -20,6 +20,7 @@ import { ApprovalWorkflowStepper } from "./ApprovalWorkflowStepper";
 import { ProjectPhaseTimeline } from "./ProjectPhaseTimeline";
 import { PrintPermitModal } from "./PrintPermitModal";
 import { resolveImageUrl } from "@/utils/imageUrl";
+import { showSystemAlert } from "./SystemAlertModal";
 
 export const canPrintPermit = (status: string) => {
   return status === "Disetujui" || status === "Selesai";
@@ -231,7 +232,7 @@ export function WorkPermitDetailModal({
 
   const handleOpenPrint = (p: any) => {
     if (!canPrintPermit(p.status)) {
-      alert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD&GA Division Head).");
+      showSystemAlert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD&GA Division Head).");
       return;
     }
     setPrintModalPermit(p);

@@ -9,6 +9,7 @@ import { ApprovalWorkflowStepper } from "@/components/ApprovalWorkflowStepper";
 import { ProjectPhaseTimeline } from "@/components/ProjectPhaseTimeline";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { K3Loader } from "@/components/K3Loader";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 function mapApiToReview(item: any) {
   const parent = item.parent_permit || item.parentPermit || null;
@@ -302,11 +303,11 @@ export default function ReviewRequestsPage() {
         setApproveModal({ isOpen: true, id });
         fetchQueue();
       } else {
-        alert(res.message || "Gagal menyetujui izin kerja.");
+        showSystemAlert(res.message || "Gagal menyetujui izin kerja.");
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Gagal menyetujui izin kerja. Tahap ini terkunci di luar wewenang Anda.";
-      alert(msg);
+      showSystemAlert(msg);
     }
   };
 
@@ -328,11 +329,11 @@ export default function ReviewRequestsPage() {
         setRejectReason("");
         fetchQueue();
       } else {
-        alert(res.message || "Gagal menolak izin kerja.");
+        showSystemAlert(res.message || "Gagal menolak izin kerja.");
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Gagal menolak izin kerja. Tahap ini terkunci di luar wewenang Anda.";
-      alert(msg);
+      showSystemAlert(msg);
     }
   };
 
@@ -346,7 +347,7 @@ export default function ReviewRequestsPage() {
       setSelectedRequest(null);
       fetchQueue();
     } catch (err: any) {
-      alert(err.response?.data?.message || err.message || "Gagal menutup izin kerja.");
+      showSystemAlert(err.response?.data?.message || err.message || "Gagal menutup izin kerja.");
     }
   };
 

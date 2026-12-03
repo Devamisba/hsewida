@@ -4,6 +4,7 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas-pro";
 import { QRCodeSVG } from "./QRCodeSVG";
 import { cn, formatPermitStatus } from "@/lib/utils";
+import { showSystemAlert } from "./SystemAlertModal";
 
 interface PrintPermitModalProps {
   permit: any;
@@ -102,7 +103,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
     if (!printContentRef.current || isGenerating) return;
     
     if (!isApproved) {
-      alert("Peringatan K3: Dokumen Izin Kerja ini belum disetujui resmi oleh HRD&GA Division Head dan belum dapat diunduh.");
+      showSystemAlert("Peringatan K3: Dokumen Izin Kerja ini belum disetujui resmi oleh HRD&GA Division Head dan belum dapat diunduh.");
       return;
     }
 
@@ -135,7 +136,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
       pdf.save(`Izin_Kerja_${cleanName}.pdf`);
     } catch (error: any) {
       console.error("Gagal membuat PDF otomatis:", error);
-      alert("Gagal mengunduh PDF: " + (error?.message || "Terjadi kesalahan saat memproses dokumen"));
+      showSystemAlert("Gagal mengunduh PDF: " + (error?.message || "Terjadi kesalahan saat memproses dokumen"));
     } finally {
       setIsGenerating(false);
     }
@@ -143,7 +144,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
 
   const handlePrint = () => {
     if (!isApproved) {
-      alert("Peringatan K3: Dokumen Izin Kerja ini belum disetujui resmi oleh HRD&GA Division Head dan belum dapat dicetak.");
+      showSystemAlert("Peringatan K3: Dokumen Izin Kerja ini belum disetujui resmi oleh HRD&GA Division Head dan belum dapat dicetak.");
       return;
     }
     window.print();

@@ -18,6 +18,7 @@ import { EditFacilityModal } from "@/components/EditFacilityModal";
 import { RecordRefillModal } from "@/components/RecordRefillModal";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function InspectionPage() {
   const navigate = useNavigate();
@@ -111,10 +112,10 @@ export default function InspectionPage() {
         setFacilityToDelete(null);
         handleRefresh();
       } else {
-        alert(res?.message || "Gagal menghapus fasilitas.");
+        showSystemAlert(res?.message || "Gagal menghapus fasilitas.");
       }
     } catch (err: any) {
-      alert(err?.response?.data?.message || err?.message || "Gagal menghapus fasilitas.");
+      showSystemAlert(err?.response?.data?.message || err?.message || "Gagal menghapus fasilitas.");
     } finally {
       setDeleting(false);
     }

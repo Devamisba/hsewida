@@ -25,6 +25,7 @@ import { cn, parseLocalDate } from "@/lib/utils";
 import { api, SafetyFacility } from "@/services/api";
 import { PLANT_CENTER, syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { auth } from "@/lib/auth";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 type ViewMode = "CHOICE" | "PENGECEKAN";
 
@@ -481,6 +482,14 @@ export default function AparScanPage() {
       setAuthModalOpen(true);
       return;
     }
+    if (!auth.hasPermission("monitoring.inspections.create")) {
+      showSystemAlert({
+        variant: "denied",
+        title: "Akses Dibatasi (View Only)",
+        message: "Akses ditolak: Role Anda tidak memiliki izin melakukan inspeksi K3 (hanya View Only).",
+      });
+      return;
+    }
     if (user?.name && !petugasName) {
       setPetugasName(user.name);
     }
@@ -642,7 +651,7 @@ export default function AparScanPage() {
     if (!code) return;
 
     if (!petugasName.trim()) {
-      alert("Silakan ketik nama petugas pemeriksa.");
+      showSystemAlert({ variant: "warning", title: "Nama Petugas Kosong", message: "Silakan ketik nama petugas pemeriksa." });
       return;
     }
 
@@ -665,7 +674,11 @@ export default function AparScanPage() {
         const desc = (damageDescriptions[p.id] || "").trim();
         if (desc.length < 3) {
           const cleanName = p.title.replace(/^\d+\.\s*/, "");
-          alert(`Mohon lengkapi Deskripsi Kerusakan untuk "${cleanName}" (minimal 3 karakter).`);
+          showSystemAlert({
+            variant: "warning",
+            title: "Deskripsi Kerusakan Diperlukan",
+            message: `Mohon lengkapi Deskripsi Kerusakan untuk "${cleanName}" (minimal 3 karakter).`,
+          });
           return;
         }
       }
@@ -741,10 +754,10 @@ export default function AparScanPage() {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
       } else {
-        alert(res.message || "Gagal menyimpan hasil inspeksi.");
+        showSystemAlert(res.message || "Gagal menyimpan hasil inspeksi.");
       }
     } catch (err: any) {
-      alert(err.message || "Terjadi kesalahan saat menyimpan inspeksi.");
+      showSystemAlert(err.message || "Terjadi kesalahan saat menyimpan inspeksi.");
     } finally {
       setSubmittingPetugas(false);
     }
@@ -1388,7 +1401,28 @@ export default function AparScanPage() {
             {/* ======================================================== */}
             {/* VIEW 2: FORM PENGECEKAN (PETUGAS LAPANGAN)               */}
             {/* ======================================================== */}
-            {viewMode === "PENGECEKAN" && (
+            {viewMode === "PENGECEKAN" && !auth.hasPermission("monitoring.inspections.create") && (
+              <div className="p-6 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
+                  <Lock size={26} />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-base font-bold text-slate-900">Akses Dibatasi (View Only)</h2>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Role akun Anda tidak memiliki izin melakukan input inspeksi K3 lapangan. Anda hanya dapat melihat riwayat dan kartu kendali fasilitas.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("CHOICE")}
+                  className="w-full min-h-[44px] py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Kembali ke Riwayat Fasilitas
+                </button>
+              </div>
+            )}
+
+            {viewMode === "PENGECEKAN" && auth.hasPermission("monitoring.inspections.create") && (
               <div className="p-5 space-y-4">
                 
                 {/* Back button */}

@@ -13,6 +13,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateHaversineDistance, PLANT_CENTER } from "@/utils/facilityCoordinates";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 // =========================================================================
 // 1. FIX BUNDLER MARKER ICON UNTUK VITE & WEBPACK
@@ -497,7 +498,7 @@ export function FacilityGeofenceMap({
   // -----------------------------------------------------------------------
   const handleFlyToUser = useCallback(() => {
     if (!mapInstanceRef.current || !userLocation) {
-      alert("Lokasi GPS Anda belum terdeteksi.");
+      showSystemAlert("Lokasi GPS Anda belum terdeteksi.");
       return;
     }
     mapInstanceRef.current.flyTo([userLocation.lat, userLocation.lng], 18, {

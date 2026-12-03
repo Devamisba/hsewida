@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-
 import { Sidebar } from '@/components/Sidebar';
 import { SidebarProvider } from '@/context/SidebarContext';
 import { LoadingProvider } from '@/context/LoadingContext';
+import { SystemAlertHost } from '@/components/SystemAlertModal';
 import { auth } from '@/lib/auth';
 import { api } from '@/services/api';
 import LoginPage from '@/pages/Login';
@@ -255,6 +256,7 @@ export default function App() {
           </Route>
         </Routes>
       </Router>
+      <SystemAlertHost />
     </LoadingProvider>
   );
 }

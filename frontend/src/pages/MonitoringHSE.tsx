@@ -44,6 +44,7 @@ import { ImportFacilityModal } from "@/components/ImportFacilityModal";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { api, SafetyFacility, AlertsSummary } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -235,10 +236,10 @@ export default function MonitoringHSEPage() {
         setFacilityToDelete(null);
         loadData();
       } else {
-        alert(res?.message || "Gagal menghapus fasilitas.");
+        showSystemAlert(res?.message || "Gagal menghapus fasilitas.");
       }
     } catch (err: any) {
-      alert(err?.response?.data?.message || err?.message || "Gagal menghapus fasilitas.");
+      showSystemAlert(err?.response?.data?.message || err?.message || "Gagal menghapus fasilitas.");
     } finally {
       setDeleting(false);
     }

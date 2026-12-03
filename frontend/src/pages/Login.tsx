@@ -4,6 +4,7 @@ import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3Loader } from "@/components/K3Loader";
 import { resolveImageUrl } from "@/utils/imageUrl";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 const DEMO_ACCOUNTS = [
   { role: "admin", label: "Admin", nip: "SA12345", name: "System Administrator" },
@@ -209,7 +210,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      alert("Silakan hubungi IT Department / Administrator untuk reset password.")
+                      showSystemAlert("Silakan hubungi IT Department / Administrator untuk reset password.")
                     }
                     className="text-[11px] text-blue-600 hover:text-blue-700 font-medium hover:underline focus:outline-none cursor-pointer"
                   >
@@ -283,7 +284,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    alert("Silakan hubungi IT Department untuk pendaftaran akun sistem.")
+                    showSystemAlert("Silakan hubungi IT Department untuk pendaftaran akun sistem.")
                   }
                   className="text-blue-600 hover:text-blue-700 font-semibold hover:underline cursor-pointer"
                 >

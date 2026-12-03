@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
@@ -86,11 +87,11 @@ export default function DashboardPage() {
         const mapped = mapApiToPermitDetail(res.data);
         setSelectedPermit(mapped);
       } else {
-        alert("Gagal memuat rincian izin kerja.");
+        showSystemAlert("Gagal memuat rincian izin kerja.");
       }
     } catch (err: any) {
       console.error("Error opening permit detail:", err);
-      alert("Gagal memuat rincian izin kerja: " + (err.message || "Terjadi kesalahan server"));
+      showSystemAlert("Gagal memuat rincian izin kerja: " + (err.message || "Terjadi kesalahan server"));
     } finally {
       setLoadingPermitId(null);
     }
@@ -98,7 +99,7 @@ export default function DashboardPage() {
 
   const handleExtend = (req: any) => {
     if (req.hasActiveChild) {
-      alert("Izin kerja ini sudah pernah diajukan perpanjangan ke fase berikutnya. Silakan lanjutkan dari dokumen perpanjangan terbaru.");
+      showSystemAlert("Izin kerja ini sudah pernah diajukan perpanjangan ke fase berikutnya. Silakan lanjutkan dari dokumen perpanjangan terbaru.");
       return;
     }
     navigate("/create-request", { 

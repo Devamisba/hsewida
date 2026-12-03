@@ -30,6 +30,7 @@ import { ProjectPhaseTimeline } from "@/components/ProjectPhaseTimeline";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { K3Loader } from "@/components/K3Loader";
 import { canUserExtendPermit, canUserResubmitPermit } from "@/components/WorkPermitDetailModal";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 function mapApiToRequest(item: any) {
   const parent = item.parent_permit || item.parentPermit || null;
@@ -282,7 +283,7 @@ export default function MyRequestsPage() {
 
   const handleExtend = (req: any) => {
     if (req.hasActiveChild) {
-      alert("Izin kerja ini sudah pernah diajukan perpanjangan ke fase berikutnya. Silakan lanjutkan dari dokumen perpanjangan terbaru.");
+      showSystemAlert("Izin kerja ini sudah pernah diajukan perpanjangan ke fase berikutnya. Silakan lanjutkan dari dokumen perpanjangan terbaru.");
       return;
     }
     navigate("/create-request", { 
@@ -303,7 +304,7 @@ export default function MyRequestsPage() {
 
   const handleOpenPrintModal = (permit: any) => {
     if (!canPrintPermit(permit.status)) {
-      alert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD&GA Division Head).");
+      showSystemAlert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD&GA Division Head).");
       return;
     }
     setPrintModalPermit(permit);

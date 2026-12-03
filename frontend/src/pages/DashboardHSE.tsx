@@ -27,6 +27,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recha
 import { cn, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function DashboardHSEPage() {
   const [loading, setLoading] = useState(true);
@@ -80,11 +81,11 @@ export default function DashboardHSEPage() {
         const mapped = mapApiToPermitDetail(res.data);
         setSelectedPermit(mapped);
       } else {
-        alert("Gagal memuat rincian izin kerja.");
+        showSystemAlert("Gagal memuat rincian izin kerja.");
       }
     } catch (err: any) {
       console.error("Error opening permit detail:", err);
-      alert("Gagal memuat rincian izin kerja: " + (err.message || "Terjadi kesalahan server"));
+      showSystemAlert("Gagal memuat rincian izin kerja: " + (err.message || "Terjadi kesalahan server"));
     } finally {
       setLoadingPermitId(null);
     }

@@ -29,6 +29,7 @@ import {
 } from "@/utils/facilityCoordinates";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function GisGeofencePage() {
   const navigate = useNavigate();
@@ -385,7 +386,7 @@ export default function GisGeofencePage() {
                           setPlantLat(pos.coords.latitude.toFixed(6));
                           setPlantLng(pos.coords.longitude.toFixed(6));
                         },
-                        (err) => alert("Gagal membaca GPS: " + err.message),
+                        (err) => showSystemAlert("Gagal membaca GPS: " + err.message),
                         { enableHighAccuracy: true }
                       );
                     }
