@@ -64,8 +64,8 @@ export default function DashboardPage() {
   const userName = user?.name || "Mitra Rekanan PT Widatra Bhakti";
   const userRole = (auth.getRole() || user?.role?.code || "").toLowerCase().trim();
   const isVendorRole = ["pemohon", "vendor", "kontraktor", "contractor"].includes(userRole);
-  const canCreatePermit = isVendorRole || ["admin", "hse", "pic_k3"].includes(userRole);
-  const canViewMonitoring = ["admin", "hse", "pic_k3"].includes(userRole);
+  const canCreatePermit = auth.hasAnyPermission(["permits.request.create", "permits.request.view"]);
+  const canViewMonitoring = auth.hasAnyPermission(["dashboard.k3_summary.view", "monitoring.facilities.view"]);
 
   useEffect(() => {
     api.getSettings().then(sRes => {

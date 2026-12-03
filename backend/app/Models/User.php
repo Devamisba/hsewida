@@ -57,6 +57,13 @@ class User extends Authenticatable
 
     public function hasPermission(string $permissionCode): bool
     {
+        return $this->hasAnyPermission([$permissionCode]);
+    }
+
+    public function hasAnyPermission(array $permissionCodes): bool
+    {
+        $this->loadMissing('role.permissions');
+
         if (!$this->role) {
             return false;
         }
@@ -65,7 +72,17 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->role->permissions->contains('code', $permissionCode);
+        $owned = \App\Support\RbacCatalog::expandOwnedCodes(
+            $this->role->permissions->pluck('code')->all()
+        );
+
+        foreach ($permissionCodes as $code) {
+            if (in_array($code, $owned, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function hasRole(string|array $roles): bool

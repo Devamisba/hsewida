@@ -43,6 +43,7 @@ import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModa
 import { ImportFacilityModal } from "@/components/ImportFacilityModal";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { api, SafetyFacility, AlertsSummary } from "@/services/api";
+import { auth } from "@/lib/auth";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -348,7 +349,7 @@ export default function MonitoringHSEPage() {
                 <span>Scan QR</span>
               </button>
 
-              {activeTab !== "spi" && activeTab !== "inspeksi" && (
+              {activeTab !== "spi" && activeTab !== "inspeksi" && auth.hasPermission("monitoring.facilities.create") && (
                 <>
                   <button 
                     type="button"

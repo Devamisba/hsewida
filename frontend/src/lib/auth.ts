@@ -23,6 +23,26 @@ function purgeLegacyLocalStorage() {
 // Run cleanup immediately on load
 purgeLegacyLocalStorage();
 
+const LEGACY_PERMISSION_EXPANSION: Record<string, string[]> = {
+  'permits.create': ['permits.request.view', 'permits.request.create', 'permits.request.edit', 'workers.data.view', 'workers.data.create', 'workers.data.edit', 'workers.data.delete'],
+  'permits.view_own': ['dashboard.permits.view', 'permits.own.view', 'permits.own.manage', 'permits.history.view', 'workers.data.view'],
+  'permits.view_all': ['dashboard.permits.view', 'dashboard.monitoring.view', 'permits.history.view', 'permits.history.manage', 'workers.data.view'],
+  'permits.review_pic': ['review.pic.view', 'review.pic.approve'],
+  'permits.review_hse': ['review.hse.view', 'review.hse.approve', 'review.close.manage'],
+  'permits.review_ga_dept': ['review.ga_dept.view', 'review.ga_dept.approve'],
+  'permits.review_ga_div': ['review.ga_div.view', 'review.ga_div.approve'],
+  'permits.verify_qr': ['permits.qr.view'],
+  'documents.upload': ['workers.docs.view', 'workers.docs.create'],
+  'documents.verify': ['workers.docs.view', 'workers.docs.approve', 'workers.docs.manage'],
+  'monitoring.view': ['dashboard.k3_summary.view', 'monitoring.facilities.view', 'monitoring.inspections.view', 'monitoring.capa.view', 'monitoring.gis.view'],
+  'inspections.create': ['monitoring.inspections.view', 'monitoring.inspections.create', 'monitoring.inspections.approve'],
+  'capa.manage': ['monitoring.capa.view', 'monitoring.capa.create', 'monitoring.capa.approve', 'monitoring.capa.manage'],
+  'master.vendors': ['master.loc_vendor.view', 'master.loc_vendor.create', 'master.loc_vendor.edit', 'master.loc_vendor.delete'],
+  'master.locations': ['master.loc_vendor.view', 'master.loc_vendor.create', 'master.loc_vendor.edit', 'master.loc_vendor.delete'],
+  'master.permit_options': ['master.permit_types.view', 'master.permit_types.create', 'master.permit_types.edit', 'master.permit_types.delete', 'master.permit_types.manage', 'master.ppe.view', 'master.ppe.create', 'master.ppe.edit', 'master.ppe.delete'],
+  'master.roles': ['rbac.users.view', 'rbac.users.create', 'rbac.users.edit', 'rbac.users.delete', 'rbac.users.manage', 'rbac.roles.view', 'rbac.roles.create', 'rbac.roles.edit', 'rbac.roles.delete', 'rbac.roles.manage'],
+};
+
 export const auth = {
   getToken(): string | null {
     if (typeof window === 'undefined') return null;
@@ -99,9 +119,41 @@ export const auth = {
     if (user?.name && ['Tim K3 / HSE', 'Tim K3', 'Tim K3 / HSE Lapangan'].includes(user.name)) {
       user.name = 'Ahli K3 Umum';
     }
+
     const userStr = JSON.stringify(user);
+    if (user?.role?.code) {
+      sessionStorage.setItem(ROLE_KEY, user.role.code);
+    }
     sessionStorage.setItem(USER_KEY, userStr);
     window.dispatchEvent(new CustomEvent('auth:user-updated', { detail: user }));
+  },
+
+  getPermissions(): string[] {
+    const user = this.getUser();
+    if (!user || !Array.isArray(user.permissions)) return [];
+    const raw = user.permissions.filter((p: unknown): p is string => typeof p === 'string');
+    const expanded = new Set<string>(raw);
+    for (const code of raw) {
+      const mapped = LEGACY_PERMISSION_EXPANSION[code];
+      if (mapped) {
+        for (const m of mapped) expanded.add(m);
+      }
+    }
+    return Array.from(expanded);
+  },
+
+  hasPermission(permissionCode: string): boolean {
+    const role = (this.getRole() || '').toLowerCase();
+    if (role === 'admin') return true;
+    return this.getPermissions().includes(permissionCode);
+  },
+
+  hasAnyPermission(permissionCodes: string[]): boolean {
+    const role = (this.getRole() || '').toLowerCase();
+    if (role === 'admin') return true;
+    if (!permissionCodes || permissionCodes.length === 0) return true;
+    const owned = this.getPermissions();
+    return permissionCodes.some((code) => owned.includes(code));
   },
 
   clearSession() {

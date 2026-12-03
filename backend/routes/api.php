@@ -37,91 +37,148 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
 
         // 2. User Management (CRUD Pengguna)
-        Route::get('/master/users', [UserController::class, 'index']);
-        Route::post('/master/users', [UserController::class, 'store']);
-        Route::put('/master/users/{id}', [UserController::class, 'update']);
-        Route::post('/master/users/{id}/reset-password', [UserController::class, 'resetPassword']);
-        Route::delete('/master/users/{id}', [UserController::class, 'destroy']);
+        Route::get('/master/users', [UserController::class, 'index'])
+            ->middleware('permission:rbac.users.view|rbac.roles.view|master.loc_vendor.view|master.loc_vendor.create|master.loc_vendor.edit');
+        Route::post('/master/users', [UserController::class, 'store'])
+            ->middleware('permission:rbac.users.create');
+        Route::put('/master/users/{id}', [UserController::class, 'update'])
+            ->middleware('permission:rbac.users.edit');
+        Route::post('/master/users/{id}/reset-password', [UserController::class, 'resetPassword'])
+            ->middleware('permission:rbac.users.manage');
+        Route::delete('/master/users/{id}', [UserController::class, 'destroy'])
+            ->middleware('permission:rbac.users.delete');
 
         // 3. Master Data Hak Akses (Roles & Permissions)
-        Route::get('/master/roles', [RolePermissionController::class, 'indexRoles']);
-        Route::post('/master/roles', [RolePermissionController::class, 'storeRole']);
-        Route::put('/master/roles/{id}', [RolePermissionController::class, 'updateRole']);
-        Route::delete('/master/roles/{id}', [RolePermissionController::class, 'destroyRole']);
-        Route::get('/master/permissions', [RolePermissionController::class, 'indexPermissions']);
-        Route::put('/master/roles/{id}/permissions', [RolePermissionController::class, 'updateRolePermissions']);
+        Route::get('/master/roles', [RolePermissionController::class, 'indexRoles'])
+            ->middleware('permission:rbac.roles.view|rbac.users.view|rbac.users.create|rbac.users.edit');
+        Route::post('/master/roles', [RolePermissionController::class, 'storeRole'])
+            ->middleware('permission:rbac.roles.create');
+        Route::put('/master/roles/{id}', [RolePermissionController::class, 'updateRole'])
+            ->middleware('permission:rbac.roles.edit');
+        Route::delete('/master/roles/{id}', [RolePermissionController::class, 'destroyRole'])
+            ->middleware('permission:rbac.roles.delete');
+        Route::get('/master/permissions', [RolePermissionController::class, 'indexPermissions'])
+            ->middleware('permission:rbac.roles.view|rbac.roles.create|rbac.roles.manage');
+        Route::put('/master/roles/{id}/permissions', [RolePermissionController::class, 'updateRolePermissions'])
+            ->middleware('permission:rbac.roles.manage');
 
-        // 4. Master Data Operasional (Locations, Permit Types, PPE, Vendors, Workflow)
+        // 4. Master Data Operasional (Read-only option lists open to authenticated forms; write endpoints strictly guarded)
         Route::get('/master/locations', [MasterDataController::class, 'getLocations']);
-        Route::post('/master/locations', [MasterDataController::class, 'storeLocation']);
-        Route::put('/master/locations/{id}', [MasterDataController::class, 'updateLocation']);
-        Route::delete('/master/locations/{id}', [MasterDataController::class, 'deleteLocation']);
+        Route::post('/master/locations', [MasterDataController::class, 'storeLocation'])
+            ->middleware('permission:master.loc_vendor.create');
+        Route::put('/master/locations/{id}', [MasterDataController::class, 'updateLocation'])
+            ->middleware('permission:master.loc_vendor.edit');
+        Route::delete('/master/locations/{id}', [MasterDataController::class, 'deleteLocation'])
+            ->middleware('permission:master.loc_vendor.delete');
 
         Route::get('/master/permit-types', [MasterDataController::class, 'getPermitTypes']);
-        Route::post('/master/permit-types', [MasterDataController::class, 'storePermitType']);
-        Route::put('/master/permit-types/{id}', [MasterDataController::class, 'updatePermitType']);
-        Route::put('/master/permit-types/{id}/ppes', [MasterDataController::class, 'updatePermitTypePpes']);
-        Route::delete('/master/permit-types/{id}', [MasterDataController::class, 'deletePermitType']);
+        Route::post('/master/permit-types', [MasterDataController::class, 'storePermitType'])
+            ->middleware('permission:master.permit_types.create');
+        Route::put('/master/permit-types/{id}', [MasterDataController::class, 'updatePermitType'])
+            ->middleware('permission:master.permit_types.edit');
+        Route::put('/master/permit-types/{id}/ppes', [MasterDataController::class, 'updatePermitTypePpes'])
+            ->middleware('permission:master.permit_types.manage');
+        Route::delete('/master/permit-types/{id}', [MasterDataController::class, 'deletePermitType'])
+            ->middleware('permission:master.permit_types.delete');
 
         Route::get('/master/ppe-options', [MasterDataController::class, 'getPpeOptions']);
-        Route::post('/master/ppe-options', [MasterDataController::class, 'storePpeOption']);
-        Route::put('/master/ppe-options/{id}', [MasterDataController::class, 'updatePpeOption']);
-        Route::delete('/master/ppe-options/{id}', [MasterDataController::class, 'deletePpeOption']);
+        Route::post('/master/ppe-options', [MasterDataController::class, 'storePpeOption'])
+            ->middleware('permission:master.ppe.create');
+        Route::put('/master/ppe-options/{id}', [MasterDataController::class, 'updatePpeOption'])
+            ->middleware('permission:master.ppe.edit');
+        Route::delete('/master/ppe-options/{id}', [MasterDataController::class, 'deletePpeOption'])
+            ->middleware('permission:master.ppe.delete');
 
         Route::get('/vendors', [MasterDataController::class, 'getVendors']);
-        Route::post('/vendors', [MasterDataController::class, 'storeVendor']);
-        Route::put('/vendors/{id}', [MasterDataController::class, 'updateVendor']);
-        Route::delete('/vendors/{id}', [MasterDataController::class, 'deleteVendor']);
+        Route::post('/vendors', [MasterDataController::class, 'storeVendor'])
+            ->middleware('permission:master.loc_vendor.create');
+        Route::put('/vendors/{id}', [MasterDataController::class, 'updateVendor'])
+            ->middleware('permission:master.loc_vendor.edit');
+        Route::delete('/vendors/{id}', [MasterDataController::class, 'deleteVendor'])
+            ->middleware('permission:master.loc_vendor.delete');
 
         Route::get('/master/workflow-stages', [MasterDataController::class, 'getWorkflowStages']);
-        Route::put('/master/settings', [MasterDataController::class, 'updateSettings']);
-        Route::post('/master/upload-login-image', [MasterDataController::class, 'uploadLoginImage']);
-        Route::post('/master/reset-login-image', [MasterDataController::class, 'resetLoginImage']);
-        Route::post('/master/upload-company-logo', [MasterDataController::class, 'uploadCompanyLogo']);
-        Route::post('/master/reset-company-logo', [MasterDataController::class, 'resetCompanyLogo']);
+        Route::put('/master/settings', [MasterDataController::class, 'updateSettings'])
+            ->middleware('permission:master.settings.edit|monitoring.gis.manage');
+        Route::post('/master/upload-login-image', [MasterDataController::class, 'uploadLoginImage'])
+            ->middleware('permission:master.settings.manage');
+        Route::post('/master/reset-login-image', [MasterDataController::class, 'resetLoginImage'])
+            ->middleware('permission:master.settings.manage');
+        Route::post('/master/upload-company-logo', [MasterDataController::class, 'uploadCompanyLogo'])
+            ->middleware('permission:master.settings.manage');
+        Route::post('/master/reset-company-logo', [MasterDataController::class, 'resetCompanyLogo'])
+            ->middleware('permission:master.settings.manage');
 
         // Master Data Checklist & Parameter Inspeksi K3
         Route::get('/master/checklists', [MasterChecklistController::class, 'index']);
-        Route::post('/master/checklists', [MasterChecklistController::class, 'store']);
-        Route::put('/master/checklists/{id}', [MasterChecklistController::class, 'update']);
-        Route::delete('/master/checklists/{id}', [MasterChecklistController::class, 'destroy']);
-        Route::post('/master/checklists/reorder', [MasterChecklistController::class, 'reorder']);
+        Route::post('/master/checklists', [MasterChecklistController::class, 'store'])
+            ->middleware('permission:master.checklists.create');
+        Route::put('/master/checklists/{id}', [MasterChecklistController::class, 'update'])
+            ->middleware('permission:master.checklists.edit');
+        Route::delete('/master/checklists/{id}', [MasterChecklistController::class, 'destroy'])
+            ->middleware('permission:master.checklists.delete');
+        Route::post('/master/checklists/reorder', [MasterChecklistController::class, 'reorder'])
+            ->middleware('permission:master.checklists.manage');
 
         // 5. Work Permits Lifecycle
-        Route::get('/permits/my-requests', [WorkPermitController::class, 'myRequests']);
-        Route::get('/permits/review-queue', [WorkPermitController::class, 'reviewQueue']);
-        Route::get('/permits/history', [WorkPermitController::class, 'history']);
-        Route::get('/permits/eligible-extensions', [WorkPermitController::class, 'getEligibleExtensions']);
-        Route::post('/permits', [WorkPermitController::class, 'store']);
+        Route::get('/permits/my-requests', [WorkPermitController::class, 'myRequests'])
+            ->middleware('permission:permits.own.view|permits.request.view');
+        Route::get('/permits/review-queue', [WorkPermitController::class, 'reviewQueue'])
+            ->middleware('permission:review.pic.view|review.pic.approve|review.hse.view|review.hse.approve|review.ga_dept.view|review.ga_dept.approve|review.ga_div.view|review.ga_div.approve|review.close.manage');
+        Route::get('/permits/history', [WorkPermitController::class, 'history'])
+            ->middleware('permission:permits.history.view|permits.history.manage|permits.own.view');
+        Route::get('/permits/eligible-extensions', [WorkPermitController::class, 'getEligibleExtensions'])
+            ->middleware('permission:permits.request.create|permits.request.view');
+        Route::post('/permits', [WorkPermitController::class, 'store'])
+            ->middleware('permission:permits.request.create');
         Route::get('/permits/{id}', [WorkPermitController::class, 'show']);
         Route::post('/permits/{id}/approve', [WorkPermitController::class, 'approve']);
         Route::post('/permits/{id}/reject', [WorkPermitController::class, 'reject']);
-        Route::post('/permits/{id}/extend', [WorkPermitController::class, 'extend']);
-        Route::post('/permits/{id}/close', [WorkPermitController::class, 'closePermit']);
+        Route::post('/permits/{id}/extend', [WorkPermitController::class, 'extend'])
+            ->middleware('permission:permits.request.create');
+        Route::post('/permits/{id}/close', [WorkPermitController::class, 'closePermit'])
+            ->middleware('permission:review.close.manage');
 
         // 6. Worker Documents (BPJS / Asuransi)
-        Route::post('/permits/{id}/workers/{workerId}/documents', [PermitDocumentController::class, 'uploadWorkerDocument']);
-        Route::put('/documents/{docId}/verify', [PermitDocumentController::class, 'verifyDocument']);
+        Route::post('/permits/{id}/workers/{workerId}/documents', [PermitDocumentController::class, 'uploadWorkerDocument'])
+            ->middleware('permission:workers.docs.create|permits.request.create');
+        Route::put('/documents/{docId}/verify', [PermitDocumentController::class, 'verifyDocument'])
+            ->middleware('permission:workers.docs.approve|workers.docs.manage');
 
         // 7. Monitoring & Inspeksi K3
-        Route::get('/monitoring/facilities', [MonitoringController::class, 'getFacilities']);
-        Route::post('/monitoring/facilities', [MonitoringController::class, 'storeFacility']);
-        Route::post('/monitoring/import-facilities', [MonitoringController::class, 'importFacilities']);
-        Route::put('/monitoring/facilities/{id}', [MonitoringController::class, 'updateFacility']);
-        Route::delete('/monitoring/facilities/{id}', [MonitoringController::class, 'deleteFacility']);
-        Route::get('/monitoring/facilities/by-qr/{qrCodeId}', [MonitoringController::class, 'getFacilityByQrId']);
-        Route::post('/monitoring/facilities/{id}/refill', [MonitoringController::class, 'recordRefill']);
-        Route::put('/monitoring/facilities/{id}/coordinates', [MonitoringController::class, 'updateFacilityCoordinates']);
-        Route::get('/monitoring/alerts-summary', [MonitoringController::class, 'getAlertsSummary']);
-        Route::post('/monitoring/inspections', [MonitoringController::class, 'storeInspection']);
-        Route::post('/monitoring/capa', [MonitoringController::class, 'storeCapa']);
-        Route::put('/monitoring/capa/{id}/close', [MonitoringController::class, 'closeCapa']);
-        Route::get('/monitoring/spi-metrics', [MonitoringController::class, 'getSpiMetrics']);
+        Route::get('/monitoring/facilities', [MonitoringController::class, 'getFacilities'])
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view|dashboard.k3_summary.view');
+        Route::post('/monitoring/facilities', [MonitoringController::class, 'storeFacility'])
+            ->middleware('permission:monitoring.facilities.create');
+        Route::post('/monitoring/import-facilities', [MonitoringController::class, 'importFacilities'])
+            ->middleware('permission:monitoring.facilities.create');
+        Route::put('/monitoring/facilities/{id}', [MonitoringController::class, 'updateFacility'])
+            ->middleware('permission:monitoring.facilities.edit');
+        Route::delete('/monitoring/facilities/{id}', [MonitoringController::class, 'deleteFacility'])
+            ->middleware('permission:monitoring.facilities.delete');
+        Route::get('/monitoring/facilities/by-qr/{qrCodeId}', [MonitoringController::class, 'getFacilityByQrId'])
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.gis.view');
+        Route::post('/monitoring/facilities/{id}/refill', [MonitoringController::class, 'recordRefill'])
+            ->middleware('permission:monitoring.capa.create|monitoring.capa.manage');
+        Route::put('/monitoring/facilities/{id}/coordinates', [MonitoringController::class, 'updateFacilityCoordinates'])
+            ->middleware('permission:monitoring.gis.edit|monitoring.facilities.edit');
+        Route::get('/monitoring/alerts-summary', [MonitoringController::class, 'getAlertsSummary'])
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view|dashboard.k3_summary.view');
+        Route::post('/monitoring/inspections', [MonitoringController::class, 'storeInspection'])
+            ->middleware('permission:monitoring.inspections.create');
+        Route::post('/monitoring/capa', [MonitoringController::class, 'storeCapa'])
+            ->middleware('permission:monitoring.capa.create|monitoring.capa.manage');
+        Route::put('/monitoring/capa/{id}/close', [MonitoringController::class, 'closeCapa'])
+            ->middleware('permission:monitoring.capa.approve|monitoring.capa.manage');
+        Route::get('/monitoring/spi-metrics', [MonitoringController::class, 'getSpiMetrics'])
+            ->middleware('permission:monitoring.facilities.view|monitoring.facilities.manage|monitoring.capa.view|dashboard.k3_summary.view');
 
         // 8. Dashboards
         Route::get('/dashboard/contractor', [DashboardController::class, 'contractorDashboard']);
-        Route::get('/dashboard/hse', [DashboardController::class, 'hseDashboard']);
-        Route::get('/dashboard/ga', [DashboardController::class, 'gaDashboard']);
+        Route::get('/dashboard/hse', [DashboardController::class, 'hseDashboard'])
+            ->middleware('permission:dashboard.monitoring.view|dashboard.k3_summary.view|review.hse.view|monitoring.facilities.view|monitoring.inspections.view');
+        Route::get('/dashboard/ga', [DashboardController::class, 'gaDashboard'])
+            ->middleware('permission:dashboard.monitoring.view|review.ga_dept.view|review.ga_div.view');
 
         // 9. Notifications
         Route::get('/notifications', [NotificationController::class, 'index']);
