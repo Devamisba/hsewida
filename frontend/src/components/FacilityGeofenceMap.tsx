@@ -64,6 +64,7 @@ export interface FacilityGeofenceMapProps {
   onCheckpointSelect?: (checkpoint: FacilityCheckpoint) => void;
   onStatusChange?: (status: GeofenceStatus) => void;
   height?: string;
+  heightClassName?: string;
   showControls?: boolean;
 }
 
@@ -153,6 +154,7 @@ export function FacilityGeofenceMap({
   onCheckpointSelect,
   onStatusChange,
   height = "520px",
+  heightClassName,
   showControls = true,
 }: FacilityGeofenceMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -229,13 +231,24 @@ export function FacilityGeofenceMap({
 
     mapInstanceRef.current = map;
 
-    // Fix map sizing on render
+    // Fix map sizing on render and responsive resize
     setTimeout(() => {
       map.invalidateSize();
     }, 250);
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && mapContainerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      resizeObserver.observe(mapContainerRef.current);
+    }
+
     // CLEANUP SIKLUS HIDUP PADA UNMOUNT
     return () => {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       if (watchIdRef.current !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
@@ -518,7 +531,7 @@ export function FacilityGeofenceMap({
       <div className="absolute top-3 left-3 right-3 z-20 pointer-events-none flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         
         {/* Status Card GPS & Geofence Pabrik */}
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-3">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-3 w-full sm:w-auto">
           
           {/* Status Indicator Dot */}
           <div className="flex items-center gap-2">
@@ -570,7 +583,7 @@ export function FacilityGeofenceMap({
         {(() => {
           const activeTheme = getFacilityCategoryTheme(activeFilterCategory);
           return (
-            <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 shrink-0">
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center justify-between sm:justify-start gap-2 shrink-0 w-full sm:w-auto">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: activeTheme?.hex || "#0f172a" }}
@@ -694,8 +707,8 @@ export function FacilityGeofenceMap({
       {/* =================================================================== */}
       <div 
         ref={mapContainerRef} 
-        style={{ height }} 
-        className="w-full z-0" 
+        style={heightClassName ? undefined : { height }} 
+        className={`w-full z-0 ${heightClassName || ""}`} 
       />
 
     </div>

@@ -882,10 +882,10 @@ export default function MasterDataPage() {
           )}
 
           {/* Page Title & Main Actions */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Manajemen Master Data Industri</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Manajemen Master Data Industri</h2>
                 <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">PT Widatra Bhakti</span>
               </div>
               <p className="text-sm text-slate-500 mt-1">
@@ -1688,7 +1688,8 @@ export default function MasterDataPage() {
               {/* Sub 5A: LOCATIONS TABLE */}
               {locVendorSubTab === "locations" && (
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                  <table className="w-full text-left text-sm">
+                  <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm min-w-[600px]">
                     <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                       <tr>
                         <th className="px-6 py-3.5">Nama Area / Lokasi Pabrik</th>
@@ -1735,13 +1736,15 @@ export default function MasterDataPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
 
               {/* Sub 5B: VENDORS TABLE */}
               {locVendorSubTab === "vendors" && (
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                  <table className="w-full text-left text-sm">
+                  <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm min-w-[640px]">
                     <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                       <tr>
                         <th className="px-6 py-3.5">Perusahaan Kontraktor</th>
@@ -1798,6 +1801,7 @@ export default function MasterDataPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
             </div>

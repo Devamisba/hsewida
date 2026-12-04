@@ -315,7 +315,7 @@ export default function GisGeofencePage() {
                     setDetailModalOpen(true);
                   }
                 }}
-                height="680px"
+                heightClassName="h-[430px] sm:h-[560px] lg:h-[680px]"
                 showControls={true}
               />
             )}

@@ -172,7 +172,8 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
 
               {/* Table of Refill Queue */}
               <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-                <table className="w-full text-left text-xs">
+                <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[640px]">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3 font-extrabold text-slate-700">Kode & Tag</th>
@@ -243,6 +244,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                     )}
                   </tbody>
                 </table>
+                </div>
               </div>
 
             </>
