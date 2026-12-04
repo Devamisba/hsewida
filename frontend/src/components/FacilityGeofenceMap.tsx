@@ -10,6 +10,7 @@ import {
   Flame,
   Droplet,
   DoorOpen,
+  Cross,
   MapPin
 } from "lucide-react";
 import { calculateHaversineDistance, PLANT_CENTER } from "@/utils/facilityCoordinates";
@@ -168,7 +169,7 @@ export function FacilityGeofenceMap({
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsSearching, setGpsSearching] = useState<boolean>(true);
-  const [activeFilterCategory, setActiveFilterCategory] = useState<string>("apar");
+  const [activeFilterCategory, setActiveFilterCategory] = useState<string>("ALL");
   const [isLegendOpen, setIsLegendOpen] = useState<boolean>(false);
 
   // Focus on selected checkpoint if provided
@@ -568,25 +569,31 @@ export function FacilityGeofenceMap({
         {/* Category Filter Pills (Over map) */}
         <div className="pointer-events-auto bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-1 flex-wrap">
           {[
-
+            { id: "ALL", label: "Semua Unit" },
             { id: "apar", label: "APAR" },
             { id: "hydrant", label: "Hydrant" },
-            { id: "emergency_door", label: "Pintu Evakuasi" },
+            { id: "emergency_door", label: "Pintu Emergency" },
             { id: "p3k", label: "P3K" },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setActiveFilterCategory(cat.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                activeFilterCategory === cat.id
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
+            { id: "safety_mirror", label: "Safety Mirror" },
+            { id: "assembly_point", label: "Assembly Point" },
+          ].map((cat) => {
+            const catTheme = getFacilityCategoryTheme(cat.id);
+            const isSelected = activeFilterCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveFilterCategory(cat.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  isSelected
+                    ? (catTheme ? catTheme.badgeClass : "bg-slate-900 text-white shadow-xs")
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
         </div>
 
       </div>
@@ -656,19 +663,27 @@ export function FacilityGeofenceMap({
             </div>
             <div className="flex items-center gap-2">
               <span className="w-4 h-4 rounded-full bg-rose-600 flex items-center justify-center text-white shrink-0"><Flame size={10} /></span>
-              <span>APAR (Merah: Aman, Berkedip: Butuh Cek/Expired)</span>
+              <span>APAR (Merah, Berkedip: Butuh Cek/Expired)</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-4 h-4 rounded-full bg-sky-600 flex items-center justify-center text-white shrink-0"><Droplet size={10} /></span>
-              <span>Hydrant Pabrik</span>
+              <span>Hydrant</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-white shrink-0"><DoorOpen size={10} /></span>
-              <span>Pintu Darurat & Jalur Evakuasi</span>
+              <span className="w-4 h-4 rounded-full bg-teal-600 flex items-center justify-center text-white shrink-0"><DoorOpen size={10} /></span>
+              <span>Pintu Emergency</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-4 h-4 rounded-full bg-amber-600 flex items-center justify-center text-white shrink-0"><MapPin size={10} /></span>
-              <span>Assembly Point (Titik Kumpul Darurat)</span>
+              <span className="w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0"><Cross size={10} /></span>
+              <span>P3K</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-4 h-4 rounded-full bg-amber-600 flex items-center justify-center text-white shrink-0 text-[9px] font-bold">◉</span>
+              <span>Safety Mirror</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-4 h-4 rounded-full bg-indigo-600 flex items-center justify-center text-white shrink-0"><MapPin size={10} /></span>
+              <span>Assembly Point</span>
             </div>
           </div>
         </div>

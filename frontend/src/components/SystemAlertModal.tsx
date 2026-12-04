@@ -10,9 +10,19 @@ export interface SystemAlertOptions {
   confirmText?: string;
 }
 
+export interface SystemConfirmOptions {
+  title?: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: "danger" | "warning" | "info";
+}
+
 type Listener = (options: SystemAlertOptions) => void;
+type ConfirmListener = (options: SystemConfirmOptions, resolve: (ok: boolean) => void) => void;
 
 const listeners = new Set<Listener>();
+const confirmListeners = new Set<ConfirmListener>();
 
 function inferAlertMeta(message: string, variant?: AlertVariant, title?: string): Required<SystemAlertOptions> {
   const lower = (message || "").toLowerCase();
@@ -78,29 +88,162 @@ export function showSystemAlert(messageOrOptions: string | SystemAlertOptions) {
   listeners.forEach((fn) => fn(raw));
 }
 
+/**
+ * Trigger styled K3 confirmation modal anywhere in the app (replaces native window.confirm).
+ */
+export function showSystemConfirm(messageOrOptions: string | SystemConfirmOptions): Promise<boolean> {
+  const raw: SystemConfirmOptions =
+    typeof messageOrOptions === "string"
+      ? { message: messageOrOptions }
+      : messageOrOptions;
+
+  if (confirmListeners.size === 0) {
+    return Promise.resolve(window.confirm(raw.message));
+  }
+
+  return new Promise<boolean>((resolve) => {
+    confirmListeners.forEach((fn) => fn(raw, resolve));
+  });
+}
+
 export function SystemAlertHost() {
   const [active, setActive] = useState<Required<SystemAlertOptions> | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    options: Required<SystemConfirmOptions>;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
 
   useEffect(() => {
     const onShow: Listener = (opts) => {
       setActive(inferAlertMeta(opts.message, opts.variant, opts.title));
     };
+    const onConfirm: ConfirmListener = (opts, resolve) => {
+      setConfirmState({
+        options: {
+          title: opts.title || "Konfirmasi Tindakan",
+          message: opts.message,
+          confirmText: opts.confirmText || "Ya, Lanjutkan",
+          cancelText: opts.cancelText || "Batal",
+          variant: opts.variant || "warning",
+        },
+        resolve,
+      });
+    };
     listeners.add(onShow);
+    confirmListeners.add(onConfirm);
     return () => {
       listeners.delete(onShow);
+      confirmListeners.delete(onConfirm);
     };
   }, []);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active && !confirmState) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setActive(null);
+        if (confirmState) {
+          confirmState.resolve(false);
+          setConfirmState(null);
+        } else {
+          setActive(null);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active]);
+  }, [active, confirmState]);
+
+  const closeConfirm = (result: boolean) => {
+    if (!confirmState) return;
+    confirmState.resolve(result);
+    setConfirmState(null);
+  };
+
+  if (!active && !confirmState) return null;
+
+  if (confirmState) {
+    const cTheme = {
+      danger: {
+        badgeBg: "bg-rose-50 border-rose-200 text-rose-600",
+        topBar: "bg-rose-600",
+        confirmBtn: "bg-rose-600 hover:bg-rose-700 text-white",
+        Icon: AlertCircle,
+      },
+      warning: {
+        badgeBg: "bg-amber-50 border-amber-200 text-amber-600",
+        topBar: "bg-amber-500",
+        confirmBtn: "bg-slate-900 hover:bg-slate-800 text-white",
+        Icon: AlertTriangle,
+      },
+      info: {
+        badgeBg: "bg-blue-50 border-blue-200 text-blue-600",
+        topBar: "bg-primary",
+        confirmBtn: "bg-primary hover:bg-primary/90 text-white",
+        Icon: Info,
+      },
+    }[confirmState.options.variant];
+    const ConfirmIcon = cTheme.Icon;
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="system-confirm-title"
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        onClick={() => closeConfirm(false)}
+      >
+        <div
+          className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm sm:max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className={`h-1.5 w-full ${cTheme.topBar}`} />
+          <button
+            type="button"
+            onClick={() => closeConfirm(false)}
+            aria-label="Tutup konfirmasi"
+            className="absolute top-3.5 right-3.5 p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+
+          <div className="p-6 text-center space-y-4">
+            <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto shadow-inner ${cTheme.badgeBg}`}>
+              <ConfirmIcon size={28} />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                SIM-K3 • PT WIDATRA BHAKTI
+              </div>
+              <h3 id="system-confirm-title" className="text-base font-bold text-slate-900">
+                {confirmState.options.title}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {confirmState.options.message}
+              </p>
+            </div>
+
+            <div className="pt-1 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => closeConfirm(false)}
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+              >
+                {confirmState.options.cancelText}
+              </button>
+              <button
+                type="button"
+                onClick={() => closeConfirm(true)}
+                className={`flex-1 min-h-[44px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer active:scale-98 ${cTheme.confirmBtn}`}
+              >
+                {confirmState.options.confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!active) return null;
 

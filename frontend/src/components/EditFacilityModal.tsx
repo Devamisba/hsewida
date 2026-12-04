@@ -318,12 +318,12 @@ export function EditFacilityModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none bg-white"
               >
-                <option value="apar">APAR (Alat Pemadam Api Ringan)</option>
-                <option value="hydrant">Hydrant (Pillar / Box)</option>
-                <option value="p3k">Kotak P3K & Medis</option>
-                <option value="emergency_door">Pintu & Tangga Darurat</option>
-                <option value="safety_mirror">Safety Mirror (Kaca Cembung)</option>
-                <option value="assembly_point">Titik Kumpul (Assembly Point)</option>
+                <option value="apar">APAR</option>
+                <option value="hydrant">Hydrant</option>
+                <option value="p3k">P3K</option>
+                <option value="emergency_door">Pintu Emergency</option>
+                <option value="safety_mirror">Safety Mirror</option>
+                <option value="assembly_point">Assembly Point</option>
               </select>
             </div>
           </div>

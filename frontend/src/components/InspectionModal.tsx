@@ -93,9 +93,9 @@ const CATEGORY_INSPECTION_CONFIGS: Record<string, InspectionCategoryConfig> = {
   },
   p3k: {
     category: "p3k",
-    name: "Kotak P3K",
-    badge: "Kotak P3K",
-    bannerTitle: "Checklist Kotak P3K (Kelengkapan & Higienitas)",
+    name: "P3K",
+    badge: "P3K",
+    bannerTitle: "Checklist P3K (Kelengkapan & Higienitas)",
     isConsumable: true,
     questions: [
       {
@@ -221,9 +221,9 @@ const CATEGORY_INSPECTION_CONFIGS: Record<string, InspectionCategoryConfig> = {
   },
   assembly_point: {
     category: "assembly_point",
-    name: "Titik Kumpul",
-    badge: "Titik Kumpul",
-    bannerTitle: "Checklist Titik Kumpul (Area Evakuasi & Rambu)",
+    name: "Assembly Point",
+    badge: "Assembly Point",
+    bannerTitle: "Checklist Assembly Point (Area Evakuasi & Rambu)",
     isConsumable: false,
     questions: [
       {
@@ -349,9 +349,9 @@ const CATEGORY_INSPECTION_CONFIGS: Record<string, InspectionCategoryConfig> = {
   },
   emergency_door: {
     category: "emergency_door",
-    name: "Pintu Darurat",
-    badge: "Pintu Darurat",
-    bannerTitle: "Checklist Pintu Darurat (Jalur Evakuasi Darurat)",
+    name: "Pintu Emergency",
+    badge: "Pintu Emergency",
+    bannerTitle: "Checklist Pintu Emergency (Jalur Evakuasi Darurat)",
     isConsumable: false,
     questions: [
       {

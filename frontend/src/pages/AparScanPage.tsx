@@ -118,9 +118,9 @@ const CATEGORY_CONFIG: Record<string, CategoryInspectionConfig> = {
     ],
   },
   assembly_point: {
-    title: "Pemeriksaan Titik Kumpul",
-    subtitle: "Pemeriksaan kelayakan area & rambu titik kumpul",
-    badge: "Titik Kumpul",
+    title: "Pemeriksaan Assembly Point",
+    subtitle: "Pemeriksaan kelayakan area & rambu Assembly Point",
+    badge: "Assembly Point",
     isConsumable: false,
     params: [
       { id: "assembly_sign", num: 1, title: "Papan Rambu Kumpul", desc: "Jelas terbaca, tegak lurus & kokoh", passLabel: "Jelas", failLabel: "Rusak" },
@@ -144,9 +144,9 @@ const CATEGORY_CONFIG: Record<string, CategoryInspectionConfig> = {
     ],
   },
   emergency_door: {
-    title: "Pemeriksaan Pintu Darurat",
-    subtitle: "Pemeriksaan jalur evakuasi & pintu darurat",
-    badge: "Pintu Darurat",
+    title: "Pemeriksaan Pintu Emergency",
+    subtitle: "Pemeriksaan jalur evakuasi & Pintu Emergency",
+    badge: "Pintu Emergency",
     isConsumable: false,
     params: [
       { id: "door_panic_bar", num: 1, title: "Mekanisme Panic Bar", desc: "Buka mudah sekali tekan dari arah dalam", passLabel: "Lancar", failLabel: "Macet" },

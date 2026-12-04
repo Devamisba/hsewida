@@ -133,7 +133,7 @@ export default function MonitoringHSEPage() {
 
   const getCategoryTitle = (cat?: string) => {
     switch ((cat || "").toLowerCase()) {
-      case "all": return "Semua Fasilitas";
+      case "all": return "Semua Unit";
       case "apar": return "APAR";
       case "hydrant": return "Hydrant";
       case "emergency_door":
@@ -532,7 +532,7 @@ export default function MonitoringHSEPage() {
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-gray-900">Item Kondisi Fisik (Inspeksi Berkala)</h3>
-                      <p className="text-xs text-gray-500">Hydrant, Pintu Darurat, Safety Mirror, Titik Kumpul</p>
+                      <p className="text-xs text-gray-500">Hydrant, Pintu Emergency, Safety Mirror, Assembly Point</p>
                     </div>
                   </div>
                   <span className="text-xs font-bold bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full">

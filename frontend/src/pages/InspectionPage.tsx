@@ -51,7 +51,7 @@ export default function InspectionPage() {
 
   const getCategoryTitle = (cat?: string) => {
     switch ((cat || "").toLowerCase()) {
-      case "all": return "Semua Fasilitas";
+      case "all": return "Semua Unit";
       case "apar": return "APAR";
       case "hydrant": return "Hydrant";
       case "emergency_door":

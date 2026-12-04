@@ -132,11 +132,11 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   const getTitle = () => {
     switch (activeTab) {
       case "apar": return "Data APAR Baru";
-      case "hydrant": return "Data Pilar Hydrant Baru";
-      case "emergency": return "Data Pintu Darurat Baru";
-      case "p3k": return "Data Kotak P3K Baru";
+      case "hydrant": return "Data Hydrant Baru";
+      case "emergency": return "Data Pintu Emergency Baru";
+      case "p3k": return "Data P3K Baru";
       case "mirror": return "Data Safety Mirror Baru";
-      case "assembly": return "Data Titik Kumpul Baru";
+      case "assembly": return "Data Assembly Point Baru";
       default: return "Data Fasilitas Baru";
     }
   };

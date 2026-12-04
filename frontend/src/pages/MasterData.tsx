@@ -45,6 +45,7 @@ import { resolveImageUrl } from "@/utils/imageUrl";
 import { RolePermissionMatrixView } from "@/components/RolePermissionMatrixView";
 import { syncGeofenceFromSettingsMap, DEFAULT_PLANT_CENTER } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+import { showSystemConfirm } from "@/components/SystemAlertModal";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -357,7 +358,13 @@ export default function MasterDataPage() {
       return;
     }
 
-    if (!confirm("Kembalikan logo perusahaan ke standar bawaan PT Widatra Bhakti?")) {
+    const confirmed = await showSystemConfirm({
+      variant: "warning",
+      title: "Reset Logo Perusahaan",
+      message: "Kembalikan logo perusahaan ke standar bawaan PT Widatra Bhakti?",
+      confirmText: "Ya, Reset Logo",
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -776,7 +783,13 @@ export default function MasterDataPage() {
 
   // Delete Handler
   const handleDelete = async (type: string, id: number, name: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus/menonaktifkan data "${name}"?`)) return;
+    const confirmed = await showSystemConfirm({
+      variant: "danger",
+      title: "Konfirmasi Hapus Data",
+      message: `Apakah Anda yakin ingin menghapus/menonaktifkan data "${name}"?`,
+      confirmText: "Ya, Hapus",
+    });
+    if (!confirmed) return;
 
     setLoading(true);
     try {

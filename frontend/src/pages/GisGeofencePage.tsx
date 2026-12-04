@@ -16,7 +16,8 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Loader2,
-  Building2
+  Building2,
+  MapPin
 } from "lucide-react";
 import { FacilityGeofenceMap, FacilityCheckpoint } from "@/components/FacilityGeofenceMap";
 import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModal";
@@ -29,7 +30,28 @@ import {
 } from "@/utils/facilityCoordinates";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+
+const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="10" r="7" />
+    <path d="M9 7.5a4 4 0 0 1 4-1.5" />
+    <path d="M12 17v4" />
+    <path d="M8 21h8" />
+  </svg>
+);
 
 export default function GisGeofencePage() {
   const navigate = useNavigate();
@@ -167,7 +189,9 @@ export default function GisGeofencePage() {
     const hydrant = facilities.filter(f => f.category === 'hydrant').length;
     const emergency = facilities.filter(f => f.category === 'emergency_door').length;
     const p3k = facilities.filter(f => f.category === 'p3k').length;
-    return { total, apar, hydrant, emergency, p3k };
+    const mirror = facilities.filter(f => f.category === 'safety_mirror').length;
+    const assembly = facilities.filter(f => f.category === 'assembly_point').length;
+    return { total, apar, hydrant, emergency, p3k, mirror, assembly };
   }, [facilities]);
 
   return (
@@ -239,46 +263,34 @@ export default function GisGeofencePage() {
           </div>
 
           {/* Quick Metrics Pills */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
             <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block" />
-                <span className="text-xs font-semibold text-slate-600">Total Unit</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block shrink-0" />
+                <span className="text-xs font-semibold text-slate-600 truncate">Total Unit</span>
               </div>
               <span className="text-base font-bold text-slate-900">{stats.total}</span>
             </div>
 
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Flame size={14} className="text-rose-600" />
-                <span className="text-xs font-semibold text-rose-900">APAR</span>
-              </div>
-              <span className="text-base font-bold text-rose-700">{stats.apar}</span>
-            </div>
-
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Droplet size={14} className="text-blue-600" />
-                <span className="text-xs font-semibold text-blue-900">Hydrant</span>
-              </div>
-              <span className="text-base font-bold text-blue-700">{stats.hydrant}</span>
-            </div>
-
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <DoorOpen size={14} className="text-teal-600" />
-                <span className="text-xs font-semibold text-teal-900">Pintu Evakuasi</span>
-              </div>
-              <span className="text-base font-bold text-teal-700">{stats.emergency}</span>
-            </div>
-
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between col-span-2 sm:col-span-1">
-              <div className="flex items-center gap-2">
-                <Cross size={14} className="text-emerald-600" />
-                <span className="text-xs font-semibold text-emerald-900">P3K</span>
-              </div>
-              <span className="text-base font-bold text-emerald-700">{stats.p3k}</span>
-            </div>
+            {[
+              { key: "apar", count: stats.apar, Icon: Flame },
+              { key: "hydrant", count: stats.hydrant, Icon: Droplet },
+              { key: "emergency_door", count: stats.emergency, Icon: DoorOpen },
+              { key: "p3k", count: stats.p3k, Icon: Cross },
+              { key: "safety_mirror", count: stats.mirror, Icon: MirrorIcon },
+              { key: "assembly_point", count: stats.assembly, Icon: MapPin },
+            ].map(({ key, count, Icon }) => {
+              const theme = getFacilityCategoryTheme(key)!;
+              return (
+                <div key={key} className={cn("p-3 rounded-xl border shadow-2xs flex items-center justify-between gap-1.5 min-w-0", theme.tileClass)}>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Icon size={14} className={cn(theme.iconClass, "shrink-0")} />
+                    <span className={cn("text-xs font-semibold truncate", theme.tileLabelClass)}>{theme.label}</span>
+                  </div>
+                  <span className={cn("text-base font-bold shrink-0", theme.tileCountClass)}>{count}</span>
+                </div>
+              );
+            })}
           </div>
 
           {/* Interactive Vanilla Leaflet Map Container */}

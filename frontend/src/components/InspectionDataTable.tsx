@@ -51,13 +51,13 @@ export function InspectionDataTable({
     passed: 0,
   });
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({
-    all: 274,
-    apar: 266,
-    hydrant: 2,
-    emergency_door: 2,
-    p3k: 2,
-    safety_mirror: 1,
-    assembly_point: 1,
+    all: 0,
+    apar: 0,
+    hydrant: 0,
+    emergency_door: 0,
+    p3k: 0,
+    safety_mirror: 0,
+    assembly_point: 0,
   });
   const [zoneCounts, setZoneCounts] = useState<Record<string, number>>({
     ALL: 0,
@@ -240,13 +240,13 @@ export function InspectionDataTable({
 
   // Export to Excel Handler
   const handleExportExcel = () => {
-    let catLabel = "Semua Fasilitas";
+    let catLabel = "Semua Unit";
     if (facilityCategory === "apar") catLabel = "APAR";
     else if (facilityCategory === "hydrant") catLabel = "Hydrant";
     else if (facilityCategory === "emergency_door") catLabel = "Pintu Emergency";
-    else if (facilityCategory === "p3k") catLabel = "Kotak P3K";
+    else if (facilityCategory === "p3k") catLabel = "P3K";
     else if (facilityCategory === "safety_mirror") catLabel = "Safety Mirror";
-    else if (facilityCategory === "assembly_point") catLabel = "Titik Kumpul";
+    else if (facilityCategory === "assembly_point") catLabel = "Assembly Point";
 
     let checkLabel = "Semua Status";
     if (checkStatusFilter === "UNCHECKED") checkLabel = "Belum Dicek";
@@ -379,13 +379,13 @@ export function InspectionDataTable({
               className="w-full py-2 px-2.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:outline-none focus:border-slate-600 truncate"
               title="Filter Kategori Fasilitas"
             >
-              <option value="apar">APAR ({categoryCounts.apar || 266})</option>
-              <option value="hydrant">Hydrant ({categoryCounts.hydrant || 2})</option>
-              <option value="emergency_door">Pintu Emergency ({categoryCounts.emergency_door || 2})</option>
-              <option value="p3k">P3K ({categoryCounts.p3k || 2})</option>
-              <option value="safety_mirror">Safety Mirror ({categoryCounts.safety_mirror || 1})</option>
-              <option value="assembly_point">Titik Kumpul ({categoryCounts.assembly_point || 1})</option>
-              <option value="all">Semua Fasilitas ({categoryCounts.all || 274})</option>
+              <option value="apar">APAR ({categoryCounts.apar ?? 0})</option>
+              <option value="hydrant">Hydrant ({categoryCounts.hydrant ?? 0})</option>
+              <option value="emergency_door">Pintu Emergency ({categoryCounts.emergency_door ?? 0})</option>
+              <option value="p3k">P3K ({categoryCounts.p3k ?? 0})</option>
+              <option value="safety_mirror">Safety Mirror ({categoryCounts.safety_mirror ?? 0})</option>
+              <option value="assembly_point">Assembly Point ({categoryCounts.assembly_point ?? 0})</option>
+              <option value="all">Semua Unit ({categoryCounts.all ?? 0})</option>
             </select>
           </div>
 

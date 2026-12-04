@@ -38,9 +38,9 @@ export function exportInspectionsToExcel(
       case "apar": return "APAR";
       case "hydrant": return "Hydrant";
       case "emergency_door": return "Pintu Emergency";
-      case "p3k": return "Kotak P3K";
+      case "p3k": return "P3K";
       case "safety_mirror": return "Safety Mirror";
-      case "assembly_point": return "Titik Kumpul";
+      case "assembly_point": return "Assembly Point";
       default: return cat?.toUpperCase() || "Fasilitas K3";
     }
   };

@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Lock, XCircle, ShieldCheck, Check, X, Minus } from "lucide-react";
 import { cn, formatPermitStatus, parseLocalDate } from "@/lib/utils";
+import { auth } from "@/lib/auth";
 
 interface ApprovalRecord {
   id?: number;
@@ -26,6 +27,7 @@ interface StepDef {
   subtitle: string;
   roleCode: string;
   roleName: string;
+  permission: string;
 }
 
 const STEPS: StepDef[] = [
@@ -36,6 +38,7 @@ const STEPS: StepDef[] = [
     subtitle: "Pemeriksaan Lapangan",
     roleCode: "pic_vendor",
     roleName: "PIC Internal PT Widatra Bhakti",
+    permission: "review.pic.approve",
   },
   {
     key: "hse",
@@ -44,6 +47,7 @@ const STEPS: StepDef[] = [
     subtitle: "Verifikasi K3 & JSA",
     roleCode: "hse",
     roleName: "Safety Officer",
+    permission: "review.hse.approve",
   },
   {
     key: "ga_dept_head",
@@ -52,6 +56,7 @@ const STEPS: StepDef[] = [
     subtitle: "Validasi Area & Fasilitas",
     roleCode: "ga_dept_head",
     roleName: "HRD&GA Dept Head",
+    permission: "review.ga_dept.approve",
   },
   {
     key: "ga_div_head",
@@ -60,6 +65,7 @@ const STEPS: StepDef[] = [
     subtitle: "Otorisasi Final Izin",
     roleCode: "ga_div_head",
     roleName: "HRD&GA Division Head",
+    permission: "review.ga_div.approve",
   },
 ];
 
@@ -227,8 +233,7 @@ export function ApprovalWorkflowStepper({
 
           const isAuthorizedUser =
             currentRole === "admin" ||
-            currentRole === step.roleCode ||
-            (step.roleCode === "hse" && currentRole === "pic_k3");
+            auth.hasPermission(step.permission);
           const audit = getApprovalForStep(step.roleCode);
 
           return (
