@@ -1311,27 +1311,68 @@ class MonitoringController extends Controller
     public function getSpiMetrics()
     {
         WorkPermitService::syncExpiredPermits();
-        $approvedPermits = WorkPermit::where('status', 'Disetujui')->get();
-        $totalWorkers = $approvedPermits->sum('total_workers');
-        $calculatedHours = 12500 + ($totalWorkers * 8 * 14);
+
+        $yearStart = Carbon::now('Asia/Jakarta')->startOfYear();
+        $todayCarbon = Carbon::today('Asia/Jakarta');
+
+        $approvedPermits = WorkPermit::with('workers')
+            ->whereIn('status', ['Disetujui', 'Selesai'])
+            ->get();
+
+        $calculatedHours = WorkPermitService::calculateSafeManHours($approvedPermits, $yearStart);
         $openCapas = InspectionCapa::where('status', 'Open')->count();
 
-        $chartData = [
-            ['name' => 'Jan', 'compliance' => 95, 'temuan' => 12],
-            ['name' => 'Feb', 'compliance' => 97, 'temuan' => 8],
-            ['name' => 'Mar', 'compliance' => 94, 'temuan' => 15],
-            ['name' => 'Apr', 'compliance' => 98, 'temuan' => 5],
-            ['name' => 'Mei', 'compliance' => 99, 'temuan' => 3],
-        ];
+        $earliestYtdStart = $approvedPermits
+            ->filter(fn($p) => $p->start_date && Carbon::parse($p->end_date ?? $p->start_date)->gte($yearStart))
+            ->min('start_date');
+
+        $safeDays = 0;
+        if ($earliestYtdStart) {
+            $firstDay = Carbon::parse($earliestYtdStart)->startOfDay();
+            $effectiveFirst = $firstDay->lt($yearStart) ? $yearStart : $firstDay;
+            if ($effectiveFirst->lte($todayCarbon)) {
+                $safeDays = $effectiveFirst->diffInDays($todayCarbon) + 1;
+            }
+        }
+
+        $totalActiveFacilities = SafetyFacility::where('status_aktif', true)->count();
+        $indoMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $chartData = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $m = Carbon::now('Asia/Jakarta')->subMonths($i);
+            $mStart = $m->copy()->startOfMonth();
+            $mEnd = $m->copy()->endOfMonth();
+            $monthIndex = (int) $m->format('n') - 1;
+            $label = $indoMonths[$monthIndex] ?? $m->format('M');
+
+            $inspectedFacilities = FacilityInspection::whereBetween('inspection_date', [$mStart->toDateString(), $mEnd->toDateString()])
+                ->distinct('facility_id')
+                ->count('facility_id');
+
+            $failedInspections = FacilityInspection::whereBetween('inspection_date', [$mStart->toDateString(), $mEnd->toDateString()])
+                ->where('result_status', 'Fail')
+                ->count();
+
+            $compliance = $totalActiveFacilities > 0
+                ? round(min(100, ($inspectedFacilities / $totalActiveFacilities) * 100), 1)
+                : 0;
+
+            $chartData[] = [
+                'name' => $label,
+                'compliance' => $compliance,
+                'temuan' => $failedInspections,
+            ];
+        }
 
         return response()->json([
             'success' => true,
             'data' => [
                 'safeWorkHours' => $calculatedHours,
-                'nearMissReports' => 2,
+                'nearMissReports' => 0,
                 'incidents' => 0,
                 'openFindings' => $openCapas,
-                'safeDays' => 28,
+                'safeDays' => $safeDays,
                 'chartData' => $chartData,
             ],
         ]);

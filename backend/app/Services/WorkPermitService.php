@@ -94,4 +94,56 @@ class WorkPermitService
             return 0;
         }
     }
+
+    /**
+     * Hitung Safe Man-Hours dari koleksi WorkPermit (Disetujui / Selesai):
+     * Total Pekerja x Jam Kerja/Hari x Hari Selamat Terlaksana (opsional dibatasi sejak $sinceDate untuk YTD).
+     */
+    public static function calculateSafeManHours(iterable $permits, ?Carbon $sinceDate = null): int
+    {
+        $safeManHours = 0;
+        $todayCarbon = Carbon::today();
+        $minStart = $sinceDate ? $sinceDate->copy()->startOfDay() : null;
+
+        foreach ($permits as $p) {
+            $workers = (int) ($p->total_workers > 0
+                ? $p->total_workers
+                : max($p->workers ? $p->workers->count() : 0, 1));
+
+            $hoursPerDay = 8;
+            if (!empty($p->daily_start_time) && !empty($p->daily_end_time)) {
+                try {
+                    $startH = Carbon::parse($p->daily_start_time);
+                    $endH = Carbon::parse($p->daily_end_time);
+                    $diffH = abs($startH->diffInHours($endH));
+                    if ($diffH > 0 && $diffH <= 24) {
+                        $hoursPerDay = $diffH;
+                    }
+                } catch (\Throwable $e) {
+                    $hoursPerDay = 8;
+                }
+            }
+
+            if ($p->start_date && $p->end_date) {
+                $startD = Carbon::parse($p->start_date)->startOfDay();
+                $endD = Carbon::parse($p->end_date)->startOfDay();
+
+                if ($minStart && $endD->lt($minStart)) {
+                    continue;
+                }
+
+                $effectiveStart = ($minStart && $startD->lt($minStart)) ? $minStart : $startD;
+
+                if ($effectiveStart->lte($todayCarbon)) {
+                    $effectiveEnd = $endD->lt($todayCarbon) ? $endD : $todayCarbon;
+                    if ($effectiveEnd->gte($effectiveStart)) {
+                        $days = $effectiveStart->diffInDays($effectiveEnd) + 1;
+                        $safeManHours += ($workers * $hoursPerDay * $days);
+                    }
+                }
+            }
+        }
+
+        return $safeManHours;
+    }
 }

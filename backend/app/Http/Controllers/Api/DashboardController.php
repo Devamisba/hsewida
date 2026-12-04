@@ -75,37 +75,7 @@ class DashboardController extends Controller
             ->whereIn('status', ['Disetujui', 'Selesai'])
             ->get();
 
-        $safeManHours = 0;
-        $todayCarbon = Carbon::today();
-
-        foreach ($safePermits as $p) {
-            $workers = (int) ($p->total_workers > 0 ? $p->total_workers : max($p->workers ? $p->workers->count() : 0, 1));
-
-            $hoursPerDay = 8;
-            if (!empty($p->daily_start_time) && !empty($p->daily_end_time)) {
-                try {
-                    $startH = Carbon::parse($p->daily_start_time);
-                    $endH = Carbon::parse($p->daily_end_time);
-                    $diffH = abs($startH->diffInHours($endH));
-                    if ($diffH > 0 && $diffH <= 24) {
-                        $hoursPerDay = $diffH;
-                    }
-                } catch (\Exception $e) {
-                    $hoursPerDay = 8;
-                }
-            }
-
-            if ($p->start_date && $p->end_date) {
-                $startD = Carbon::parse($p->start_date)->startOfDay();
-                $endD = Carbon::parse($p->end_date)->startOfDay();
-
-                if ($startD->lte($todayCarbon)) {
-                    $effectiveEnd = $endD->lt($todayCarbon) ? $endD : $todayCarbon;
-                    $days = $startD->diffInDays($effectiveEnd) + 1;
-                    $safeManHours += ($workers * $hoursPerDay * $days);
-                }
-            }
-        }
+        $safeManHours = WorkPermitService::calculateSafeManHours($safePermits);
 
         // Hitung Data Diagram Aktivitas Pengajuan Izin Secara Real-Time dari Database
         $chartData = [];
@@ -252,10 +222,13 @@ class DashboardController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $activeTotal = WorkPermit::where('status', 'Disetujui')
+        $activePermits = WorkPermit::with('permitTypes')
+            ->where('status', 'Disetujui')
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
-            ->count();
+            ->get();
+
+        $activeTotal = $activePermits->count();
 
         $activeHighRisk = WorkPermit::with(['location', 'permitTypes'])
             ->where('status', 'Disetujui')
@@ -269,15 +242,37 @@ class DashboardController extends Controller
         $activeVendorsCount = WorkPermit::where('status', 'Disetujui')
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
+            ->whereNotNull('vendor_id')
             ->distinct('vendor_id')
             ->count('vendor_id');
 
-        $pieData = [
-            ['name' => 'Ketinggian', 'value' => 30, 'color' => '#f59e0b'],
-            ['name' => 'Panas', 'value' => 40, 'color' => '#ef4444'],
-            ['name' => 'Ruang Terbatas', 'value' => 15, 'color' => '#6366f1'],
-            ['name' => 'Umum', 'value' => 15, 'color' => '#10b981'],
-        ];
+        // Hitung distribusi profil risiko & jenis pekerjaan riil dari izin kerja yang sedang aktif hari ini
+        $categoryCounts = [];
+        foreach ($activePermits as $permit) {
+            if ($permit->permitTypes && $permit->permitTypes->isNotEmpty()) {
+                foreach ($permit->permitTypes as $pt) {
+                    $label = trim($pt->name) ?: 'Pekerjaan Umum';
+                    $categoryCounts[$label] = ($categoryCounts[$label] ?? 0) + 1;
+                }
+            } else {
+                $riskLabel = trim((string) $permit->risk_level);
+                $label = $riskLabel ? "Risiko {$riskLabel}" : 'Pekerjaan Umum';
+                $categoryCounts[$label] = ($categoryCounts[$label] ?? 0) + 1;
+            }
+        }
+
+        arsort($categoryCounts);
+        $palette = ['#ef4444', '#f59e0b', '#6366f1', '#10b981', '#0ea5e9', '#ec4899'];
+        $pieData = [];
+        $idx = 0;
+        foreach ($categoryCounts as $name => $count) {
+            $pieData[] = [
+                'name' => $name,
+                'value' => $count,
+                'color' => $palette[$idx % count($palette)],
+            ];
+            $idx++;
+        }
 
         // 2. Monitoring & Inspeksi K3 Metrics (Safely encapsulated)
         $monitoringData = $this->getMonitoringSummary();
@@ -304,7 +299,7 @@ class DashboardController extends Controller
                     'lokasi' => $p->location ? $p->location->name : '-',
                     'permitTypes' => $p->permitTypes->pluck('name'),
                 ]),
-                'activeVendorsCount' => max($activeVendorsCount, 4),
+                'activeVendorsCount' => $activeVendorsCount,
                 'pieData' => $pieData,
 
                 // Monitoring & Inspeksi K3 Summary

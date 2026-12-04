@@ -1838,16 +1838,12 @@ function FacilityDataTable({
 }
 
 function SPIMonitoring({ spiData }: { spiData: any }) {
-  const safeHours = spiData?.safeWorkHours ? Number(spiData.safeWorkHours).toLocaleString('id-ID') : "12,724";
-  const incidentRate = spiData?.incidents === 0 ? "0.00" : String(spiData?.incidents || "0.00");
+  const safeHours = spiData?.safeWorkHours !== undefined
+    ? Number(spiData.safeWorkHours).toLocaleString('id-ID')
+    : "0";
+  const incidentRate = Number(spiData?.incidents ?? 0).toFixed(2);
   const openFindings = spiData?.openFindings ?? 0;
-  const chartData = spiData?.chartData || [
-    { name: 'Jan', compliance: 95, temuan: 12 },
-    { name: 'Feb', compliance: 97, temuan: 8 },
-    { name: 'Mar', compliance: 94, temuan: 15 },
-    { name: 'Apr', compliance: 98, temuan: 5 },
-    { name: 'Mei', compliance: 99, temuan: 3 },
-  ];
+  const chartData = Array.isArray(spiData?.chartData) ? spiData.chartData : [];
 
   return (
     <div className="p-6 space-y-6 flex-1 flex flex-col">
@@ -1868,22 +1864,29 @@ function SPIMonitoring({ spiData }: { spiData: any }) {
 
       <div className="flex-1 min-h-[300px] bg-white border border-gray-100 rounded-xl p-4 flex flex-col">
         <h3 className="text-sm font-bold text-gray-700 mb-4 text-center">Tren Kepatuhan & Temuan K3 (Data Live)</h3>
-        <div className="flex-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} dy={10} />
-              <YAxis yAxisId="left" orientation="left" stroke="#10b981" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
-              <YAxis yAxisId="right" orientation="right" stroke="#f59e0b" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
-              <RechartsTooltip 
-                cursor={{fill: '#f9fafb'}}
-                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-              />
-              <Bar yAxisId="left" dataKey="compliance" name="% Compliance" fill="#10b981" radius={[4, 4, 0, 0]} barSize={32} />
-              <Bar yAxisId="right" dataKey="temuan" name="Jml Temuan" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={32} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {chartData.length > 0 ? (
+          <div className="flex-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} dy={10} />
+                <YAxis yAxisId="left" orientation="left" stroke="#10b981" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
+                <YAxis yAxisId="right" orientation="right" stroke="#f59e0b" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
+                <RechartsTooltip 
+                  cursor={{fill: '#f9fafb'}}
+                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                />
+                <Bar yAxisId="left" dataKey="compliance" name="% Compliance" fill="#10b981" radius={[4, 4, 0, 0]} barSize={32} />
+                <Bar yAxisId="right" dataKey="temuan" name="Jml Temuan" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={32} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-gray-400 py-10">
+            <LineChart className="w-10 h-10 mb-2 opacity-20" />
+            <p className="text-xs font-medium text-gray-500">Belum ada data tren kepatuhan & temuan K3.</p>
+          </div>
+        )}
       </div>
     </div>
   );

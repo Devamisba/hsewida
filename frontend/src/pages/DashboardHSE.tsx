@@ -476,27 +476,35 @@ export default function DashboardHSEPage() {
                 </div>
                 
                 <div className="min-h-[220px] w-full flex items-center justify-center">
-                  <ResponsiveContainer width="100%" height={220}>
-                    <PieChart>
-                      <Pie
-                        data={dashboardData.pieData && dashboardData.pieData.length > 0 ? dashboardData.pieData : [{ name: 'Umum', value: 100, color: '#3b82f6' }]}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={55}
-                        outerRadius={75}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {(dashboardData.pieData && dashboardData.pieData.length > 0 ? dashboardData.pieData : [{ color: '#3b82f6' }]).map((entry: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={entry.color || '#3b82f6'} />
-                        ))}
-                      </Pie>
-                      <Tooltip 
-                        contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
-                      />
-                      <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{fontSize: '12px'}} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  {dashboardData.pieData && dashboardData.pieData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={220}>
+                      <PieChart>
+                        <Pie
+                          data={dashboardData.pieData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={55}
+                          outerRadius={75}
+                          paddingAngle={5}
+                          dataKey="value"
+                        >
+                          {dashboardData.pieData.map((entry: any, index: number) => (
+                            <Cell key={`cell-${index}`} fill={entry.color || '#3b82f6'} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
+                        />
+                        <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{fontSize: '12px'}} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="text-center py-8 px-4 text-gray-400">
+                      <ShieldCheck size={32} className="mx-auto mb-2 text-slate-300" />
+                      <p className="text-xs font-semibold text-gray-600">Tidak ada izin kerja aktif hari ini</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">Grafik terisi otomatis saat ada izin kerja aktif.</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -525,15 +533,15 @@ export default function DashboardHSEPage() {
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
                     <span className="font-medium text-gray-700 flex items-center gap-1.5"><DoorOpen size={13} className="text-slate-500" /> Exit Door</span>
-                    <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.round(monitoring.otherCount / 3) : 0}</span>
+                    <span className="font-bold text-gray-900">{monitoring.emergencyDoorCount || 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
                     <span className="font-medium text-gray-700 flex items-center gap-1.5"><Circle size={13} className="text-slate-500" /> Cermin</span>
-                    <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.round(monitoring.otherCount / 3) : 0}</span>
+                    <span className="font-bold text-gray-900">{monitoring.safetyMirrorCount || 0}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
                     <span className="font-medium text-gray-700 flex items-center gap-1.5"><MapPin size={13} className="text-slate-500" /> Assembly</span>
-                    <span className="font-bold text-gray-900">{monitoring.otherCount ? Math.max(1, Math.round(monitoring.otherCount / 3)) : 0}</span>
+                    <span className="font-bold text-gray-900">{monitoring.assemblyPointCount || 0}</span>
                   </div>
                 </div>
 
