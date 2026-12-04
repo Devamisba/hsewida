@@ -51,7 +51,7 @@ const THEMES: Record<FacilityCategoryKey, FacilityCategoryTheme> = {
   },
   p3k: {
     key: "p3k",
-    label: "Kotak P3K",
+    label: "P3K",
     shortLabel: "P3K",
     tabId: "p3k",
     hex: "#10b981",
@@ -64,7 +64,7 @@ const THEMES: Record<FacilityCategoryKey, FacilityCategoryTheme> = {
   },
   emergency_door: {
     key: "emergency_door",
-    label: "Exit Door",
+    label: "Pintu Emergency",
     shortLabel: "Pintu Emergency",
     tabId: "emergency",
     hex: "#0d9488",
@@ -77,7 +77,7 @@ const THEMES: Record<FacilityCategoryKey, FacilityCategoryTheme> = {
   },
   safety_mirror: {
     key: "safety_mirror",
-    label: "Cermin",
+    label: "Safety Mirror",
     shortLabel: "Safety Mirror",
     tabId: "mirror",
     hex: "#d97706",
@@ -90,7 +90,7 @@ const THEMES: Record<FacilityCategoryKey, FacilityCategoryTheme> = {
   },
   assembly_point: {
     key: "assembly_point",
-    label: "Assembly",
+    label: "Assembly Point",
     shortLabel: "Assembly Point",
     tabId: "assembly",
     hex: "#4f46e5",

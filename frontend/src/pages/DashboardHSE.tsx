@@ -20,8 +20,7 @@ import {
   ArrowRight,
   Activity,
   Layers,
-  Loader2,
-  Circle
+  Loader2
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { cn, formatDateDDMMYY } from "@/lib/utils";
@@ -29,6 +28,25 @@ import { api } from "@/services/api";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+
+const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="10" r="7" />
+    <path d="M9 7.5a4 4 0 0 1 4-1.5" />
+    <path d="M12 17v4" />
+    <path d="M8 21h8" />
+  </svg>
+);
 
 export default function DashboardHSEPage() {
   const [loading, setLoading] = useState(true);
@@ -521,13 +539,13 @@ export default function DashboardHSEPage() {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {[
-                    { key: "apar", label: "APAR", count: monitoring.aparCount || 0, Icon: Flame },
-                    { key: "hydrant", label: "Hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
-                    { key: "p3k", label: "Kotak P3K", count: monitoring.p3kCount || 0, Icon: Cross },
-                    { key: "emergency_door", label: "Exit Door", count: monitoring.emergencyDoorCount || 0, Icon: DoorOpen },
-                    { key: "safety_mirror", label: "Cermin", count: monitoring.safetyMirrorCount || 0, Icon: Circle },
-                    { key: "assembly_point", label: "Assembly", count: monitoring.assemblyPointCount || 0, Icon: MapPin },
-                  ].map(({ key, label, count, Icon }) => {
+                    { key: "apar", count: monitoring.aparCount || 0, Icon: Flame },
+                    { key: "hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
+                    { key: "emergency_door", count: monitoring.emergencyDoorCount || 0, Icon: DoorOpen },
+                    { key: "p3k", count: monitoring.p3kCount || 0, Icon: Cross },
+                    { key: "safety_mirror", count: monitoring.safetyMirrorCount || 0, Icon: MirrorIcon },
+                    { key: "assembly_point", count: monitoring.assemblyPointCount || 0, Icon: MapPin },
+                  ].map(({ key, count, Icon }) => {
                     const theme = getFacilityCategoryTheme(key)!;
                     return (
                       <button
@@ -535,15 +553,16 @@ export default function DashboardHSEPage() {
                         type="button"
                         onClick={() => navigate(`/monitoring?tab=${theme.tabId}`)}
                         className={cn(
-                          "p-2.5 rounded-lg border flex items-center justify-between transition-all cursor-pointer group text-left",
+                          "p-2.5 rounded-lg border flex items-center justify-between gap-1.5 transition-all cursor-pointer group text-left min-w-0",
                           theme.tileClass
                         )}
+                        title={`${theme.label}: ${count} Unit`}
                       >
-                        <span className={cn("font-semibold flex items-center gap-1.5", theme.tileLabelClass)}>
+                        <span className={cn("font-semibold flex items-center gap-1.5 min-w-0", theme.tileLabelClass)}>
                           <Icon size={13} className={cn(theme.iconClass, "shrink-0 group-hover:scale-110 transition-transform")} />
-                          <span>{label}</span>
+                          <span className="truncate">{theme.label}</span>
                         </span>
-                        <span className={cn("font-bold", theme.tileCountClass)}>{count}</span>
+                        <span className={cn("font-bold shrink-0", theme.tileCountClass)}>{count}</span>
                       </button>
                     );
                   })}
