@@ -169,7 +169,7 @@ export function FacilityGeofenceMap({
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsSearching, setGpsSearching] = useState<boolean>(true);
-  const [activeFilterCategory, setActiveFilterCategory] = useState<string>("ALL");
+  const [activeFilterCategory, setActiveFilterCategory] = useState<string>("apar");
   const [isLegendOpen, setIsLegendOpen] = useState<boolean>(false);
 
   // Focus on selected checkpoint if provided
@@ -566,35 +566,35 @@ export function FacilityGeofenceMap({
 
         </div>
 
-        {/* Category Filter Pills (Over map) */}
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-1 flex-wrap">
-          {[
-            { id: "ALL", label: "Semua Unit" },
-            { id: "apar", label: "APAR" },
-            { id: "hydrant", label: "Hydrant" },
-            { id: "emergency_door", label: "Pintu Emergency" },
-            { id: "p3k", label: "P3K" },
-            { id: "safety_mirror", label: "Safety Mirror" },
-            { id: "assembly_point", label: "Assembly Point" },
-          ].map((cat) => {
-            const catTheme = getFacilityCategoryTheme(cat.id);
-            const isSelected = activeFilterCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveFilterCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                  isSelected
-                    ? (catTheme ? catTheme.badgeClass : "bg-slate-900 text-white shadow-xs")
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
+        {/* Category Filter Dropdown (Over map) */}
+        {(() => {
+          const activeTheme = getFacilityCategoryTheme(activeFilterCategory);
+          return (
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 shrink-0">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: activeTheme?.hex || "#0f172a" }}
+              />
+              <label htmlFor="gis-category-filter" className="text-[11px] font-semibold text-slate-500 hidden sm:inline">
+                Kategori:
+              </label>
+              <select
+                id="gis-category-filter"
+                value={activeFilterCategory}
+                onChange={(e) => setActiveFilterCategory(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-800 pr-2 py-1 focus:outline-none cursor-pointer"
+                title="Pilih kategori fasilitas K3 di peta"
               >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
+                <option value="apar">APAR</option>
+                <option value="hydrant">Hydrant</option>
+                <option value="emergency_door">Pintu Emergency</option>
+                <option value="p3k">P3K</option>
+                <option value="safety_mirror">Safety Mirror</option>
+                <option value="assembly_point">Assembly Point</option>
+              </select>
+            </div>
+          );
+        })()}
 
       </div>
 
