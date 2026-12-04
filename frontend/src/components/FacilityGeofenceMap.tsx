@@ -13,6 +13,7 @@ import {
   MapPin
 } from "lucide-react";
 import { calculateHaversineDistance, PLANT_CENTER } from "@/utils/facilityCoordinates";
+import { getFacilityCategoryTheme, normalizeFacilityCategoryKey } from "@/utils/facilityCategoryTheme";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 
 // =========================================================================
@@ -69,37 +70,31 @@ export interface FacilityGeofenceMapProps {
 // 3. CUSTOM SVG MARKER GENERATOR
 // =========================================================================
 function createCategoryDivIcon(category: string, isAttention: boolean): L.DivIcon {
-  let bg = "#10b981";
-  let svgPath = `<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>`;
+  const normalizedKey = normalizeFacilityCategoryKey(category);
+  const theme = getFacilityCategoryTheme(category);
+  const bg = normalizedKey === "apar" && isAttention
+    ? (theme?.attentionHex || "#ef4444")
+    : (theme?.hex || "#475569");
 
-  switch ((category || "").toLowerCase()) {
+  let svgPath = `<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>`;
+  switch (normalizedKey) {
     case "apar":
-      bg = isAttention ? "#ef4444" : "#e11d48";
       svgPath = `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>`;
       break;
     case "hydrant":
-      bg = "#0284c7";
       svgPath = `<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>`;
       break;
     case "emergency_door":
-      bg = "#059669";
       svgPath = `<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>`;
       break;
     case "p3k":
-      bg = "#dc2626";
       svgPath = `<path d="M11 2a2 2 0 0 0-2 2v5H4a2 2 0 0 0-2 2v2c0 1.1.9 2 2 2h5v5c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2v-5h5a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-5V4a2 2 0 0 0-2-2h-2z"/>`;
       break;
     case "assembly_point":
-      bg = "#d97706";
       svgPath = `<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>`;
       break;
     case "safety_mirror":
-      bg = "#7c3aed";
       svgPath = `<circle cx="12" cy="10" r="6"/><path d="M12 16v5"/><path d="M9 21h6"/>`;
-      break;
-    default:
-      bg = "#475569";
-      svgPath = `<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>`;
       break;
   }
 

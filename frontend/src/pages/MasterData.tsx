@@ -44,6 +44,7 @@ import { auth } from "@/lib/auth";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { RolePermissionMatrixView } from "@/components/RolePermissionMatrixView";
 import { syncGeofenceFromSettingsMap, DEFAULT_PLANT_CENTER } from "@/utils/facilityCoordinates";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -2647,23 +2648,13 @@ export default function MasterDataPage() {
                 )}
               </div>
 
-              {/* Kategori Fasilitas Switcher Pills (Style Gambar 1) */}
+              {/* Kategori Fasilitas Switcher Pills (Style Hierarki Seragam) */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 {CHECKLIST_CATEGORIES.map((cat) => {
                   const Icon = cat.icon;
                   const isSelected = checklistCategory === cat.key;
-                  let activeClass = "bg-primary text-on-primary border-primary shadow-sm font-bold";
-                  if (isSelected) {
-                    if (cat.key === 'apar' || cat.key === 'hydrant') {
-                      activeClass = "bg-red-50 text-red-600 border-red-200 shadow-sm font-bold";
-                    } else if (cat.key === 'p3k' || cat.key === 'assembly_point') {
-                      activeClass = "bg-emerald-50 text-emerald-600 border-emerald-200 shadow-sm font-bold";
-                    } else if (cat.key === 'emergency_door') {
-                      activeClass = "bg-teal-50 text-teal-600 border-teal-200 shadow-sm font-bold";
-                    } else if (cat.key === 'safety_mirror') {
-                      activeClass = "bg-amber-50 text-amber-700 border-amber-200 shadow-sm font-bold";
-                    }
-                  }
+                  const catTheme = getFacilityCategoryTheme(cat.key);
+                  const activeClass = catTheme?.tabActiveClass || "bg-primary text-on-primary border-primary shadow-sm font-bold";
 
                   return (
                     <button
@@ -2676,7 +2667,7 @@ export default function MasterDataPage() {
                           : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
                       }`}
                     >
-                      <Icon size={14} />
+                      <Icon size={14} className={catTheme ? catTheme.iconClass : undefined} />
                       <span>{cat.label}</span>
                     </button>
                   );

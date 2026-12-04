@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { 
   Flame, 
@@ -42,6 +42,7 @@ import { RefillQueueModal } from "@/components/RefillQueueModal";
 import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModal";
 import { ImportFacilityModal } from "@/components/ImportFacilityModal";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { api, SafetyFacility, AlertsSummary } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -88,6 +89,7 @@ const TAB_TO_CATEGORY: Record<string, string | undefined> = {
 
 export default function MonitoringHSEPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const canViewCapa = auth.hasAnyPermission(["monitoring.capa.view", "monitoring.capa.create", "monitoring.capa.approve", "monitoring.capa.manage"]);
   const canManageCapa = auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]);
   const canManageFacilities = auth.hasPermission("monitoring.facilities.manage");
@@ -96,7 +98,10 @@ export default function MonitoringHSEPage() {
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
   const canCreateInspection = auth.hasPermission("monitoring.inspections.create");
 
-  const [activeTab, setActiveTab] = useState("apar");
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(
+    initialTab && TABS.some((t) => t.id === initialTab) ? initialTab : "apar"
+  );
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
   
@@ -618,21 +623,14 @@ export default function MonitoringHSEPage() {
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
-              let activeClass = "bg-primary text-on-primary border-primary shadow-sm";
-              if (isActive) {
-                if (tab.id === 'apar' || tab.id === 'hydrant') {
-                  activeClass = "bg-red-50 text-red-600 border-red-200 shadow-sm font-bold";
-                } else if (tab.id === 'p3k' || tab.id === 'assembly') {
-                  activeClass = "bg-emerald-50 text-emerald-600 border-emerald-200 shadow-sm font-bold";
-                } else if (tab.id === 'emergency') {
-                  activeClass = "bg-teal-50 text-teal-600 border-teal-200 shadow-sm font-bold";
-                } else if (tab.id === 'mirror' || tab.id === 'spi') {
-                  activeClass = "bg-amber-50 text-amber-600 border-amber-200 shadow-sm font-bold";
-                } else if (tab.id === 'all') {
-                  activeClass = "bg-blue-50 text-blue-700 border-blue-200 shadow-sm font-bold";
-                } else if (tab.id === 'inspeksi') {
-                  activeClass = "bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm font-bold";
-                }
+              const catTheme = getFacilityCategoryTheme(tab.id);
+              let activeClass = "bg-slate-900 text-white border-slate-900 shadow-sm font-bold";
+              if (catTheme) {
+                activeClass = catTheme.tabActiveClass;
+              } else if (tab.id === "spi") {
+                activeClass = "bg-amber-50 text-amber-700 border-amber-200 shadow-sm font-bold";
+              } else if (tab.id === "inspeksi") {
+                activeClass = "bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm font-bold";
               }
               return (
                 <button
@@ -645,7 +643,7 @@ export default function MonitoringHSEPage() {
                       : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-900"
                   )}
                 >
-                  <Icon size={14} /> {tab.label}
+                  <Icon size={14} className={catTheme ? catTheme.iconClass : undefined} /> {tab.label}
                 </button>
               );
             })}
@@ -1298,6 +1296,7 @@ function FacilityDataTable({
               paginatedFacilities.map((facility, index) => {
                 const isNearBottom = index >= paginatedFacilities.length - 2 && paginatedFacilities.length > 2;
                 const isConsumable = facility.tipe_item === "CONSUMABLE";
+                const catTheme = getFacilityCategoryTheme(facility.category);
                 const locationName = typeof facility.location === "object" 
                   ? facility.location?.name 
                   : facility.location;
@@ -1308,7 +1307,14 @@ function FacilityDataTable({
                     {/* ID & QR Tag */}
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex flex-col">
-                        <span className="font-bold text-gray-900 text-sm">{facility.code}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-gray-900 text-sm">{facility.code}</span>
+                          {catTheme && (
+                            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", catTheme.badgeClass)}>
+                              {catTheme.label}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="font-mono text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded flex items-center gap-1">
                             <Tag size={10} className="text-gray-400" />
@@ -1318,7 +1324,7 @@ function FacilityDataTable({
                             "text-[10px] font-bold px-1.5 py-0.5 rounded",
                             isConsumable 
                               ? "bg-amber-100 text-amber-800" 
-                              : "bg-blue-100 text-blue-800"
+                              : "bg-slate-100 text-slate-700"
                           )}>
                             {isConsumable ? "Consumable" : "Kondisi"}
                           </span>
@@ -1544,6 +1550,7 @@ function FacilityDataTable({
         ) : (
           paginatedFacilities.map((facility) => {
             const isConsumable = facility.tipe_item === "CONSUMABLE";
+            const catTheme = getFacilityCategoryTheme(facility.category);
             const locationName = typeof facility.location === "object" 
               ? facility.location?.name 
               : facility.location;
@@ -1556,11 +1563,16 @@ function FacilityDataTable({
                   <div className="flex flex-col">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-black text-gray-900 text-sm">{facility.code}</span>
+                      {catTheme && (
+                        <span className={cn("text-[9px] font-bold px-1.5 py-0.5 rounded", catTheme.badgeClass)}>
+                          {catTheme.label}
+                        </span>
+                      )}
                       <span className={cn(
                         "text-[9px] font-bold px-1.5 py-0.5 rounded",
                         isConsumable 
                           ? "bg-amber-100 text-amber-800" 
-                          : "bg-blue-100 text-blue-800"
+                          : "bg-slate-100 text-slate-700"
                       )}>
                         {isConsumable ? "Consumable" : "Kondisi"}
                       </span>

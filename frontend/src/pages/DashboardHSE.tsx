@@ -28,6 +28,7 @@ import { cn, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 
 export default function DashboardHSEPage() {
   const [loading, setLoading] = useState(true);
@@ -519,30 +520,33 @@ export default function DashboardHSEPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Flame size={13} className="text-slate-500" /> APAR</span>
-                    <span className="font-bold text-gray-900">{monitoring.aparCount || 0}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Droplet size={13} className="text-slate-500" /> Hydrant</span>
-                    <span className="font-bold text-gray-900">{monitoring.hydrantCount || 0}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Cross size={13} className="text-slate-500" /> Kotak P3K</span>
-                    <span className="font-bold text-gray-900">{monitoring.p3kCount || 0}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><DoorOpen size={13} className="text-slate-500" /> Exit Door</span>
-                    <span className="font-bold text-gray-900">{monitoring.emergencyDoorCount || 0}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><Circle size={13} className="text-slate-500" /> Cermin</span>
-                    <span className="font-bold text-gray-900">{monitoring.safetyMirrorCount || 0}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <span className="font-medium text-gray-700 flex items-center gap-1.5"><MapPin size={13} className="text-slate-500" /> Assembly</span>
-                    <span className="font-bold text-gray-900">{monitoring.assemblyPointCount || 0}</span>
-                  </div>
+                  {[
+                    { key: "apar", label: "APAR", count: monitoring.aparCount || 0, Icon: Flame },
+                    { key: "hydrant", label: "Hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
+                    { key: "p3k", label: "Kotak P3K", count: monitoring.p3kCount || 0, Icon: Cross },
+                    { key: "emergency_door", label: "Exit Door", count: monitoring.emergencyDoorCount || 0, Icon: DoorOpen },
+                    { key: "safety_mirror", label: "Cermin", count: monitoring.safetyMirrorCount || 0, Icon: Circle },
+                    { key: "assembly_point", label: "Assembly", count: monitoring.assemblyPointCount || 0, Icon: MapPin },
+                  ].map(({ key, label, count, Icon }) => {
+                    const theme = getFacilityCategoryTheme(key)!;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => navigate(`/monitoring?tab=${theme.tabId}`)}
+                        className={cn(
+                          "p-2.5 rounded-lg border flex items-center justify-between transition-all cursor-pointer group text-left",
+                          theme.tileClass
+                        )}
+                      >
+                        <span className={cn("font-semibold flex items-center gap-1.5", theme.tileLabelClass)}>
+                          <Icon size={13} className={cn(theme.iconClass, "shrink-0 group-hover:scale-110 transition-transform")} />
+                          <span>{label}</span>
+                        </span>
+                        <span className={cn("font-bold", theme.tileCountClass)}>{count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="pt-2 border-t border-gray-100 flex flex-col gap-2">
