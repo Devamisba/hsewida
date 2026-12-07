@@ -16,11 +16,22 @@ import {
 import { auth } from "@/lib/auth";
 
 export const MONITORING_DASHBOARD_PERMISSIONS = [
-  "dashboard.k3_summary.view",
   "monitoring.facilities.view",
+  "monitoring.facilities.create",
+  "monitoring.facilities.edit",
+  "monitoring.facilities.delete",
+  "monitoring.facilities.manage",
   "monitoring.inspections.view",
+  "monitoring.inspections.create",
+  "monitoring.inspections.approve",
+  "monitoring.inspections.manage",
   "monitoring.capa.view",
+  "monitoring.capa.create",
+  "monitoring.capa.approve",
+  "monitoring.capa.manage",
   "monitoring.gis.view",
+  "monitoring.gis.edit",
+  "monitoring.gis.manage",
 ];
 
 interface K3MonitoringSummarySectionProps {
@@ -31,10 +42,25 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
   const navigate = useNavigate();
 
   const canViewSummary = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
-  if (!canViewSummary) return null;
+  if (!canViewSummary || !monitoring) return null;
 
-  const canViewFacilities = auth.hasPermission("monitoring.facilities.view");
-  const canViewInspections = auth.hasPermission("monitoring.inspections.view");
+  const canViewFacilities = auth.hasAnyPermission([
+    "monitoring.facilities.view",
+    "monitoring.facilities.create",
+    "monitoring.facilities.edit",
+    "monitoring.facilities.delete",
+    "monitoring.facilities.manage",
+    "monitoring.capa.view",
+    "monitoring.capa.create",
+    "monitoring.capa.approve",
+    "monitoring.capa.manage",
+  ]);
+  const canViewInspections = auth.hasAnyPermission([
+    "monitoring.inspections.view",
+    "monitoring.inspections.create",
+    "monitoring.inspections.approve",
+    "monitoring.inspections.manage",
+  ]);
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
 
   const data = monitoring || {};

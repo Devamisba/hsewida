@@ -203,7 +203,7 @@ class DashboardController extends Controller
                 'chartData' => $chartData,
                 'period' => $period,
                 'periodSubtitle' => $periodSubtitle,
-                'monitoring' => $this->getMonitoringSummary(),
+                'monitoring' => $this->hasMonitoringModuleAccess($user) ? $this->getMonitoringSummary() : null,
             ],
         ]);
     }
@@ -211,7 +211,7 @@ class DashboardController extends Controller
     /**
      * Dashboard for HSE Officer (Role: hse).
      */
-    public function hseDashboard()
+    public function hseDashboard(Request $request)
     {
         WorkPermitService::syncExpiredPermits();
         $today = Carbon::today()->toDateString();
@@ -274,8 +274,10 @@ class DashboardController extends Controller
             $idx++;
         }
 
-        // 2. Monitoring & Inspeksi K3 Metrics (Safely encapsulated)
-        $monitoringData = $this->getMonitoringSummary();
+        // 2. Monitoring & Inspeksi K3 Metrics (Only when user has Monitoring module access)
+        $monitoringData = $this->hasMonitoringModuleAccess($request->user())
+            ? $this->getMonitoringSummary()
+            : null;
 
         return response()->json([
             'success' => true,
@@ -410,9 +412,30 @@ class DashboardController extends Controller
                     'kontraktor' => $w->workPermit->vendor ? $w->workPermit->vendor->company_name : '-',
                     'status' => 'In Area',
                 ]),
-                'monitoring' => $this->getMonitoringSummary(),
+                'monitoring' => $this->hasMonitoringModuleAccess($user) ? $this->getMonitoringSummary() : null,
             ],
         ]);
+    }
+
+    /**
+     * Check whether the user has access to any Monitoring K3 module permission.
+     */
+    private function hasMonitoringModuleAccess($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        $user->loadMissing('role.permissions');
+        $role = $user->role;
+        if (!$role) {
+            return false;
+        }
+        if (strtolower((string) $role->code) === 'admin') {
+            return true;
+        }
+        return $role->permissions->contains(function ($perm) {
+            return is_string($perm->code) && str_starts_with($perm->code, 'monitoring.');
+        });
     }
 
     /**

@@ -130,7 +130,6 @@ function RootDashboard() {
   const role = auth.getRole();
   if (role === 'hse' || role === 'pic_k3') return <DashboardHSEPage />;
   if (role === 'ga_dept_head' || role === 'ga_div_head') return <DashboardGAPage />;
-  if (auth.hasAnyPermission(['dashboard.k3_summary.view'])) return <DashboardHSEPage />;
   if (auth.hasAnyPermission(['review.ga_dept.view', 'review.ga_div.view'])) return <DashboardGAPage />;
   return <DashboardPage />;
 }

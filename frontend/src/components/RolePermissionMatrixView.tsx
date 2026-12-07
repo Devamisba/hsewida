@@ -74,12 +74,6 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
         description: "Tabel Fokus Patroli Risiko Tinggi (HSE) & Monitor Vendor Hari Ini (HRD&GA)",
         actions: { view: "dashboard.monitoring.view" },
       },
-      {
-        id: "dashboard_k3_summary",
-        name: "Ringkasan Kesiapan Fasilitas K3",
-        description: "Rekap status inspeksi bulanan APAR, Hydrant, P3K & rambu di Dashboard",
-        actions: { view: "dashboard.k3_summary.view" },
-      },
     ],
   },
   {
@@ -562,7 +556,19 @@ export function RolePermissionMatrixView({
     if (!selectedRole || isSaving) return;
     setIsSaving(true);
     try {
-      await onSavePermissions(selectedRole.id, currentPermissions);
+      // Sinkronkan legacy permission dashboard.k3_summary.view agar selalu mengikuti akses Modul Monitoring
+      const k3SummaryPermId = getPermId("dashboard.k3_summary.view");
+      const hasAnyMonitoringPerm = Array.from(allPermissionsByCode.values()).some(
+        (p: any) => p.code?.startsWith("monitoring.") && currentPermissions.includes(p.id)
+      );
+      let payloadPermissions = k3SummaryPermId !== undefined
+        ? currentPermissions.filter((id) => id !== k3SummaryPermId)
+        : [...currentPermissions];
+      if (hasAnyMonitoringPerm && k3SummaryPermId !== undefined) {
+        payloadPermissions.push(k3SummaryPermId);
+      }
+
+      await onSavePermissions(selectedRole.id, payloadPermissions);
       setRolePermissionsState((prev) => {
         const next = { ...prev };
         delete next[selectedRole.id];

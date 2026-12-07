@@ -24,10 +24,11 @@ import {
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { cn, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
+import { auth } from "@/lib/auth";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
-import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
+import { K3MonitoringSummarySection, MONITORING_DASHBOARD_PERMISSIONS } from "@/components/K3MonitoringSummarySection";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -174,6 +175,36 @@ export default function DashboardHSEPage() {
   }
 
   const monitoring = dashboardData.monitoring || {};
+  const canViewMonitoring = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
+  const canViewMonitoringPage = auth.hasAnyPermission([
+    "monitoring.facilities.view",
+    "monitoring.facilities.create",
+    "monitoring.facilities.edit",
+    "monitoring.facilities.delete",
+    "monitoring.facilities.manage",
+    "monitoring.capa.view",
+    "monitoring.capa.create",
+    "monitoring.capa.approve",
+    "monitoring.capa.manage",
+  ]);
+  const canViewInspections = auth.hasAnyPermission([
+    "monitoring.inspections.view",
+    "monitoring.inspections.create",
+    "monitoring.inspections.approve",
+    "monitoring.inspections.manage",
+  ]);
+  const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canViewReview = auth.hasAnyPermission([
+    "review.pic.view",
+    "review.pic.approve",
+    "review.hse.view",
+    "review.hse.approve",
+    "review.ga_dept.view",
+    "review.ga_dept.approve",
+    "review.ga_div.view",
+    "review.ga_div.approve",
+    "review.close.manage",
+  ]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
@@ -190,24 +221,30 @@ export default function DashboardHSEPage() {
             </div>
             
             <div className="flex flex-wrap gap-2 w-full lg:w-auto">
-              <button 
-                onClick={() => navigate('/review')}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-success-container/30 text-success border border-success/30 px-3.5 py-2 rounded-lg hover:bg-success-container/50 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <ScanLine size={16} /> Antrean Review Izin
-              </button>
-              <button 
-                onClick={() => navigate('/monitoring')}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg hover:bg-blue-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <ShieldCheck size={16} /> Monitoring K3
-              </button>
-              <button 
-                onClick={() => navigate('/inspeksi')}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-lg hover:bg-amber-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <ClipboardCheck size={16} /> Inspeksi Lapangan
-              </button>
+              {canViewReview && (
+                <button 
+                  onClick={() => navigate('/review')}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-success-container/30 text-success border border-success/30 px-3.5 py-2 rounded-lg hover:bg-success-container/50 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  <ScanLine size={16} /> Antrean Review Izin
+                </button>
+              )}
+              {canViewMonitoringPage && (
+                <button 
+                  onClick={() => navigate('/monitoring')}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg hover:bg-blue-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  <ShieldCheck size={16} /> Monitoring K3
+                </button>
+              )}
+              {canViewInspections && (
+                <button 
+                  onClick={() => navigate('/inspeksi')}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-lg hover:bg-amber-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  <ClipboardCheck size={16} /> Inspeksi Lapangan
+                </button>
+              )}
             </div>
           </div>
 
@@ -393,67 +430,81 @@ export default function DashboardHSEPage() {
               </div>
 
               {/* Card 2: 6 Kategori Fasilitas K3 Quick Overview */}
-              <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Layers size={16} className="text-blue-600" />
-                    Kategori Fasilitas K3
-                  </h3>
-                  <span className="text-xs font-semibold text-gray-400">6 Kategori</span>
-                </div>
+              {canViewMonitoring && dashboardData.monitoring && (
+                <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                      <Layers size={16} className="text-blue-600" />
+                      Kategori Fasilitas K3
+                    </h3>
+                    <span className="text-xs font-semibold text-gray-400">6 Kategori</span>
+                  </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {[
-                    { key: "apar", count: monitoring.aparCount || 0, Icon: Flame },
-                    { key: "hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
-                    { key: "emergency_door", count: monitoring.emergencyDoorCount || 0, Icon: DoorOpen },
-                    { key: "p3k", count: monitoring.p3kCount || 0, Icon: Cross },
-                    { key: "safety_mirror", count: monitoring.safetyMirrorCount || 0, Icon: MirrorIcon },
-                    { key: "assembly_point", count: monitoring.assemblyPointCount || 0, Icon: MapPin },
-                  ].map(({ key, count, Icon }) => {
-                    const theme = getFacilityCategoryTheme(key)!;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => navigate(`/monitoring?tab=${theme.tabId}`)}
-                        className={cn(
-                          "p-2.5 rounded-lg border flex items-center justify-between gap-1.5 transition-all cursor-pointer group text-left min-w-0",
-                          theme.tileClass
-                        )}
-                        title={`${theme.label}: ${count} Unit`}
-                      >
-                        <span className={cn("font-semibold flex items-center gap-1.5 min-w-0", theme.tileLabelClass)}>
-                          <Icon size={13} className={cn(theme.iconClass, "shrink-0 group-hover:scale-110 transition-transform")} />
-                          <span className="truncate">{theme.label}</span>
-                        </span>
-                        <span className={cn("font-bold shrink-0", theme.tileCountClass)}>{count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {[
+                      { key: "apar", count: monitoring.aparCount || 0, Icon: Flame },
+                      { key: "hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
+                      { key: "emergency_door", count: monitoring.emergencyDoorCount || 0, Icon: DoorOpen },
+                      { key: "p3k", count: monitoring.p3kCount || 0, Icon: Cross },
+                      { key: "safety_mirror", count: monitoring.safetyMirrorCount || 0, Icon: MirrorIcon },
+                      { key: "assembly_point", count: monitoring.assemblyPointCount || 0, Icon: MapPin },
+                    ].map(({ key, count, Icon }) => {
+                      const theme = getFacilityCategoryTheme(key)!;
+                      const categoryTarget = canViewMonitoringPage
+                        ? `/monitoring?tab=${theme.tabId}`
+                        : canViewInspections
+                        ? "/inspeksi"
+                        : null;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => categoryTarget && navigate(categoryTarget)}
+                          className={cn(
+                            "p-2.5 rounded-lg border flex items-center justify-between gap-1.5 transition-all group text-left min-w-0",
+                            categoryTarget ? "cursor-pointer" : "cursor-default",
+                            theme.tileClass
+                          )}
+                          title={`${theme.label}: ${count} Unit`}
+                        >
+                          <span className={cn("font-semibold flex items-center gap-1.5 min-w-0", theme.tileLabelClass)}>
+                            <Icon size={13} className={cn(theme.iconClass, "shrink-0 group-hover:scale-110 transition-transform")} />
+                            <span className="truncate">{theme.label}</span>
+                          </span>
+                          <span className={cn("font-bold shrink-0", theme.tileCountClass)}>{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <div className="pt-2 border-t border-gray-100 flex flex-col gap-2">
-                  <button 
-                    onClick={() => navigate('/gis-map')}
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-blue-50/60 hover:bg-blue-100/70 text-blue-700 font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <MapPin size={14} /> Peta GIS Geofence (500m)
-                    </span>
-                    <ArrowRight size={14} />
-                  </button>
-                  <button 
-                    onClick={() => navigate('/monitoring')}
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <Flame size={14} className="text-amber-600" /> Antrean Refill APAR
-                    </span>
-                    <ArrowRight size={14} />
-                  </button>
+                  {(canViewGis || canViewMonitoringPage) && (
+                    <div className="pt-2 border-t border-gray-100 flex flex-col gap-2">
+                      {canViewGis && (
+                        <button 
+                          onClick={() => navigate('/gis-map')}
+                          className="w-full flex items-center justify-between p-2.5 rounded-lg bg-blue-50/60 hover:bg-blue-100/70 text-blue-700 font-semibold text-xs transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <MapPin size={14} /> Peta GIS Geofence (500m)
+                          </span>
+                          <ArrowRight size={14} />
+                        </button>
+                      )}
+                      {canViewMonitoringPage && (
+                        <button 
+                          onClick={() => navigate('/monitoring')}
+                          className="w-full flex items-center justify-between p-2.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold text-xs transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <Flame size={14} className="text-amber-600" /> Antrean Refill APAR
+                          </span>
+                          <ArrowRight size={14} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </div>
 
           </div>

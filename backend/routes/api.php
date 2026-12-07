@@ -147,7 +147,7 @@ Route::prefix('v1')->group(function () {
 
         // 7. Monitoring & Inspeksi K3
         Route::get('/monitoring/facilities', [MonitoringController::class, 'getFacilities'])
-            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view|dashboard.k3_summary.view');
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view');
         Route::post('/monitoring/facilities', [MonitoringController::class, 'storeFacility'])
             ->middleware('permission:monitoring.facilities.create');
         Route::post('/monitoring/import-facilities', [MonitoringController::class, 'importFacilities'])
@@ -163,7 +163,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/monitoring/facilities/{id}/coordinates', [MonitoringController::class, 'updateFacilityCoordinates'])
             ->middleware('permission:monitoring.gis.edit|monitoring.facilities.edit');
         Route::get('/monitoring/alerts-summary', [MonitoringController::class, 'getAlertsSummary'])
-            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view|dashboard.k3_summary.view');
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view');
         Route::post('/monitoring/inspections', [MonitoringController::class, 'storeInspection'])
             ->middleware('permission:monitoring.inspections.create');
         Route::post('/monitoring/capa', [MonitoringController::class, 'storeCapa'])
@@ -171,12 +171,12 @@ Route::prefix('v1')->group(function () {
         Route::put('/monitoring/capa/{id}/close', [MonitoringController::class, 'closeCapa'])
             ->middleware('permission:monitoring.capa.approve|monitoring.capa.manage');
         Route::get('/monitoring/spi-metrics', [MonitoringController::class, 'getSpiMetrics'])
-            ->middleware('permission:monitoring.facilities.view|monitoring.facilities.manage|monitoring.capa.view|dashboard.k3_summary.view');
+            ->middleware('permission:monitoring.facilities.view|monitoring.facilities.manage|monitoring.capa.view');
 
         // 8. Dashboards
         Route::get('/dashboard/contractor', [DashboardController::class, 'contractorDashboard']);
         Route::get('/dashboard/hse', [DashboardController::class, 'hseDashboard'])
-            ->middleware('permission:dashboard.monitoring.view|dashboard.k3_summary.view|review.hse.view|monitoring.facilities.view|monitoring.inspections.view');
+            ->middleware('permission:dashboard.monitoring.view|review.hse.view|monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view');
         Route::get('/dashboard/ga', [DashboardController::class, 'gaDashboard'])
             ->middleware('permission:dashboard.monitoring.view|review.ga_dept.view|review.ga_div.view');
 
