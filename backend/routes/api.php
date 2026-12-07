@@ -154,6 +154,8 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:monitoring.facilities.create');
         Route::put('/monitoring/facilities/{id}', [MonitoringController::class, 'updateFacility'])
             ->middleware('permission:monitoring.facilities.edit');
+        Route::patch('/monitoring/facilities/{id}/toggle-active', [MonitoringController::class, 'toggleFacilityActive'])
+            ->middleware('permission:monitoring.facilities.edit|monitoring.inspections.manage|monitoring.inspections.approve');
         Route::delete('/monitoring/facilities/{id}', [MonitoringController::class, 'deleteFacility'])
             ->middleware('permission:monitoring.facilities.delete');
         Route::get('/monitoring/facilities/by-qr/{qrCodeId}', [MonitoringController::class, 'getFacilityByQrId'])

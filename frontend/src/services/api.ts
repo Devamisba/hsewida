@@ -523,6 +523,13 @@ export const api = {
     });
   },
 
+  toggleFacilityActive: async (id: number | string, status_aktif?: boolean) => {
+    return apiRequest(`/monitoring/facilities/${id}/toggle-active`, {
+      method: 'PATCH',
+      body: JSON.stringify(status_aktif !== undefined ? { status_aktif } : {}),
+    });
+  },
+
   deleteFacility: async (id: number | string) => {
     return apiRequest(`/monitoring/facilities/${id}`, {
       method: 'DELETE',

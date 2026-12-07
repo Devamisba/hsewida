@@ -245,7 +245,7 @@ class MonitoringController extends Controller
             'consumableCycle',
             'conditionSchedule',
             'latestInspection.inspector:id,name',
-        ])->where('status_aktif', true);
+        ]);
 
         // 1. Filter Category (apar, hydrant, emergency_door, p3k, safety_mirror, assembly_point, all)
         if ($category && $category !== 'all' && $category !== 'ALL') {
@@ -471,6 +471,7 @@ class MonitoringController extends Controller
                 'facility_name' => $fac->nama_item,
                 'category' => $fac->category,
                 'area_zone' => $fac->area_zone,
+                'status_aktif' => (bool) $fac->status_aktif,
                 'location_name' => $fac->location?->name ?? 'Pabrik Widatra',
                 'calculated_status' => $fac->calculated_status,
                 'has_inspection' => $hasInspection,
@@ -918,6 +919,37 @@ class MonitoringController extends Controller
             'success' => true,
             'message' => "Data fasilitas {$facility->code} berhasil diperbarui.",
             'data' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule', 'inspections']),
+        ]);
+    }
+
+    /**
+     * Toggle active/inactive visibility of a safety facility (ON/OFF in Monitoring K3 & GIS).
+     */
+    public function toggleFacilityActive(Request $request, $id)
+    {
+        $facility = SafetyFacility::findOrFail($id);
+
+        $validated = $request->validate([
+            'status_aktif' => 'nullable|boolean',
+        ]);
+
+        $nextStatus = array_key_exists('status_aktif', $validated) && !is_null($validated['status_aktif'])
+            ? (bool) $validated['status_aktif']
+            : !$facility->status_aktif;
+
+        $facility->status_aktif = $nextStatus;
+        $facility->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $nextStatus
+                ? "Fasilitas {$facility->code} diaktifkan (ON) dan kembali tampil di Monitoring K3 & Peta GIS."
+                : "Fasilitas {$facility->code} dinonaktifkan (OFF) dari Monitoring K3 & Peta GIS.",
+            'data' => [
+                'id' => $facility->id,
+                'code' => $facility->code,
+                'status_aktif' => (bool) $facility->status_aktif,
+            ],
         ]);
     }
 
@@ -1413,8 +1445,9 @@ class MonitoringController extends Controller
         $latestInspection = $facility->inspections->first();
         $specs = $facility->specifications ?? [];
 
-        $totalApar = SafetyFacility::where('category', 'apar')->count();
+        $totalApar = SafetyFacility::where('category', 'apar')->where('status_aktif', true)->count();
         $monitoredCount = SafetyFacility::where('category', 'apar')
+            ->where('status_aktif', true)
             ->where(function ($q) {
                 $q->whereMonth('last_inspected_at', now()->month)
                   ->whereYear('last_inspected_at', now()->year);
