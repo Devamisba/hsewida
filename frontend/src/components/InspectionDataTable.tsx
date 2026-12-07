@@ -60,19 +60,19 @@ function ActiveToggleSwitch({
           : `Aktifkan (ON) ${facilityCode || "unit"} agar muncul di Monitoring K3 & Peta GIS`
       }
       className={cn(
-        "relative inline-flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer select-none shadow-2xs disabled:opacity-60 shrink-0",
+        "relative inline-flex items-center rounded-full p-1 font-sans transition-colors duration-200 cursor-pointer select-none shadow-2xs disabled:opacity-60 shrink-0",
         isMd ? "h-8 w-[68px]" : "h-7 w-[60px]",
         isActive
-          ? "bg-emerald-500 hover:bg-emerald-600"
+          ? "bg-blue-600 hover:bg-blue-700"
           : "bg-slate-500 hover:bg-slate-600"
       )}
     >
       <span
         className={cn(
-          "w-full text-[10px] font-extrabold tracking-tight leading-none transition-all duration-200",
+          "w-full font-sans text-[11px] font-semibold leading-none transition-all duration-200 text-white",
           isActive
-            ? "text-left pl-1.5 text-slate-950"
-            : "text-right pr-1.5 text-white"
+            ? "text-left pl-1.5"
+            : "text-right pr-1.5"
         )}
       >
         {isActive ? "ON" : "OFF"}
