@@ -18,7 +18,6 @@ import {
   QrCode,
   FileSpreadsheet,
   Navigation,
-  Power,
   Loader2
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
@@ -32,6 +31,67 @@ interface InspectionDataTableProps {
   onInspectFacility?: (facility: SafetyFacility) => void;
   onShowSticker?: (facility: SafetyFacility) => void;
   defaultSortBy?: "code_asc" | "unchecked_first" | "checked_first" | "latest";
+}
+
+function ActiveToggleSwitch({
+  isActive,
+  isToggling,
+  facilityCode,
+  onClick,
+  size = "sm",
+}: {
+  isActive: boolean;
+  isToggling: boolean;
+  facilityCode?: string;
+  onClick: () => void;
+  size?: "sm" | "md";
+}) {
+  const isMd = size === "md";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isActive}
+      disabled={isToggling}
+      onClick={onClick}
+      title={
+        isActive
+          ? `Nonaktifkan (OFF) ${facilityCode || "unit"} dari Monitoring K3 & Peta GIS`
+          : `Aktifkan (ON) ${facilityCode || "unit"} agar muncul di Monitoring K3 & Peta GIS`
+      }
+      className={cn(
+        "relative inline-flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer select-none shadow-2xs disabled:opacity-60 shrink-0",
+        isMd ? "h-8 w-[68px]" : "h-7 w-[60px]",
+        isActive
+          ? "bg-emerald-500 hover:bg-emerald-600"
+          : "bg-slate-500 hover:bg-slate-600"
+      )}
+    >
+      <span
+        className={cn(
+          "w-full text-[10px] font-extrabold tracking-tight leading-none transition-all duration-200",
+          isActive
+            ? "text-left pl-1.5 text-slate-950"
+            : "text-right pr-1.5 text-white"
+        )}
+      >
+        {isActive ? "ON" : "OFF"}
+      </span>
+      <span
+        className={cn(
+          "absolute top-1 rounded-full bg-white shadow-sm flex items-center justify-center transition-all duration-200",
+          isMd ? "w-6 h-6" : "w-5 h-5",
+          isActive
+            ? isMd
+              ? "left-[40px]"
+              : "left-[36px]"
+            : "left-1"
+        )}
+      >
+        {isToggling && <Loader2 size={11} className="animate-spin text-slate-500" />}
+      </span>
+    </button>
+  );
 }
 
 export function InspectionDataTable({ 
@@ -776,28 +836,15 @@ export function InspectionDataTable({
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center gap-1.5 justify-end">
 
-                          {/* Tombol ON / OFF Visibilitas ke Monitoring K3 & GIS */}
+                          {/* Switch ON / OFF Visibilitas ke Monitoring K3 & GIS */}
                           {canToggleActive && facilityId && (
-                            <button
-                              type="button"
-                              disabled={isToggling}
+                            <ActiveToggleSwitch
+                              isActive={isActive}
+                              isToggling={isToggling}
+                              facilityCode={row.facility_code}
                               onClick={() => handleToggleFacilityActive(row)}
-                              aria-pressed={isActive}
-                              className={cn(
-                                "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer shadow-2xs disabled:opacity-60",
-                                isActive
-                                  ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300"
-                                  : "bg-slate-600 hover:bg-slate-700 text-white border-slate-700"
-                              )}
-                              title={
-                                isActive
-                                  ? `Nonaktifkan (OFF) ${row.facility_code} dari Monitoring K3 & Peta GIS`
-                                  : `Aktifkan (ON) ${row.facility_code} agar muncul di Monitoring K3 & Peta GIS`
-                              }
-                            >
-                              {isToggling ? <Loader2 size={12} className="animate-spin" /> : <Power size={12} />}
-                              <span>{isActive ? "ON" : "OFF"}</span>
-                            </button>
+                              size="sm"
+                            />
                           )}
                           
                           {/* JIKA BELUM DICEK: Tombol Cek Sekarang */}
@@ -1052,21 +1099,13 @@ export function InspectionDataTable({
                   {/* Action Buttons */}
                   <div className="flex items-center gap-2 pt-1 border-t border-slate-100 justify-end flex-wrap">
                     {canToggleActive && facilityId && (
-                      <button
-                        type="button"
-                        disabled={isToggling}
+                      <ActiveToggleSwitch
+                        isActive={isActive}
+                        isToggling={isToggling}
+                        facilityCode={row.facility_code}
                         onClick={() => handleToggleFacilityActive(row)}
-                        aria-pressed={isActive}
-                        className={cn(
-                          "inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold border transition shadow-2xs cursor-pointer active:scale-95 disabled:opacity-60",
-                          isActive
-                            ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300"
-                            : "bg-slate-600 hover:bg-slate-700 text-white border-slate-700"
-                        )}
-                      >
-                        {isToggling ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
-                        <span>{isActive ? "ON" : "OFF"}</span>
-                      </button>
+                        size="md"
+                      />
                     )}
 
                     {isActive && !hasInspection && canInspect && (
