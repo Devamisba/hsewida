@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
+import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
 
 export default function DashboardGAPage() {
   const [loading, setLoading] = useState(true);
@@ -123,6 +124,8 @@ export default function DashboardGAPage() {
               color="success"
             />
           </div>
+
+          <K3MonitoringSummarySection monitoring={dashboardData.monitoring} />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             

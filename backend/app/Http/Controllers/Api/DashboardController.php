@@ -410,6 +410,7 @@ class DashboardController extends Controller
                     'kontraktor' => $w->workPermit->vendor ? $w->workPermit->vendor->company_name : '-',
                     'status' => 'In Area',
                 ]),
+                'monitoring' => $this->getMonitoringSummary(),
             ],
         ]);
     }
