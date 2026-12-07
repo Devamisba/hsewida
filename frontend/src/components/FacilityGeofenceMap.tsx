@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -11,7 +11,8 @@ import {
   Droplet,
   DoorOpen,
   Cross,
-  MapPin
+  MapPin,
+  Search
 } from "lucide-react";
 import { calculateHaversineDistance, PLANT_CENTER } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme, normalizeFacilityCategoryKey } from "@/utils/facilityCategoryTheme";
@@ -161,6 +162,9 @@ export function FacilityGeofenceMap({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const geofenceCircleRef = useRef<L.Circle | null>(null);
   const checkpointsLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersByIdRef = useRef<Map<string, L.Marker>>(new Map());
+  const pendingFocusTargetRef = useRef<string | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const watchIdRef = useRef<number | null>(null);
 
@@ -173,6 +177,60 @@ export function FacilityGeofenceMap({
   const [gpsSearching, setGpsSearching] = useState<boolean>(true);
   const [activeFilterCategory, setActiveFilterCategory] = useState<string>("apar");
   const [isLegendOpen, setIsLegendOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return checkpoints
+      .filter((cp) => {
+        const theme = getFacilityCategoryTheme(cp.category);
+        const haystack = [
+          cp.name,
+          cp.qr_code,
+          cp.location_name,
+          cp.zone,
+          theme?.label,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      })
+      .slice(0, 12);
+  }, [checkpoints, searchQuery]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSelectSearchResult = useCallback((cp: FacilityCheckpoint) => {
+    const targetCategory = normalizeFacilityCategoryKey(cp.category) || "apar";
+    setSearchQuery(cp.name || String(cp.qr_code || cp.id));
+    setIsSearchOpen(false);
+    pendingFocusTargetRef.current = String(cp.id);
+
+    if (targetCategory !== activeFilterCategory.toLowerCase()) {
+      setActiveFilterCategory(targetCategory);
+    } else {
+      const existing = markersByIdRef.current.get(String(cp.id));
+      if (existing) {
+        existing.openPopup();
+        pendingFocusTargetRef.current = null;
+      }
+    }
+
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([cp.latitude, cp.longitude], 19, { duration: 0.9 });
+    }
+  }, [activeFilterCategory]);
 
   // Focus on selected checkpoint if provided
   useEffect(() => {
@@ -399,6 +457,7 @@ export function FacilityGeofenceMap({
 
     // Bersihkan seluruh layer checkpoints tanpa destroy map instance
     layer.clearLayers();
+    markersByIdRef.current.clear();
 
     // Filter checkpoints sesuai tab aktif jika ada
     const filtered = checkpoints.filter((cp) => {
@@ -499,7 +558,16 @@ export function FacilityGeofenceMap({
       // Masukkan ke layer
       layer.addLayer(childCircle);
       layer.addLayer(marker);
+      markersByIdRef.current.set(String(cp.id), marker);
     });
+
+    if (pendingFocusTargetRef.current) {
+      const targetMarker = markersByIdRef.current.get(pendingFocusTargetRef.current);
+      if (targetMarker) {
+        targetMarker.openPopup();
+        pendingFocusTargetRef.current = null;
+      }
+    }
   }, [checkpoints, activeFilterCategory, userLocation, childRadius, onCheckpointSelect]);
 
   // -----------------------------------------------------------------------
@@ -528,10 +596,10 @@ export function FacilityGeofenceMap({
       {/* =================================================================== */}
       {/* TOP FLOATING STATUS BADGE OVERLAY                                  */}
       {/* =================================================================== */}
-      <div className="absolute top-3 left-3 right-3 z-20 pointer-events-none flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+      <div className="absolute top-3 left-3 right-3 z-20 pointer-events-none flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2">
         
         {/* Status Card GPS & Geofence Pabrik */}
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-3 w-full sm:w-auto">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md border border-slate-200 text-xs flex items-center gap-3 w-full lg:w-auto">
           
           {/* Status Indicator Dot */}
           <div className="flex items-center gap-2">
@@ -579,35 +647,120 @@ export function FacilityGeofenceMap({
 
         </div>
 
-        {/* Category Filter Dropdown (Over map) */}
-        {(() => {
-          const activeTheme = getFacilityCategoryTheme(activeFilterCategory);
-          return (
-            <div className="pointer-events-auto bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center justify-between sm:justify-start gap-2 shrink-0 w-full sm:w-auto">
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: activeTheme?.hex || "#0f172a" }}
+        {/* Search & Category Filter Controls (Over map) */}
+        <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          {/* Search Unit di Peta GIS */}
+          <div ref={searchContainerRef} className="relative w-full sm:w-64">
+            <div className="bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2">
+              <Search size={14} className="text-slate-400 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => setIsSearchOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && searchMatches.length > 0) {
+                    e.preventDefault();
+                    handleSelectSearchResult(searchMatches[0]);
+                  } else if (e.key === "Escape") {
+                    setIsSearchOpen(false);
+                  }
+                }}
+                placeholder="Cari kode, nama, lokasi, zona..."
+                aria-label="Cari fasilitas K3 di peta"
+                className="w-full min-w-0 bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none py-1"
               />
-              <label htmlFor="gis-category-filter" className="text-[11px] font-semibold text-slate-500 hidden sm:inline">
-                Kategori:
-              </label>
-              <select
-                id="gis-category-filter"
-                value={activeFilterCategory}
-                onChange={(e) => setActiveFilterCategory(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 pr-2 py-1 focus:outline-none cursor-pointer"
-                title="Pilih kategori fasilitas K3 di peta"
-              >
-                <option value="apar">APAR</option>
-                <option value="hydrant">Hydrant</option>
-                <option value="emergency_door">Pintu Emergency</option>
-                <option value="p3k">P3K</option>
-                <option value="safety_mirror">Safety Mirror</option>
-                <option value="assembly_point">Assembly Point</option>
-              </select>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setIsSearchOpen(false);
+                  }}
+                  aria-label="Hapus pencarian"
+                  className="p-0.5 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
-          );
-        })()}
+
+            {isSearchOpen && searchQuery.trim().length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 bg-white/95 backdrop-blur-md rounded-xl shadow-xl border border-slate-200 max-h-60 overflow-y-auto z-40 divide-y divide-slate-100">
+                {searchMatches.length === 0 ? (
+                  <div className="px-3 py-3 text-xs text-slate-500 text-center">
+                    Tidak ada fasilitas yang cocok dengan &ldquo;{searchQuery.trim()}&rdquo;
+                  </div>
+                ) : (
+                  searchMatches.map((cp) => {
+                    const cpTheme = getFacilityCategoryTheme(cp.category);
+                    return (
+                      <button
+                        key={`search-${cp.id}`}
+                        type="button"
+                        onClick={() => handleSelectSearchResult(cp)}
+                        className="w-full text-left px-3 py-2.5 hover:bg-slate-50 transition flex items-start justify-between gap-2 cursor-pointer"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full mt-1 shrink-0"
+                            style={{ backgroundColor: cpTheme?.hex || "#0f172a" }}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {cp.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              {cp.location_name || "Area Pabrik"}
+                              {cp.zone ? ` • ${cp.zone}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                        {cpTheme?.label && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                            {cpTheme.label}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+
+          {(() => {
+            const activeTheme = getFacilityCategoryTheme(activeFilterCategory);
+            return (
+              <div className="bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex items-center justify-between sm:justify-start gap-2 shrink-0 w-full sm:w-auto">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: activeTheme?.hex || "#0f172a" }}
+                />
+                <label htmlFor="gis-category-filter" className="text-[11px] font-semibold text-slate-500 hidden sm:inline">
+                  Kategori:
+                </label>
+                <select
+                  id="gis-category-filter"
+                  value={activeFilterCategory}
+                  onChange={(e) => setActiveFilterCategory(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-slate-800 pr-2 py-1 focus:outline-none cursor-pointer"
+                  title="Pilih kategori fasilitas K3 di peta"
+                >
+                  <option value="apar">APAR</option>
+                  <option value="hydrant">Hydrant</option>
+                  <option value="emergency_door">Pintu Emergency</option>
+                  <option value="p3k">P3K</option>
+                  <option value="safety_mirror">Safety Mirror</option>
+                  <option value="assembly_point">Assembly Point</option>
+                </select>
+              </div>
+            );
+          })()}
+        </div>
 
       </div>
 
