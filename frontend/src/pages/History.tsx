@@ -26,12 +26,18 @@ import {
   RotateCcw,
   Clock
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate, getStageApprovalPermission } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
 import { ApprovalWorkflowStepper } from "@/components/ApprovalWorkflowStepper";
 import { ProjectPhaseTimeline } from "@/components/ProjectPhaseTimeline";
+import {
+  usePermitInlineApproval,
+  PermitAuthorizationSection,
+  PermitInlineActionButtons,
+  PermitApprovalActionDialogs,
+} from "@/components/PermitInlineReview";
 import { exportWorkPermitsToExcel } from "@/utils/exportPermitExcel";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { K3Loader } from "@/components/K3Loader";
@@ -297,6 +303,31 @@ export default function HistoryPage() {
     setPrintModalPermit(permit);
   };
 
+  const fetchHistory = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.getPermitHistory();
+      if (res.success && res.data) {
+        const mapped = res.data.map(mapApiToHistory);
+        mapped.sort((a: any, b: any) => (b.rawId || 0) - (a.rawId || 0));
+        setRequests(mapped);
+      } else {
+        setRequests([]);
+      }
+    } catch (err: any) {
+      console.warn("Could not fetch history:", err.message);
+      setRequests([]);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  const approvalFlow = usePermitInlineApproval({
+    selectedRequest,
+    setSelectedRequest,
+    onRefresh: () => fetchHistory(true),
+  });
+
   useEffect(() => {
     // Load extension window setting from system settings
     api.getSettings().then(sRes => {
@@ -305,24 +336,6 @@ export default function HistoryPage() {
       }
     }).catch(() => {});
 
-    const fetchHistory = async (silent = false) => {
-      if (!silent) setLoading(true);
-      try {
-        const res = await api.getPermitHistory();
-        if (res.success && res.data) {
-          const mapped = res.data.map(mapApiToHistory);
-          mapped.sort((a: any, b: any) => (b.rawId || 0) - (a.rawId || 0));
-          setRequests(mapped);
-        } else {
-          setRequests([]);
-        }
-      } catch (err: any) {
-        console.warn("Could not fetch history:", err.message);
-        setRequests([]);
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    };
     fetchHistory();
 
     // Background auto-polling setiap 12 detik agar tabel selalu real-time
@@ -1312,7 +1325,9 @@ export default function HistoryPage() {
                     {formatPermitStatus(selectedRequest.status)}
                   </span>
                 </div>
-                <p className="text-sm font-medium text-gray-500 mt-1">{selectedRequest.jenisPekerjaan}</p>
+                <p className="text-sm font-medium text-gray-500 mt-1">
+                  {selectedRequest.jenisPekerjaan} - {selectedRequest.namaKontraktor}
+                </p>
               </div>
               <button 
                 onClick={() => setSelectedRequest(null)} 
@@ -1561,24 +1576,55 @@ export default function HistoryPage() {
                   </div>
                 </section>
 
+                {/* 5. Deklarasi & Disclaimer Otorisasi Reviewer */}
+                <PermitAuthorizationSection
+                  visible={approvalFlow.canAct}
+                  isHseStage={approvalFlow.isHseStage}
+                  safetyOfficers={approvalFlow.safetyOfficers}
+                  selectedSafetyOfficerId={approvalFlow.selectedSafetyOfficerId}
+                  onSelectSafetyOfficer={approvalFlow.setSelectedSafetyOfficerId}
+                  disclaimerChecked={approvalFlow.disclaimerChecked}
+                  onToggleDisclaimer={approvalFlow.setDisclaimerChecked}
+                />
+
               </div>
             </div>
             
             {/* Modal Footer */}
-            <div className="p-4 sm:p-6 border-t border-gray-200 bg-white flex flex-col sm:flex-row justify-between items-center gap-3 shrink-0">
-              <div className="w-full sm:w-auto">
-                {!canPrintPermit(selectedRequest.status) && (
-                  <div className={cn("flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border", selectedRequest.status === "Ditolak" ? "text-rose-800 bg-rose-50 border-rose-200" : "text-amber-800 bg-amber-50 border-amber-200")}>
-                    <Lock size={14} className="shrink-0 text-amber-600" />
-                    {selectedRequest.status === "Ditolak" ? (
-                      <span>Izin kerja ini <strong>ditolak</strong> dan tidak dapat diterbitkan sebagai dokumen resmi.</span>
-                    ) : (
-                      <span>Dokumen resmi baru dapat dicetak setelah disetujui penuh oleh <strong>HRD & GA Division Head</strong>.</span>
-                    )}
-                  </div>
+            <div className="p-3.5 sm:p-5 border-t border-gray-100 bg-white flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
+              <div className="flex items-center gap-2">
+                {approvalFlow.canAct ? (
+                  auth.hasAnyPermission([
+                    "permits.own.manage",
+                    "permits.history.manage",
+                    "review.pic.approve",
+                    "review.hse.approve",
+                    "review.ga_dept.approve",
+                    "review.ga_div.approve",
+                    "review.close.manage",
+                  ]) && (
+                    <button
+                      type="button"
+                      onClick={() => setPrintModalPermit(selectedRequest)}
+                      className="w-full sm:w-auto px-4 py-2 text-xs sm:text-sm font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Printer size={15} /> Cetak Lembar Izin
+                    </button>
+                  )
+                ) : (
+                  !canPrintPermit(selectedRequest.status) && (
+                    <div className={cn("flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border", selectedRequest.status === "Ditolak" ? "text-rose-800 bg-rose-50 border-rose-200" : "text-amber-800 bg-amber-50 border-amber-200")}>
+                      <Lock size={14} className="shrink-0 text-amber-600" />
+                      {selectedRequest.status === "Ditolak" ? (
+                        <span>Izin kerja ini <strong>ditolak</strong> dan tidak dapat diterbitkan sebagai dokumen resmi.</span>
+                      ) : (
+                        <span>Dokumen resmi baru dapat dicetak setelah disetujui penuh oleh <strong>HRD & GA Division Head</strong>.</span>
+                      )}
+                    </div>
+                  )
                 )}
               </div>
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
                 {canUserResubmitPermit(selectedRequest, user) && (
                   <button 
                     onClick={() => {
@@ -1607,34 +1653,23 @@ export default function HistoryPage() {
                 )}
                 <button 
                   onClick={() => setSelectedRequest(null)} 
-                  className="px-6 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-bold text-gray-700 bg-white border border-gray-200 hover:border-gray-300 rounded-lg transition-colors cursor-pointer text-center whitespace-nowrap"
                 >
                   Tutup
                 </button>
-                {(() => {
-                  const stagePerm = getStageApprovalPermission(selectedRequest.status);
-                  const canApproveCurrentStage =
-                    !!stagePerm &&
-                    (auth.getRole()?.toLowerCase() === "admin" || auth.hasPermission(stagePerm));
-
-                  if (canApproveCurrentStage) {
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetId = selectedRequest.rawId || selectedRequest.id;
-                          setSelectedRequest(null);
-                          navigate(`/review?permit=${encodeURIComponent(String(targetId))}`);
-                        }}
-                        className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
-                      >
-                        <CheckCircle2 size={18} /> Proses Persetujuan
-                      </button>
-                    );
-                  }
-
-                  if (auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"])) {
-                    return canPrintPermit(selectedRequest.status) ? (
+                {approvalFlow.canAct ? (
+                  <PermitInlineActionButtons
+                    isHseStage={approvalFlow.isHseStage}
+                    selectedSafetyOfficerId={approvalFlow.selectedSafetyOfficerId}
+                    disclaimerChecked={approvalFlow.disclaimerChecked}
+                    canSubmitApprove={approvalFlow.canSubmitApprove}
+                    isSubmitting={approvalFlow.isSubmitting}
+                    onReject={approvalFlow.openRejectModal}
+                    onApprove={approvalFlow.handleApprove}
+                  />
+                ) : (
+                  auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                    canPrintPermit(selectedRequest.status) ? (
                       <button
                         onClick={() => handleOpenPrintModal(selectedRequest)}
                         className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
@@ -1649,16 +1684,25 @@ export default function HistoryPage() {
                       >
                         <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
                       </button>
-                    );
-                  }
-
-                  return null;
-                })()}
+                    )
+                  )
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
+
+      <PermitApprovalActionDialogs
+        rejectModal={approvalFlow.rejectModal}
+        onCloseReject={() => approvalFlow.setRejectModal({ isOpen: false, id: null })}
+        rejectReason={approvalFlow.rejectReason}
+        onChangeRejectReason={approvalFlow.setRejectReason}
+        onConfirmReject={approvalFlow.confirmReject}
+        approveModal={approvalFlow.approveModal}
+        onConfirmApprove={approvalFlow.confirmApprove}
+        isSubmitting={approvalFlow.isSubmitting}
+      />
 
       {/* Printable Permit Sheet Modal */}
       {printModalPermit && (
