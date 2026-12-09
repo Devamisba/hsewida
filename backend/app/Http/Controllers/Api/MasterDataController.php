@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\PermitTypeOption;
 use App\Models\PpeOption;
 use App\Models\Vendor;
+use App\Models\SafetyOfficer;
 use App\Models\SystemSetting;
 
 class MasterDataController extends Controller
@@ -222,6 +223,70 @@ class MasterDataController extends Controller
         $vendor = Vendor::findOrFail($id);
         $vendor->delete();
         return response()->json(['success' => true, 'message' => 'Vendor berhasil dihapus.']);
+    }
+
+    // --- SAFETY OFFICERS (PEJABAT APPROVER K3) ---
+    public function getSafetyOfficers(Request $request)
+    {
+        $query = SafetyOfficer::query();
+        if ($request->boolean('active_only', false)) {
+            $query->where('is_active', true);
+        }
+        return response()->json([
+            'success' => true,
+            'data' => $query->orderBy('name')->get(),
+        ]);
+    }
+
+    public function storeSafetyOfficer(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'phone_number' => 'nullable|string|max:50',
+            'is_active' => 'sometimes|boolean',
+        ]);
+        $officer = SafetyOfficer::create([
+            'name' => trim($validated['name']),
+            'phone_number' => isset($validated['phone_number']) ? trim($validated['phone_number']) : null,
+            'is_active' => $validated['is_active'] ?? true,
+        ]);
+        return response()->json([
+            'success' => true,
+            'message' => "Safety Officer {$officer->name} berhasil ditambahkan.",
+            'data' => $officer,
+        ], 201);
+    }
+
+    public function updateSafetyOfficer(Request $request, $id)
+    {
+        $officer = SafetyOfficer::findOrFail($id);
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:120',
+            'phone_number' => 'nullable|string|max:50',
+            'is_active' => 'sometimes|boolean',
+        ]);
+        $officer->update([
+            'name' => isset($validated['name']) ? trim($validated['name']) : $officer->name,
+            'phone_number' => array_key_exists('phone_number', $validated)
+                ? (filled($validated['phone_number']) ? trim($validated['phone_number']) : null)
+                : $officer->phone_number,
+            'is_active' => $validated['is_active'] ?? $officer->is_active,
+        ]);
+        return response()->json([
+            'success' => true,
+            'message' => "Data Safety Officer {$officer->name} berhasil diperbarui.",
+            'data' => $officer,
+        ]);
+    }
+
+    public function deleteSafetyOfficer($id)
+    {
+        $officer = SafetyOfficer::findOrFail($id);
+        $officer->delete();
+        return response()->json([
+            'success' => true,
+            'message' => 'Data Safety Officer berhasil dihapus.',
+        ]);
     }
 
     // --- WORKFLOW APPROVAL STAGES ---

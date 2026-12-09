@@ -97,6 +97,14 @@ Route::prefix('v1')->group(function () {
         Route::delete('/vendors/{id}', [MasterDataController::class, 'deleteVendor'])
             ->middleware('permission:master.loc_vendor.delete');
 
+        Route::get('/master/safety-officers', [MasterDataController::class, 'getSafetyOfficers']);
+        Route::post('/master/safety-officers', [MasterDataController::class, 'storeSafetyOfficer'])
+            ->middleware('permission:master.loc_vendor.create|rbac.users.create');
+        Route::put('/master/safety-officers/{id}', [MasterDataController::class, 'updateSafetyOfficer'])
+            ->middleware('permission:master.loc_vendor.edit|rbac.users.edit');
+        Route::delete('/master/safety-officers/{id}', [MasterDataController::class, 'deleteSafetyOfficer'])
+            ->middleware('permission:master.loc_vendor.delete|rbac.users.delete');
+
         Route::get('/master/workflow-stages', [MasterDataController::class, 'getWorkflowStages']);
         Route::put('/master/settings', [MasterDataController::class, 'updateSettings'])
             ->middleware('permission:master.settings.edit|monitoring.gis.manage');

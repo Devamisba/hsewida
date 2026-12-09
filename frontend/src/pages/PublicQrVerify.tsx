@@ -10,6 +10,7 @@ import {
   HardHat
 } from "lucide-react";
 import { api } from "@/services/api";
+import { calculateInclusiveDays } from "@/lib/utils";
 
 function formatTerbilang(n: number): string {
   const words = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
@@ -79,6 +80,12 @@ export default function PublicQrVerifyPage() {
   const projectEndDate = data?.project_end_date || data?.projectEndDate || data?.end_date;
   const projectEndDateStr = formatDateLongIndo(projectEndDate);
   const validUntilStr = formatDateLongIndo(data?.end_date);
+  const validityDays = data?.start_date && data?.end_date
+    ? calculateInclusiveDays(String(data.start_date).slice(0, 10), String(data.end_date).slice(0, 10))
+    : 0;
+  const validityPeriodText = data?.start_date && data?.end_date
+    ? `${startDateStr} s.d. ${validUntilStr}${validityDays > 0 ? ` (${validityDays} Hari)` : ""}`
+    : validUntilStr;
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-center items-center p-3 sm:p-6 font-sans antialiased">
@@ -331,7 +338,7 @@ export default function PublicQrVerifyPage() {
                         Masa Berlaku Izin Kerja
                       </td>
                       <td colSpan={3} className="px-3 py-2 font-bold text-slate-950">
-                        {validUntilStr}
+                        {validityPeriodText}
                         {(data?.extension_phase || data?.extensionPhase) ? (
                           <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 bg-blue-100 text-blue-800 rounded">
                             Perpanjangan Ke-{data.extension_phase || data.extensionPhase}

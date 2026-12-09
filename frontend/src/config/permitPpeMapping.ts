@@ -115,7 +115,31 @@ export const PERMIT_TYPE_PPE_RULES: Record<string, string[]> = {
     "sign",
   ],
 
-  // 5. Excavation / Penggalian & LOTO
+  // 5A. Excavation / Pekerjaan Penggalian
+  "excavation": [
+    "safety helmet",
+    "helm keselamatan",
+    "safety shoes",
+    "sepatu safety",
+    "gloves",
+    "safety glasses",
+    "barricade",
+    "sign",
+  ],
+
+  // 5B. LOTO (Lockout / Tagout — Isolasi Energi Berbahaya)
+  "loto": [
+    "safety helmet",
+    "helm keselamatan",
+    "safety shoes",
+    "sepatu safety",
+    "gloves",
+    "safety glasses",
+    "sign",
+    "barricade",
+  ],
+
+  // Legacy compatibility key untuk arsip lama sebelum pemisahan
   "excavation (loto)": [
     "safety helmet",
     "helm keselamatan",

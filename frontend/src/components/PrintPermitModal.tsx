@@ -3,7 +3,7 @@ import { X, Printer, Download, Loader2, FileText, Lock, AlertTriangle } from "lu
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas-pro";
 import { QRCodeSVG } from "./QRCodeSVG";
-import { cn, formatPermitStatus } from "@/lib/utils";
+import { cn, formatPermitStatus, calculateInclusiveDays } from "@/lib/utils";
 import { showSystemAlert } from "./SystemAlertModal";
 
 interface PrintPermitModalProps {
@@ -70,10 +70,18 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
   const endTime = (permit?.jamKerjaAkhir || "16:00").replace(":", ".");
   const workingHours = `${startTime} s.d. ${endTime} WIB`;
   
-  const startDateStr = formatDateLongIndo(permit?.mulaiKerja || permit?.start_date);
-  const projectEndDate = permit?.project_end_date || permit?.projectEndDate || permit?.selesaiKerja || permit?.end_date;
+  const rawStartDate = permit?.mulaiKerja || permit?.start_date;
+  const rawValidUntilDate = permit?.end_date || permit?.selesaiKerja;
+  const startDateStr = formatDateLongIndo(rawStartDate);
+  const projectEndDate = permit?.project_end_date || permit?.projectEndDate || rawValidUntilDate;
   const projectEndDateStr = formatDateLongIndo(projectEndDate);
-  const validUntilStr = formatDateLongIndo(permit?.end_date || permit?.selesaiKerja);
+  const validUntilStr = formatDateLongIndo(rawValidUntilDate);
+  const validityDays = rawStartDate && rawValidUntilDate
+    ? calculateInclusiveDays(String(rawStartDate).slice(0, 10), String(rawValidUntilDate).slice(0, 10))
+    : 0;
+  const validityPeriodText = rawStartDate && rawValidUntilDate
+    ? `${startDateStr} s.d. ${validUntilStr}${validityDays > 0 ? ` (${validityDays} Hari)` : ""}`
+    : validUntilStr;
 
   // URL yang dituju saat QR code discan
   const qrUrl = typeof window !== "undefined"
@@ -359,7 +367,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
                 </div>
 
               {/* 1. TABEL DATA KONTRAKTOR */}
-              <div className="border border-slate-900 text-xs overflow-hidden relative z-10">
+              <div className="border border-slate-900 text-xs relative z-10 shrink-0">
                 <div className="bg-slate-200 px-3 py-1.5 font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 text-[11px]">
                   DATA KONTRAKTOR
                 </div>
@@ -474,7 +482,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
                         Masa Berlaku Izin Kerja
                       </td>
                       <td colSpan={3} className="px-3 py-1.5 font-bold text-slate-950">
-                        {validUntilStr}
+                        {validityPeriodText}
                         {(permit?.extension_phase || permit?.extensionPhase) ? (
                           <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 bg-blue-100 text-blue-800 rounded">
                             Perpanjangan Ke-{permit.extension_phase || permit.extensionPhase}
@@ -487,7 +495,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
               </div>
 
               {/* 2. TABEL KONTAK DARURAT */}
-              <div className="border border-slate-900 text-xs overflow-hidden relative z-10">
+              <div className="border border-slate-900 text-xs relative z-10 shrink-0">
                 <div className="bg-slate-200 px-3 py-1.5 font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 text-[11px]">
                   KONTAK DARURAT
                 </div>
@@ -538,7 +546,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
               </div>
 
               {/* 3. CATATAN KESELAMATAN K3 */}
-              <div className="border border-slate-900 text-xs overflow-hidden relative z-10">
+              <div className="border border-slate-900 text-xs relative z-10 shrink-0">
                 <div className="bg-slate-200 px-3 py-1.5 font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 text-[11px]">
                   CATATAN
                 </div>
@@ -552,7 +560,7 @@ export function PrintPermitModal({ permit, onClose }: PrintPermitModalProps) {
               </div>
 
                 {/* 4. BAGIAN BAWAH: SATU KOTAK UTUH DENGAN GARIS PEMISAH VERTIKAL (PERSIS SEPERTI IKWB2.pdf) */}
-                <div className="border border-slate-900 grid grid-cols-12 overflow-hidden bg-white relative z-10">
+                <div className="border border-slate-900 grid grid-cols-12 bg-white relative z-10 shrink-0">
                   {/* 4 Pedoman Keselamatan (Kiri) */}
                   <div className="col-span-8 p-3.5 flex flex-col justify-center text-xs space-y-1 font-bold text-slate-900 border-r border-slate-900">
                     <p>1. Utamakan Keselamatan dan Kesehatan Kerja</p>

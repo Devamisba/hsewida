@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 interface ApprovalRecord {
   id?: number;
   user_id?: number;
+  approver_name?: string | null;
   user?: { id: number; name: string };
   role_at_action?: string;
   action?: string;
@@ -322,8 +323,8 @@ export function ApprovalWorkflowStepper({
               {/* Footer status of step */}
               <div className="mt-3 pt-2 border-t border-black/5 text-[10px]">
                 {isPassed ? (
-                  <span className="text-emerald-700 font-medium block truncate">
-                    {audit?.user?.name || "Tervalidasi"}
+                  <span className="text-emerald-700 font-medium block truncate" title={audit?.approver_name || audit?.user?.name || "Tervalidasi"}>
+                    {audit?.approver_name || audit?.user?.name || "Tervalidasi"}
                     {audit?.action_date && ` • ${formatApprovalDate(audit.action_date)}`}
                   </span>
                 ) : isRejectedCurrent ? (

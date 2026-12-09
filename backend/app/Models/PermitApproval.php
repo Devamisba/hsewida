@@ -14,6 +14,7 @@ class PermitApproval extends Model
     protected $fillable = [
         'work_permit_id',
         'user_id',
+        'approver_name',
         'role_at_action',
         'action',
         'note',

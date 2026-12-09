@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Header } from "@/components/Header";
-import { CheckCircle, XCircle, Clock, Eye, CheckSquare, Search, RotateCcw, Briefcase, AlertTriangle, Users, FileCheck, X, Shield, Printer, Lock, CalendarPlus } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Eye, CheckSquare, Search, RotateCcw, Briefcase, AlertTriangle, Users, FileCheck, X, Shield, Printer, Lock, CalendarPlus, UserCheck } from "lucide-react";
 import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -124,6 +124,8 @@ export default function ReviewRequestsPage() {
   const [closeModal, setCloseModal] = useState<{isOpen: boolean, id: string | null, rawId?: any, notes: string}>({isOpen: false, id: null, notes: ""});
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [disclaimerChecked, setDisclaimerChecked] = useState(false);
+  const [safetyOfficers, setSafetyOfficers] = useState<any[]>([]);
+  const [selectedSafetyOfficerId, setSelectedSafetyOfficerId] = useState<string>("");
   const role = auth.getRole(); // 'pic_vendor', 'hse', 'ga_dept_head', 'ga_div_head', 'admin'
   const currentUser = auth.getUser();
   const currentUserId = currentUser?.id;
@@ -175,8 +177,22 @@ export default function ReviewRequestsPage() {
     }
   };
 
+  const fetchSafetyOfficers = async () => {
+    try {
+      const res = await api.getSafetyOfficers(true);
+      if (res?.success && Array.isArray(res.data)) {
+        setSafetyOfficers(res.data);
+      }
+    } catch (err: any) {
+      console.warn("Could not fetch safety officers:", err?.message);
+    }
+  };
+
   useEffect(() => {
     fetchQueue();
+    if (role === 'admin' || role === 'hse' || role === 'pic_k3' || auth.hasPermission('review.hse.approve')) {
+      fetchSafetyOfficers();
+    }
 
     // Background auto-polling setiap 12 detik agar antrean review selalu real-time
     const interval = setInterval(() => {
@@ -189,8 +205,12 @@ export default function ReviewRequestsPage() {
   // Live open & auto-polling detail modal
   const handleOpenDetail = async (req: any) => {
     setSelectedRequest(req);
+    setSelectedSafetyOfficerId("");
     const existingApproval = getMyApproval(req);
     setDisclaimerChecked(!!existingApproval);
+    if (req?.status === "Menunggu HSE") {
+      fetchSafetyOfficers();
+    }
     try {
       const targetId = req.rawId || req.id;
       const res = await api.getPermitDetail(targetId);
@@ -298,9 +318,28 @@ export default function ReviewRequestsPage() {
   const handleApprove = async (id: string, rawId?: any) => {
     try {
       const targetId = rawId || id;
-      const res = await api.approvePermit(targetId, `Disetujui oleh ${role || 'reviewer'}`);
+      const reqInfo = selectedRequest ? getRequiredRoleForStatus(selectedRequest.status) : null;
+      const isHseStage = reqInfo?.role === "hse";
+      if (isHseStage && !selectedSafetyOfficerId) {
+        showSystemAlert("Mohon pilih nama Safety Officer yang menyetujui terlebih dahulu.");
+        return;
+      }
+
+      const chosenOfficer = isHseStage
+        ? safetyOfficers.find((o) => String(o.id) === String(selectedSafetyOfficerId))
+        : null;
+      const noteText = isHseStage && chosenOfficer
+        ? `Disetujui oleh Safety Officer (${chosenOfficer.name})`
+        : `Disetujui oleh ${role || 'reviewer'}`;
+
+      const res = await api.approvePermit(
+        targetId,
+        noteText,
+        isHseStage ? Number(selectedSafetyOfficerId) : undefined
+      );
       if (res.success) {
         setApproveModal({ isOpen: true, id });
+        setSelectedSafetyOfficerId("");
         fetchQueue();
       } else {
         showSystemAlert(res.message || "Gagal menyetujui izin kerja.");
@@ -835,8 +874,43 @@ export default function ReviewRequestsPage() {
 
                   // Hanya tampil jika user berwenang dan saat ini sedang dalam giliran menyetujui izin ini
                   if (isAuthorizedNow && !myApproval) {
+                    const isHseStage = reqInfo?.role === "hse";
                     return (
-                      <section>
+                      <section className="space-y-3">
+                        {isHseStage && (
+                          <div className="bg-slate-50 border-2 border-slate-200 rounded-xl p-4 sm:p-5 space-y-2">
+                            <label
+                              htmlFor="safety-officer-approver-select"
+                              className="flex items-center gap-1.5 text-sm font-bold text-slate-900"
+                            >
+                              <UserCheck size={16} className="text-blue-600 shrink-0" />
+                              <span>Nama Safety Officer yang Menyetujui</span>
+                              <span className="text-rose-600">*</span>
+                            </label>
+                            <p className="text-xs text-slate-500">
+                              Pilih nama personel Safety Officer yang memeriksa dan mengesahkan izin kerja ini.
+                            </p>
+                            <select
+                              id="safety-officer-approver-select"
+                              value={selectedSafetyOfficerId}
+                              onChange={(e) => setSelectedSafetyOfficerId(e.target.value)}
+                              className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            >
+                              <option value="">-- Pilih Nama Safety Officer --</option>
+                              {safetyOfficers.map((officer) => (
+                                <option key={officer.id} value={String(officer.id)}>
+                                  {officer.name}
+                                </option>
+                              ))}
+                            </select>
+                            {safetyOfficers.length === 0 && (
+                              <p className="text-xs font-medium text-amber-700">
+                                Belum ada data Safety Officer aktif. Silakan tambahkan nama Safety Officer di menu Master Data.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
                         <label className="bg-blue-50/80 p-4 sm:p-5 rounded-xl border-2 border-blue-200 hover:border-blue-300 flex items-start gap-3 cursor-pointer select-none transition-all">
                           <input
                             type="checkbox"
@@ -926,14 +1000,20 @@ export default function ReviewRequestsPage() {
                         </button>
                         <button 
                           onClick={() => handleApprove(selectedRequest.id, selectedRequest.rawId)}
-                          disabled={!disclaimerChecked}
+                          disabled={!disclaimerChecked || (reqInfo?.role === "hse" && !selectedSafetyOfficerId)}
                           className={cn(
                             "flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors shadow-sm",
-                            disclaimerChecked
+                            disclaimerChecked && (reqInfo?.role !== "hse" || !!selectedSafetyOfficerId)
                               ? "text-white bg-success hover:opacity-90 cursor-pointer"
                               : "text-slate-400 bg-slate-200 cursor-not-allowed shadow-none"
                           )}
-                          title={!disclaimerChecked ? "Harap centang Disclaimer & Pernyataan Reviewer terlebih dahulu" : "Setujui Dokumen"}
+                          title={
+                            reqInfo?.role === "hse" && !selectedSafetyOfficerId
+                              ? "Harap pilih nama Safety Officer yang menyetujui terlebih dahulu"
+                              : !disclaimerChecked
+                              ? "Harap centang Disclaimer & Pernyataan Reviewer terlebih dahulu"
+                              : "Setujui Dokumen"
+                          }
                         >
                           <CheckCircle size={16} /> Setujui
                         </button>

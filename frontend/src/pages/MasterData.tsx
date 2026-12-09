@@ -169,7 +169,7 @@ export default function MasterDataPage() {
   const [userSubTab, setUserSubTab] = useState<"users" | "roles">(
     auth.hasPermission("rbac.users.view") ? "users" : "roles"
   );
-  const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "vendors">("locations");
+  const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "vendors" | "safety_officers">("locations");
 
   // Checklist Master Data States
   const [checklistCategory, setChecklistCategory] = useState<string>("apar");
@@ -184,6 +184,7 @@ export default function MasterDataPage() {
   const [ppes, setPpes] = useState<any[]>([]);
   const [locations, setLocations] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
+  const [safetyOfficers, setSafetyOfficers] = useState<any[]>([]);
   const [workflowStages, setWorkflowStages] = useState<any[]>([]);
   const [terminalStatuses, setTerminalStatuses] = useState<any[]>([]);
   const [policySettingsMap, setPolicySettingsMap] = useState<Record<string, any>>({
@@ -454,13 +455,15 @@ export default function MasterDataPage() {
           setTerminalStatuses(res.data.terminal_statuses || []);
         }
       } else if (activeTab === "locations_vendors") {
-        const [lRes, vRes, uRes] = await Promise.all([
+        const [lRes, vRes, soRes, uRes] = await Promise.all([
           api.getLocations(),
           api.getVendors(),
+          api.getSafetyOfficers().catch(() => null),
           api.getUsers().catch(() => null)
         ]);
         if (lRes?.success) setLocations(lRes.data);
         if (vRes?.success) setVendors(vRes.data);
+        if (soRes?.success) setSafetyOfficers(soRes.data);
         if (uRes?.success) setUsers(uRes.data);
       } else if (activeTab === "policy_settings" || activeTab === "branding") {
         const sRes = await api.getSettings();
@@ -577,6 +580,12 @@ export default function MasterDataPage() {
         pic_vendor_user_id: "",
         status: "Aktif"
       });
+    } else if (type === "safety_officer") {
+      setFormData({
+        name: "",
+        phone_number: "",
+        is_active: true
+      });
     } else if (type === "checklist_item") {
       setFormData({
         facility_category: checklistCategory,
@@ -630,6 +639,12 @@ export default function MasterDataPage() {
         main_contact_phone: item.main_contact_phone || "",
         pic_vendor_user_id: item.pic_vendor_user_id || "",
         status: item.status || "Aktif"
+      });
+    } else if (type === "safety_officer") {
+      setFormData({
+        name: item.name || "",
+        phone_number: item.phone_number || "",
+        is_active: item.is_active !== false
       });
     } else if (type === "checklist_item") {
       setFormData({
@@ -741,6 +756,19 @@ export default function MasterDataPage() {
           await api.createVendor(payload);
           showFeedback("success", `Vendor rekanan "${formData.company_name}" berhasil didaftarkan.`);
         }
+      } else if (modalType === "safety_officer") {
+        const payload = {
+          name: (formData.name || "").trim(),
+          phone_number: (formData.phone_number || "").trim() || undefined,
+          is_active: formData.is_active !== false,
+        };
+        if (editingItem) {
+          await api.updateSafetyOfficer(editingItem.id, payload);
+          showFeedback("success", `Data Safety Officer "${payload.name}" berhasil diperbarui.`);
+        } else {
+          await api.createSafetyOfficer(payload);
+          showFeedback("success", `Safety Officer "${payload.name}" berhasil ditambahkan.`);
+        }
       } else if (modalType === "checklist_item") {
         const rawTitle = (formData.title || "").replace(/^\d+[\.\s\-]+/, "").trim();
         const autoSlug = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
@@ -799,6 +827,7 @@ export default function MasterDataPage() {
       else if (type === "ppe") await api.deletePpeOption(id);
       else if (type === "location") await api.deleteLocation(id);
       else if (type === "vendor") await api.deleteVendor(id);
+      else if (type === "safety_officer") await api.deleteSafetyOfficer(id);
       else if (type === "checklist_item") {
         await api.deleteChecklistTemplate(id);
         await loadChecklists(checklistCategory);
@@ -997,7 +1026,7 @@ export default function MasterDataPage() {
                     activeTab === "locations_vendors" ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20" : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  <Building size={18} /> Lokasi Pabrik & Rekanan Vendor
+                  <Building size={18} /> Lokasi, Vendor &amp; Safety Officer
                 </button>
               )}
               {canTabPolicy && (
@@ -1645,7 +1674,7 @@ export default function MasterDataPage() {
           {activeTab === "locations_vendors" && (
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1 self-start">
+                <div className="inline-flex flex-wrap bg-slate-200/80 p-1 rounded-xl gap-1 self-start">
                   <button
                     onClick={() => setLocVendorSubTab("locations")}
                     className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
@@ -1661,6 +1690,14 @@ export default function MasterDataPage() {
                     }`}
                   >
                     <Building size={16} /> Rekanan Vendor ({vendors.length})
+                  </button>
+                  <button
+                    onClick={() => setLocVendorSubTab("safety_officers")}
+                    className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      locVendorSubTab === "safety_officers" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <UserCheck size={16} /> Safety Officer ({safetyOfficers.length})
                   </button>
                 </div>
 
@@ -1681,6 +1718,16 @@ export default function MasterDataPage() {
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
                   >
                     <Plus size={15} /> Daftarkan Vendor Rekanan
+                  </button>
+                )}
+
+                {locVendorSubTab === "safety_officers" && auth.hasAnyPermission(["master.loc_vendor.create", "rbac.users.create"]) && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAdd("safety_officer")}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                  >
+                    <Plus size={15} /> Tambah Safety Officer
                   </button>
                 )}
               </div>
@@ -1801,6 +1848,80 @@ export default function MasterDataPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Sub 5C: SAFETY OFFICERS TABLE */}
+              {locVendorSubTab === "safety_officers" && (
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-6 py-4 bg-blue-50/50 border-b border-slate-200 text-xs text-slate-600">
+                    Daftar personel pemegang wewenang <strong>Safety Officer</strong>. Nama yang aktif di sini akan muncul sebagai pilihan wajib saat approval tahap Safety Officer.
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm min-w-[520px]">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+                        <tr>
+                          <th className="px-6 py-3.5">Nama Safety Officer</th>
+                          <th className="px-6 py-3.5">No. HP / WhatsApp</th>
+                          <th className="px-6 py-3.5 text-center">Status</th>
+                          <th className="px-6 py-3.5 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {safetyOfficers.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="px-6 py-8 text-center text-slate-400 text-sm italic">
+                              Belum ada data Safety Officer terdaftar.
+                            </td>
+                          </tr>
+                        ) : (
+                          safetyOfficers.map((so) => (
+                            <tr key={so.id} className="hover:bg-slate-50">
+                              <td className="px-6 py-4 font-bold text-slate-900">
+                                {so.name}
+                              </td>
+                              <td className="px-6 py-4 text-slate-600 font-mono text-xs">
+                                {so.phone_number || "-"}
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <span
+                                  className={`text-xs px-2.5 py-1 rounded-full font-bold ${
+                                    so.is_active !== false
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-slate-200 text-slate-600"
+                                  }`}
+                                >
+                                  {so.is_active !== false ? "Aktif" : "Nonaktif"}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  {auth.hasAnyPermission(["master.loc_vendor.edit", "rbac.users.edit"]) && (
+                                    <button
+                                      onClick={() => handleOpenEdit("safety_officer", so)}
+                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                                      title="Edit"
+                                    >
+                                      <Edit3 size={16} />
+                                    </button>
+                                  )}
+                                  {auth.hasAnyPermission(["master.loc_vendor.delete", "rbac.users.delete"]) && (
+                                    <button
+                                      onClick={() => handleDelete("safety_officer", so.id, so.name)}
+                                      className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                      title="Hapus"
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -2878,6 +2999,7 @@ export default function MasterDataPage() {
                 {modalType === "ppe" && (editingItem ? "Edit Item APD" : "Tambah Item APD Baru")}
                 {modalType === "location" && (editingItem ? "Edit Lokasi Pabrik" : "Tambah Lokasi Baru")}
                 {modalType === "vendor" && (editingItem ? "Edit Rekanan Vendor" : "Daftarkan Vendor Rekanan")}
+                {modalType === "safety_officer" && (editingItem ? "Edit Data Safety Officer" : "Tambah Safety Officer Baru")}
                 {modalType === "checklist_item" && (editingItem ? `Edit Parameter Checklist — ${editingItem?.title}` : `Tambah Parameter Checklist K3`)}
               </h3>
               <button onClick={() => setModalType(null)} className="text-slate-400 hover:text-slate-600 p-1">
@@ -3485,6 +3607,44 @@ export default function MasterDataPage() {
                       <option value="Aktif">Aktif</option>
                       <option value="Nonaktif">Nonaktif</option>
                       <option value="Blacklist">Blacklist</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {/* 8B. FORM SAFETY OFFICER */}
+              {modalType === "safety_officer" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Lengkap Safety Officer *</label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="Contoh: Nur Yakhya Romadhon"
+                      value={formData.name || ""}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">No. HP / WhatsApp</label>
+                    <input
+                      type="text"
+                      placeholder="+62 812-xxxx-xxxx"
+                      value={formData.phone_number || ""}
+                      onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Status</label>
+                    <select
+                      value={formData.is_active !== false ? "1" : "0"}
+                      onChange={(e) => setFormData({ ...formData, is_active: e.target.value === "1" })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="1">Aktif (Muncul di pilihan approval Safety Officer)</option>
+                      <option value="0">Nonaktif (Disembunyikan dari pilihan approval)</option>
                     </select>
                   </div>
                 </>

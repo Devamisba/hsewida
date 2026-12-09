@@ -12,6 +12,7 @@ use App\Models\Vendor;
 use App\Models\Location;
 use App\Models\PermitTypeOption;
 use App\Models\PpeOption;
+use App\Models\SafetyOfficer;
 use App\Models\Notification;
 use App\Models\SystemSetting;
 use App\Services\WorkPermitService;
@@ -540,12 +541,16 @@ class WorkPermitController extends Controller
         }
 
         // Determine Risk Level from Permit Types
-        $highRiskTypes = ['Confined Space', 'Hot Work', 'Work at Height', 'High Voltage Electricity', 'Heavy Lifting'];
-        $hasHighRisk = false;
-        foreach ($validated['permitTypes'] as $ptName) {
-            if (in_array($ptName, $highRiskTypes)) {
-                $hasHighRisk = true;
-                break;
+        $highRiskTypes = ['Confined Space', 'Hot Work', 'Work at Height', 'High Voltage Electricity', 'Heavy Lifting', 'Excavation', 'LOTO', 'Excavation (LOTO)'];
+        $hasHighRisk = PermitTypeOption::whereIn('name', $validated['permitTypes'])
+            ->where('risk_level', 'High Risk')
+            ->exists();
+        if (!$hasHighRisk) {
+            foreach ($validated['permitTypes'] as $ptName) {
+                if (in_array($ptName, $highRiskTypes)) {
+                    $hasHighRisk = true;
+                    break;
+                }
             }
         }
         $riskLevel = $hasHighRisk ? 'Tinggi' : 'Sedang';
@@ -818,6 +823,29 @@ class WorkPermitController extends Controller
             ], 403);
         }
 
+        $approverName = $user->name;
+        if ($permit->status === 'Menunggu HSE') {
+            $request->validate([
+                'safety_officer_id' => 'required|integer|exists:safety_officers,id',
+            ], [
+                'safety_officer_id.required' => 'Mohon pilih nama Safety Officer yang menyetujui terlebih dahulu.',
+                'safety_officer_id.exists' => 'Nama Safety Officer yang dipilih tidak valid.',
+            ]);
+
+            $safetyOfficer = SafetyOfficer::where('id', $request->input('safety_officer_id'))
+                ->where('is_active', true)
+                ->first();
+
+            if (!$safetyOfficer) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Safety Officer yang dipilih sudah tidak aktif. Silakan pilih Safety Officer yang aktif.',
+                ], 422);
+            }
+
+            $approverName = $safetyOfficer->name;
+        }
+
         $nextStatus = match ($permit->status) {
             'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'Menunggu HSE',
             'Menunggu HSE' => 'Menunggu Dept Head HRD&GA',
@@ -833,11 +861,16 @@ class WorkPermitController extends Controller
         $permit->save();
 
         // Audit Trail
+        $approvalNote = $permit->status === 'Menunggu Dept Head HRD&GA' && $approverName !== $user->name
+            ? ("Disetujui oleh Safety Officer ({$approverName})")
+            : ($request->note ?? ('Disetujui oleh ' . ($user->role ? $user->role->name : $user->name)));
+
         $permit->approvals()->create([
             'user_id' => $user->id,
+            'approver_name' => $approverName,
             'role_at_action' => $roleCode,
             'action' => 'Approve',
-            'note' => $request->note ?? ('Disetujui oleh ' . ($user->role ? $user->role->name : $user->name)),
+            'note' => $approvalNote,
             'action_date' => now(),
         ]);
 

@@ -119,10 +119,13 @@ export const api = {
     return apiRequest(`/permits/${id}/extend`);
   },
 
-  approvePermit: async (id: string | number, note?: string) => {
+  approvePermit: async (id: string | number, note?: string, safetyOfficerId?: number) => {
+    const payload: Record<string, any> = {};
+    if (note !== undefined) payload.note = note;
+    if (safetyOfficerId !== undefined) payload.safety_officer_id = safetyOfficerId;
     return apiRequest(`/permits/${id}/approve`, {
       method: 'POST',
-      body: JSON.stringify({ note }),
+      body: JSON.stringify(payload),
     });
   },
 
@@ -356,6 +359,30 @@ export const api = {
 
   deleteVendor: async (id: number | string) => {
     return apiRequest(`/vendors/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  getSafetyOfficers: async (activeOnly?: boolean) => {
+    return apiRequest(`/master/safety-officers${activeOnly ? '?active_only=1' : ''}`);
+  },
+
+  createSafetyOfficer: async (payload: { name: string; phone_number?: string; is_active?: boolean }) => {
+    return apiRequest('/master/safety-officers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSafetyOfficer: async (id: number | string, payload: { name?: string; phone_number?: string; is_active?: boolean }) => {
+    return apiRequest(`/master/safety-officers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteSafetyOfficer: async (id: number | string) => {
+    return apiRequest(`/master/safety-officers/${id}`, {
       method: 'DELETE',
     });
   },

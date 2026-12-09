@@ -35,7 +35,8 @@ class MasterDataSeeder extends Seeder
             'High Voltage Electricity',
             'Heavy Lifting',
             'Hot Work',
-            'Excavation (LOTO)',
+            'Excavation',
+            'LOTO',
             'Work at Height',
             'Others',
         ];
