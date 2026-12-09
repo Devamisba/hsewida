@@ -595,11 +595,6 @@ export default function MyRequestsPage() {
                         <td className="px-5 py-4 text-sm text-gray-500">{req.lokasi}</td>
                         <td className="px-5 py-4 text-sm text-gray-500 whitespace-nowrap">
                           <div className="font-medium text-gray-800">{formatDateDDMMYY(req.mulaiKerja)} s/d {formatDateDDMMYY(req.selesaiKerja)}</div>
-                    {req.projectEndDate && req.projectEndDate > req.selesaiKerja && (
-                      <div className="text-[10px] font-semibold text-blue-700 mt-0.5">
-                        Target Proyek: s/d {formatDateDDMMYY(req.projectEndDate)}
-                      </div>
-                    )}
                           {req.projectEndDate && req.projectEndDate > req.selesaiKerja && (
                             <div className="text-[10.5px] font-semibold text-blue-700 mt-0.5">
                               Target Proyek: s/d {formatDateDDMMYY(req.projectEndDate)}
