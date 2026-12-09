@@ -79,3 +79,34 @@ export function parseLocalDate(dateStr?: string | null): Date | null {
     return null;
   }
 }
+
+export function resolveCumulativeEndDate(projectChain?: any[], fallbackEndDate?: string): string {
+  const chain = Array.isArray(projectChain)
+    ? projectChain.filter((p: any) => p?.status !== "Ditolak" && p?.end_date)
+    : [];
+  if (chain.length === 0) return fallbackEndDate || "";
+  const maxEnd = chain.reduce((max: string, p: any) => {
+    const d = String(p.end_date).substring(0, 10);
+    return !max || d > max ? d : max;
+  }, fallbackEndDate ? String(fallbackEndDate).substring(0, 10) : "");
+  return maxEnd || fallbackEndDate || "";
+}
+
+export function getStageApprovalPermission(status?: string | null): string | null {
+  switch (status) {
+    case "Menunggu PIC Vendor":
+    case "Menunggu PIC Widatra":
+      return "review.pic.approve";
+    case "Menunggu HSE":
+      return "review.hse.approve";
+    case "Menunggu Dept Head HRD&GA":
+    case "Menunggu Head Dept HRD&GA":
+    case "Menunggu GA Dept Head":
+      return "review.ga_dept.approve";
+    case "Menunggu Head Division HRD&GA":
+    case "Menunggu GA Div Head":
+      return "review.ga_div.approve";
+    default:
+      return null;
+  }
+}

@@ -40,6 +40,70 @@ class WorkPermitController extends Controller
     }
 
     /**
+     * Terapkan filter kepemilikan izin kerja bagi vendor/pemohon, termasuk izin perpanjangan
+     * yang dibuatkan oleh Admin atau petugas internal atas nama izin induk milik vendor.
+     */
+    private function applyVendorOwnershipFilter($query, $user): void
+    {
+        $query->where(function ($sub) use ($user) {
+            $sub->where('user_id', $user->id);
+
+            if (!empty($user->vendor_id)) {
+                $sub->orWhere('vendor_id', $user->vendor_id);
+            }
+
+            if (!empty($user->company_name)) {
+                $companyName = trim($user->company_name);
+                $sub->orWhereHas('vendor', function ($vq) use ($companyName) {
+                    $vq->where('company_name', $companyName);
+                });
+            }
+
+            $sub->orWhereHas('rootPermit', function ($rq) use ($user) {
+                $rq->where('user_id', $user->id);
+                if (!empty($user->vendor_id)) {
+                    $rq->orWhere('vendor_id', $user->vendor_id);
+                }
+            })->orWhereHas('parentPermit', function ($pq) use ($user) {
+                $pq->where('user_id', $user->id);
+                if (!empty($user->vendor_id)) {
+                    $pq->orWhere('vendor_id', $user->vendor_id);
+                }
+            });
+        });
+    }
+
+    /**
+     * Cek apakah user adalah pemilik (atau satu perusahaan/rantai induk) dari izin kerja ini.
+     */
+    private function isVendorPermitOwner(WorkPermit $permit, $user): bool
+    {
+        if ($permit->user_id && (int) $permit->user_id === (int) $user->id) {
+            return true;
+        }
+        if ($permit->vendor_id && !empty($user->vendor_id) && (int) $permit->vendor_id === (int) $user->vendor_id) {
+            return true;
+        }
+        if ($permit->vendor && !empty($user->company_name) && strcasecmp(trim((string) $permit->vendor->company_name), trim((string) $user->company_name)) === 0) {
+            return true;
+        }
+        if ($permit->rootPermit && (
+            ((int) $permit->rootPermit->user_id === (int) $user->id)
+            || (!empty($user->vendor_id) && (int) $permit->rootPermit->vendor_id === (int) $user->vendor_id)
+        )) {
+            return true;
+        }
+        if ($permit->parentPermit && (
+            ((int) $permit->parentPermit->user_id === (int) $user->id)
+            || (!empty($user->vendor_id) && (int) $permit->parentPermit->vendor_id === (int) $user->vendor_id)
+        )) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Get permits submitted by the current authenticated contractor/vendor.
      * Rule: 
      * - Ditolak (oleh human/sistem) tampil di Izin Saya selama 24 jam sejak diubah (updated_at).
@@ -50,12 +114,13 @@ class WorkPermitController extends Controller
         WorkPermitService::syncExpiredPermits();
 
         $user = $request->user();
+        $roleCode = strtolower($user->role ? $user->role->code : '');
         $twentyFourHoursAgo = now()->subHours(24);
         $jakartaNow = Carbon::now('Asia/Jakarta');
         $today = $jakartaNow->toDateString();
         $currentTime = $jakartaNow->format('H:i');
 
-        $permits = WorkPermit::with([
+        $query = WorkPermit::with([
             'location', 
             'vendor', 
             'permitTypes', 
@@ -63,16 +128,16 @@ class WorkPermitController extends Controller
             'workers', 
             'jsas', 
             'approvals.user:id,name',
-            'parentPermit:id,permit_number,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
-        ])
-            ->where(function ($sub) use ($user) {
-                $sub->where('user_id', $user->id);
-                if (!empty($user->vendor_id)) {
-                    $sub->orWhere('vendor_id', $user->vendor_id);
-                }
-            })
+        ]);
+
+        if ($roleCode !== 'admin') {
+            $this->applyVendorOwnershipFilter($query, $user);
+        }
+
+        $permits = $query
             ->where(function ($q) use ($twentyFourHoursAgo) {
                 // Permit aktif/dalam proses (Draft, Menunggu..., Disetujui yang masih berlaku)
                 $q->whereNotIn('status', ['Ditolak', 'Selesai'])
@@ -261,12 +326,8 @@ class WorkPermitController extends Controller
 
         // Tanpa izin lihat semua (permits.history.manage), pengguna hanya melihat arsip miliknya (anti-IDOR)
         if (!$user->hasPermission('permits.history.manage') && $roleCode !== 'admin') {
-            $query->where(function ($sub) use ($user) {
-                $sub->where('user_id', $user->id);
-                if (!empty($user->vendor_id)) {
-                    $sub->orWhere('vendor_id', $user->vendor_id);
-                }
-            })->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak']);
+            $this->applyVendorOwnershipFilter($query, $user);
+            $query->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak']);
         } elseif ($roleCode === 'pic_vendor') {
             // PIC Widatra: Menangani Tahap 1. Melihat izin final (Disetujui, Selesai, Ditolak)
             // PLUS izin yang sedang berjalan (Menunggu HSE, Menunggu Dept Head, dll) yang sudah disetujui PIC Widatra
@@ -558,6 +619,8 @@ class WorkPermitController extends Controller
         // Multi-Phase Extension Validation & Anti-Branching
         $rootPermitId = null;
         $extensionPhase = 0;
+        $ownerUserId = $user->id;
+        $ownerVendorId = $vendor->id;
 
         if ($validated['requestType'] === 'Perpanjangan') {
             if (empty($validated['parentPermitId'])) {
@@ -594,14 +657,7 @@ class WorkPermitController extends Controller
                     ], 403);
                 }
 
-                $isOwner = false;
-                if ($parentPermit->user_id && (int)$parentPermit->user_id === (int)$user->id) {
-                    $isOwner = true;
-                } elseif ($parentPermit->vendor_id && !empty($user->vendor_id) && (int)$parentPermit->vendor_id === (int)$user->vendor_id) {
-                    $isOwner = true;
-                }
-
-                if (!$isOwner) {
+                if (!$this->isVendorPermitOwner($parentPermit, $user)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Anda tidak memiliki hak akses untuk memperpanjang izin kerja ini karena Anda bukan pembuat izin kerja tersebut.'
@@ -622,17 +678,25 @@ class WorkPermitController extends Controller
 
             $extensionPhase = ($parentPermit->extension_phase ?: 0) + 1;
             $rootPermitId = $parentPermit->root_permit_id ?: $parentPermit->id;
+            // Warisi user_id & vendor_id pemilik izin induk agar perpanjangan yang dibuat Admin/petugas
+            // tetap muncul di menu Izin Saya dan Riwayat milik Vendor pemilik izin kerja
+            if (!empty($parentPermit->user_id)) {
+                $ownerUserId = $parentPermit->user_id;
+            }
+            if (!empty($parentPermit->vendor_id)) {
+                $ownerVendorId = $parentPermit->vendor_id;
+            }
         }
 
         // Execute Database Insertion in a Transaction
-        return DB::transaction(function () use ($validated, $user, $vendor, $locationId, $riskLevel, $rootPermitId, $extensionPhase, $start, $ticketEnd, $projectEnd) {
+        return DB::transaction(function () use ($validated, $user, $ownerUserId, $ownerVendorId, $locationId, $riskLevel, $rootPermitId, $extensionPhase, $start, $ticketEnd, $projectEnd) {
             $permitNumber = $this->generatePermitNumber();
             $qrToken = 'QR-' . $permitNumber . '-' . Str::random(8);
 
             $permit = WorkPermit::create([
                 'permit_number' => $permitNumber,
-                'user_id' => $user->id,
-                'vendor_id' => $vendor->id,
+                'user_id' => $ownerUserId,
+                'vendor_id' => $ownerVendorId,
                 'request_type' => $validated['requestType'],
                 'parent_permit_id' => $validated['parentPermitId'] ?? null,
                 'root_permit_id' => $rootPermitId,
@@ -708,13 +772,26 @@ class WorkPermitController extends Controller
             }
 
             // Initial Approval Audit Trail
+            $isExtendedByStaff = $validated['requestType'] === 'Perpanjangan' && (int)$ownerUserId !== (int)$user->id;
             $permit->approvals()->create([
                 'user_id' => $user->id,
+                'approver_name' => $user->name,
                 'role_at_action' => $user->role ? $user->role->code : 'pemohon',
                 'action' => 'Submit',
-                'note' => 'Pengajuan permit kerja baru oleh vendor.',
+                'note' => $isExtendedByStaff
+                    ? "Pengajuan perpanjangan izin kerja diajukan oleh {$user->name} atas nama vendor."
+                    : ($validated['requestType'] === 'Perpanjangan' ? 'Pengajuan perpanjangan izin kerja oleh vendor.' : 'Pengajuan permit kerja baru oleh vendor.'),
                 'action_date' => now(),
             ]);
+
+            if ($isExtendedByStaff) {
+                Notification::create([
+                    'user_id' => $ownerUserId,
+                    'type' => 'permit_extended',
+                    'reference_id' => $permit->id,
+                    'message' => "Perpanjangan izin kerja {$permitNumber} telah diajukan oleh {$user->name} untuk proyek Anda.",
+                ]);
+            }
 
             return response()->json([
                 'success' => true,
@@ -731,6 +808,17 @@ class WorkPermitController extends Controller
             'Menunggu HSE' => 'review.hse.approve',
             'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'review.ga_dept.approve',
             'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head' => 'review.ga_div.approve',
+            default => null,
+        };
+    }
+
+    private function resolveStageRoleCode(string $status): ?string
+    {
+        return match ($status) {
+            'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'pic_vendor',
+            'Menunggu HSE' => 'hse',
+            'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'ga_dept_head',
+            'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head' => 'ga_div_head',
             default => null,
         };
     }
@@ -752,8 +840,8 @@ class WorkPermitController extends Controller
             'workers.documents',
             'jsas',
             'approvals.user:id,name',
-            'parentPermit:id,permit_number,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -762,7 +850,8 @@ class WorkPermitController extends Controller
             : $query->where('permit_number', $id)->firstOrFail();
 
         $user = $request->user();
-        $canViewAll = $user->hasAnyPermission([
+        $roleCode = strtolower($user->role ? $user->role->code : '');
+        $canViewAll = $roleCode === 'admin' || $user->hasAnyPermission([
             'permits.history.manage',
             'review.pic.view', 'review.pic.approve',
             'review.hse.view', 'review.hse.approve',
@@ -770,8 +859,7 @@ class WorkPermitController extends Controller
             'review.ga_div.view', 'review.ga_div.approve',
             'review.close.manage',
         ]);
-        $isOwner = ($permit->user_id && (int)$permit->user_id === (int)$user->id)
-            || ($permit->vendor_id && !empty($user->vendor_id) && (int)$permit->vendor_id === (int)$user->vendor_id);
+        $isOwner = $this->isVendorPermitOwner($permit, $user);
 
         if (!$canViewAll && !$isOwner) {
             return response()->json([
@@ -846,7 +934,8 @@ class WorkPermitController extends Controller
             $approverName = $safetyOfficer->name;
         }
 
-        $nextStatus = match ($permit->status) {
+        $currentStageStatus = $permit->status;
+        $nextStatus = match ($currentStageStatus) {
             'Menunggu PIC Widatra', 'Menunggu PIC Vendor' => 'Menunggu HSE',
             'Menunggu HSE' => 'Menunggu Dept Head HRD&GA',
             'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head' => 'Menunggu Head Division HRD&GA',
@@ -860,7 +949,12 @@ class WorkPermitController extends Controller
         }
         $permit->save();
 
-        // Audit Trail
+        // Audit Trail: bila disetujui oleh Admin, catat role_at_action sesuai tahap yang diotorisasi
+        // agar kartu Stepper 1-4 dan riwayat persetujuan akurat per tahap.
+        $recordedRoleAtAction = strtolower($roleCode) === 'admin'
+            ? ($this->resolveStageRoleCode($currentStageStatus) ?? $roleCode)
+            : $roleCode;
+
         $approvalNote = $permit->status === 'Menunggu Dept Head HRD&GA' && $approverName !== $user->name
             ? ("Disetujui oleh Safety Officer ({$approverName})")
             : ($request->note ?? ('Disetujui oleh ' . ($user->role ? $user->role->name : $user->name)));
@@ -868,7 +962,7 @@ class WorkPermitController extends Controller
         $permit->approvals()->create([
             'user_id' => $user->id,
             'approver_name' => $approverName,
-            'role_at_action' => $roleCode,
+            'role_at_action' => $recordedRoleAtAction,
             'action' => 'Approve',
             'note' => $approvalNote,
             'action_date' => now(),
@@ -986,14 +1080,7 @@ class WorkPermitController extends Controller
                 ], 403);
             }
 
-            $isOwner = false;
-            if ($parent->user_id && (int)$parent->user_id === (int)$user->id) {
-                $isOwner = true;
-            } elseif ($parent->vendor_id && !empty($user->vendor_id) && (int)$parent->vendor_id === (int)$user->vendor_id) {
-                $isOwner = true;
-            }
-
-            if (!$isOwner) {
+            if (!$this->isVendorPermitOwner($parent, $user)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Anda tidak memiliki hak akses untuk memperpanjang izin kerja ini karena Anda bukan pembuat izin kerja tersebut.'
@@ -1098,14 +1185,9 @@ class WorkPermitController extends Controller
         ])
         ->where('status', 'Disetujui');
 
-        // Ownership rule: Admin can see all, other roles only see permits they created
+        // Ownership rule: Admin can see all, other roles see owned/chain/company permits
         if ($roleCode !== 'admin') {
-            $query->where(function ($sub) use ($user) {
-                $sub->where('user_id', $user->id);
-                if (!empty($user->vendor_id)) {
-                    $sub->orWhere('vendor_id', $user->vendor_id);
-                }
-            });
+            $this->applyVendorOwnershipFilter($query, $user);
         }
 
         $permits = $query->orderBy('end_date', 'asc')->get();

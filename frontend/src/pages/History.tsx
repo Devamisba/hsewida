@@ -26,7 +26,7 @@ import {
   RotateCcw,
   Clock
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate, getStageApprovalPermission } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
@@ -101,7 +101,7 @@ function mapApiToHistory(item: any) {
     hasActiveChild,
     projectChain: item.project_chain || [],
     cumulativeStartDate,
-    cumulativeEndDate: currentEnd,
+    cumulativeEndDate: resolveCumulativeEndDate(item.project_chain, currentEnd),
     namaKontraktor: item.vendor?.company_name || item.user?.company_name || "PT Vendor",
     jenisPekerjaan: item.job_title || item.jenisPekerjaan || "Pekerjaan Vendor",
     lokasi: item.location?.name || item.lokasi || "Area Pabrik",
@@ -1329,6 +1329,7 @@ export default function HistoryPage() {
                 {/* 0. Alur Persetujuan Berjenjang (Sequential Workflow Stepper) */}
                 <ApprovalWorkflowStepper
                   status={selectedRequest.status}
+                  currentRole={auth.getRole()}
                   approvals={selectedRequest.approvals}
                   rejectReason={selectedRequest.alasanPenolakan}
                 />
@@ -1610,24 +1611,49 @@ export default function HistoryPage() {
                 >
                   Tutup
                 </button>
-                {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
-                  canPrintPermit(selectedRequest.status) ? (
-                    <button 
-                      onClick={() => handleOpenPrintModal(selectedRequest)}
-                      className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
-                    >
-                      <Printer size={18} /> Cetak & Unduh Permit Resmi
-                    </button>
-                  ) : (
-                    <button 
-                      disabled
-                      className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
-                      title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"
-                    >
-                      <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
-                    </button>
-                  )
-                )}
+                {(() => {
+                  const stagePerm = getStageApprovalPermission(selectedRequest.status);
+                  const canApproveCurrentStage =
+                    !!stagePerm &&
+                    (auth.getRole()?.toLowerCase() === "admin" || auth.hasPermission(stagePerm));
+
+                  if (canApproveCurrentStage) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetId = selectedRequest.rawId || selectedRequest.id;
+                          setSelectedRequest(null);
+                          navigate(`/review?permit=${encodeURIComponent(String(targetId))}`);
+                        }}
+                        className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                      >
+                        <CheckCircle2 size={18} /> Proses Persetujuan
+                      </button>
+                    );
+                  }
+
+                  if (auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"])) {
+                    return canPrintPermit(selectedRequest.status) ? (
+                      <button
+                        onClick={() => handleOpenPrintModal(selectedRequest)}
+                        className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
+                      >
+                        <Printer size={18} /> Cetak & Unduh Permit Resmi
+                      </button>
+                    ) : (
+                      <button
+                        disabled
+                        className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
+                        title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"
+                      >
+                        <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
+                      </button>
+                    );
+                  }
+
+                  return null;
+                })()}
               </div>
             </div>
           </div>

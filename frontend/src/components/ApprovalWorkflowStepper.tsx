@@ -99,11 +99,20 @@ export function ApprovalWorkflowStepper({
   const isApproved = status === "Disetujui" || status === "Selesai";
 
   // Helper to find approval audit entry for a given step
-  const getApprovalForStep = (roleCode: string) => {
+  const getApprovalForStep = (roleCode: string, stepNumber: number) => {
     if (!approvals || approvals.length === 0) return null;
-    return approvals.find(
+    const directMatch = approvals.find(
       (a) => (a.role_at_action === roleCode || (roleCode === "hse" && a.role_at_action === "pic_k3")) && a.action === "Approve"
     );
+    if (directMatch) return directMatch;
+
+    // Fallback untuk approval lama oleh Admin yang tersimpan dengan role_at_action === 'admin'
+    const approveEntries = approvals.filter((a) => a.action === "Approve");
+    const positional = approveEntries[stepNumber - 1];
+    if (positional && positional.role_at_action === "admin") {
+      return positional;
+    }
+    return null;
   };
 
   const formatApprovalDate = (dateStr?: string) => {
@@ -235,7 +244,7 @@ export function ApprovalWorkflowStepper({
           const isAuthorizedUser =
             currentRole === "admin" ||
             auth.hasPermission(step.permission);
-          const audit = getApprovalForStep(step.roleCode);
+          const audit = getApprovalForStep(step.roleCode, step.stepNumber);
 
           return (
             <div

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { CheckCircle, XCircle, Clock, Eye, CheckSquare, Search, RotateCcw, Briefcase, AlertTriangle, Users, FileCheck, X, Shield, Printer, Lock, CalendarPlus, UserCheck } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
@@ -59,7 +60,7 @@ function mapApiToReview(item: any) {
     hasActiveChild,
     projectChain: item.project_chain || [],
     cumulativeStartDate,
-    cumulativeEndDate: currentEnd,
+    cumulativeEndDate: resolveCumulativeEndDate(item.project_chain, currentEnd),
     kontraktor: item.vendor?.company_name || item.user?.company_name || "PT Vendor",
     jenisPekerjaan: item.job_title || item.jenisPekerjaan || "Pekerjaan Vendor",
     lokasi: item.location?.name || item.lokasi || "Area Pabrik",
@@ -126,37 +127,38 @@ export default function ReviewRequestsPage() {
   const [disclaimerChecked, setDisclaimerChecked] = useState(false);
   const [safetyOfficers, setSafetyOfficers] = useState<any[]>([]);
   const [selectedSafetyOfficerId, setSelectedSafetyOfficerId] = useState<string>("");
+  const [searchParams, setSearchParams] = useSearchParams();
   const role = auth.getRole(); // 'pic_vendor', 'hse', 'ga_dept_head', 'ga_div_head', 'admin'
-  const currentUser = auth.getUser();
-  const currentUserId = currentUser?.id;
 
-  // Cek apakah user saat ini (atau rolenya) sudah pernah menyetujui izin kerja ini
+  // Cek apakah tahap aktif izin kerja ini sudah disetujui untuk role pengguna saat ini.
+  // Khusus role 'admin' (dan pengguna dengan wewenang multi-tahap), riwayat approval di tahap sebelumnya
+  // TIDAK boleh mengunci / menyembunyikan form approval pada tahap yang sedang berjalan sekarang.
   const getMyApproval = (permit: any) => {
     if (!permit?.approvals || permit.approvals.length === 0) return null;
 
-    // 1. Cek exact match user_id
-    if (currentUserId) {
-      const matchUserId = permit.approvals.find(
-        (a: any) => a.action === "Approve" && Number(a.user_id) === Number(currentUserId)
-      );
-      if (matchUserId) return matchUserId;
+    const reqInfo = getRequiredRoleForStatus(permit?.status);
+    if (!reqInfo) return null;
+
+    if (role === "admin") {
+      return null;
     }
 
-    // 2. Cek match wewenang role
-    if (role) {
-      const matchRole = permit.approvals.find((a: any) => {
-        if (a.action !== "Approve") return false;
-        if (a.role_at_action === role) return true;
-        if ((role === "pic_vendor" || role === "pic_widatra") && (a.role_at_action === "pic_vendor" || a.role_at_action === "pic_widatra")) return true;
-        if ((role === "hse" || role === "pic_k3") && (a.role_at_action === "hse" || a.role_at_action === "pic_k3")) return true;
-        if (role === "ga_dept_head" && a.role_at_action === "ga_dept_head") return true;
-        if (role === "ga_div_head" && a.role_at_action === "ga_div_head") return true;
-        return false;
-      });
-      if (matchRole) return matchRole;
-    }
+    const stageRoleMatches = (aRole?: string) => {
+      if (!aRole) return false;
+      if (reqInfo.role === "pic_vendor") {
+        return aRole === "pic_vendor" || aRole === "pic_widatra";
+      }
+      if (reqInfo.role === "hse") {
+        return aRole === "hse" || aRole === "pic_k3";
+      }
+      return aRole === reqInfo.role;
+    };
 
-    return null;
+    return (
+      permit.approvals.find(
+        (a: any) => a.action === "Approve" && stageRoleMatches(a.role_at_action)
+      ) || null
+    );
   };
 
   const fetchQueue = async (silent = false) => {
@@ -202,6 +204,33 @@ export default function ReviewRequestsPage() {
     return () => clearInterval(interval);
   }, [role]);
 
+  // Auto-open modal detail bila navigasi membawa query ?permit=<id> (mis. dari Izin Saya / Riwayat)
+  useEffect(() => {
+    const permitParam = searchParams.get("permit");
+    if (!permitParam || loading) return;
+
+    const match = requests.find(
+      (r) => String(r.rawId) === permitParam || String(r.id) === permitParam
+    );
+    if (match) {
+      handleOpenDetail(match);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    api
+      .getPermitDetail(permitParam)
+      .then((res) => {
+        if (res?.success && res.data) {
+          handleOpenDetail(mapApiToReview(res.data));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        setSearchParams({}, { replace: true });
+      });
+  }, [searchParams, loading, requests.length]);
+
   // Live open & auto-polling detail modal
   const handleOpenDetail = async (req: any) => {
     setSelectedRequest(req);
@@ -217,6 +246,9 @@ export default function ReviewRequestsPage() {
       if (res.success && res.data) {
         const updated = mapApiToReview(res.data);
         setSelectedRequest(updated);
+        if (updated?.status === "Menunggu HSE" && safetyOfficers.length === 0) {
+          fetchSafetyOfficers();
+        }
         const freshApproval = getMyApproval(updated);
         setDisclaimerChecked(!!freshApproval);
         setRequests(prev => prev.map(item => (item.rawId || item.id) === targetId ? updated : item));
@@ -236,10 +268,18 @@ export default function ReviewRequestsPage() {
         const res = await api.getPermitDetail(targetId);
         if (res.success && res.data) {
           const updated = mapApiToReview(res.data);
+          if (updated.status !== selectedRequest?.status) {
+            setSelectedSafetyOfficerId("");
+            if (updated.status === "Menunggu HSE" && safetyOfficers.length === 0) {
+              fetchSafetyOfficers();
+            }
+          }
           setSelectedRequest(updated);
           const freshApproval = getMyApproval(updated);
           if (freshApproval) {
             setDisclaimerChecked(true);
+          } else if (updated.status !== selectedRequest?.status) {
+            setDisclaimerChecked(false);
           }
           setRequests(prev => prev.map(item => (item.rawId || item.id) === targetId ? updated : item));
         }
