@@ -896,9 +896,9 @@ export default function HistoryPage() {
                     <tr>
                       <th className="px-5 py-4 w-3/12 text-xs font-semibold text-gray-600 uppercase tracking-wider">ID & Pekerjaan</th>
                       <th className="px-4 py-4 w-2/12 text-xs font-semibold text-gray-600 uppercase tracking-wider">Vendor</th>
-                      <th className="px-4 py-4 w-3/12 text-xs font-semibold text-gray-600 uppercase tracking-wider">Lokasi & Tanggal</th>
+                      <th className="px-4 py-4 w-4/12 text-xs font-semibold text-gray-600 uppercase tracking-wider">Lokasi & Tanggal</th>
                       <th className="px-4 py-4 w-2/12 text-xs font-semibold text-gray-600 uppercase tracking-wider text-center whitespace-nowrap">Status</th>
-                      <th className="px-5 py-4 w-2/12 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right whitespace-nowrap">Aksi</th>
+                      <th className="px-5 py-4 w-1/12 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   )}
                 </thead>
@@ -952,9 +952,9 @@ export default function HistoryPage() {
                                 </div>
                               )}
                               {req.requestType === 'Perpanjangan' && req.cumulativeStartDate && (
-                                <div className="text-[11px] font-semibold text-amber-700 mt-0.5 flex items-center gap-1">
+                                <div className="text-[11px] font-semibold text-amber-700 mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
                                   <span>Kumulatif: {formatDateDDMMYY(req.cumulativeStartDate)} s/d {formatDateDDMMYY(req.cumulativeEndDate)}</span>
-                                  <span className="text-[10px] bg-amber-100 text-amber-800 px-1 rounded">
+                                  <span className="inline-flex items-center text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
                                     {calculateInclusiveDays(req.cumulativeStartDate, req.cumulativeEndDate)} Hari
                                   </span>
                                 </div>
@@ -1046,9 +1046,9 @@ export default function HistoryPage() {
                                 </div>
                               )}
                               {req.requestType === 'Perpanjangan' && req.cumulativeStartDate && (
-                                <div className="text-[11px] font-semibold text-amber-700 mt-0.5 flex items-center gap-1">
+                                <div className="text-[11px] font-semibold text-amber-700 mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
                                   <span>Kumulatif: {formatDateDDMMYY(req.cumulativeStartDate)} s/d {formatDateDDMMYY(req.cumulativeEndDate)}</span>
-                                  <span className="text-[10px] bg-amber-100 text-amber-800 px-1 rounded">
+                                  <span className="inline-flex items-center text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
                                     {calculateInclusiveDays(req.cumulativeStartDate, req.cumulativeEndDate)} Hari
                                   </span>
                                 </div>
