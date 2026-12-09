@@ -42,6 +42,7 @@ import { exportWorkPermitsToExcel } from "@/utils/exportPermitExcel";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { K3Loader } from "@/components/K3Loader";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { canPrintPermit, canUserExtendPermit, canUserResubmitPermit } from "@/components/WorkPermitDetailModal";
 
 function mapApiToHistory(item: any) {
   const parent = item.parent_permit || item.parentPermit || null;
@@ -89,6 +90,8 @@ function mapApiToHistory(item: any) {
     rootPermitId: item.root_permit_id || (root?.id ?? null),
     rootPermit: root ? {
       id: root.id,
+      userId: root.user_id ?? root.userId ?? null,
+      vendorId: root.vendor_id ?? root.vendorId ?? null,
       permitNumber: root.permit_number || root.permitNumber || `WP-${root.id}`,
       startDate: rootStartDate,
       endDate: rootEndDate,
@@ -97,6 +100,8 @@ function mapApiToHistory(item: any) {
     parentPermitId: item.parent_permit_id || item.parentPermitId || (parent?.id ?? null),
     parentPermit: parent ? {
       id: parent.id,
+      userId: parent.user_id ?? parent.userId ?? null,
+      vendorId: parent.vendor_id ?? parent.vendorId ?? null,
       permitNumber: parent.permit_number || parent.permitNumber || `WP-${parent.id}`,
       startDate: parentStartDate,
       endDate: parentEndDate,
@@ -165,82 +170,6 @@ const getStatusBadge = (status: string) => {
     case "Selesai": return "bg-blue-100 text-blue-800";
     default: return "bg-gray-100 text-gray-700";
   }
-};
-
-const canPrintPermit = (status: string) => {
-  return status === "Disetujui" || status === "Selesai";
-};
-
-const isEligibleForExtension = (selesaiKerja: string, status: string, windowDays: number = 3) => {
-  if (status !== "Disetujui") return false;
-  if (!selesaiKerja) return false;
-  const endDate = new Date(selesaiKerja);
-  endDate.setHours(23, 59, 59, 999);
-  const today = new Date();
-  const windowDate = new Date(endDate);
-  windowDate.setDate(windowDate.getDate() - windowDays);
-  windowDate.setHours(0, 0, 0, 0);
-  return today >= windowDate && today <= endDate;
-};
-
-export const canUserExtendPermit = (
-  permit: any,
-  currentUser: any,
-  windowDays: number = 3
-): boolean => {
-  if (!permit || !currentUser) return false;
-  if (!isEligibleForExtension(permit.selesaiKerja, permit.status, windowDays)) return false;
-  if (permit.hasActiveChild) return false;
-
-  const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
-  // 1. Pengecualian: Admin bisa apa saja
-  if (roleCode === "admin") return true;
-
-  // 2. Wajib memiliki hak membuat/memperpanjang izin kerja
-  if (!auth.hasPermission("permits.request.create")) return false;
-
-  // 3. Wajib merupakan pihak yang membuat izin kerja tersebut (Ownership check)
-  const permitUserId = permit.userId || permit.user_id || permit.user?.id;
-  const currentUserId = currentUser.id;
-  if (permitUserId && currentUserId && Number(permitUserId) === Number(currentUserId)) {
-    return true;
-  }
-
-  // Jika vendor, cek kecocokan vendor_id
-  const permitVendorId = permit.vendorId || permit.vendor_id || permit.vendor?.id;
-  const currentVendorId = currentUser.vendor_id || currentUser.vendor?.id;
-  if (permitVendorId && currentVendorId && Number(permitVendorId) === Number(currentVendorId)) {
-    return true;
-  }
-
-  return false;
-};
-
-export const canUserResubmitPermit = (
-  permit: any,
-  currentUser: any
-): boolean => {
-  if (!permit || !currentUser) return false;
-  if (permit.status !== "Ditolak") return false;
-
-  const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
-  if (roleCode === "admin") return true;
-
-  if (!auth.hasPermission("permits.request.edit")) return false;
-
-  const permitUserId = permit.userId || permit.user_id || permit.user?.id;
-  const currentUserId = currentUser.id;
-  if (permitUserId && currentUserId && Number(permitUserId) === Number(currentUserId)) {
-    return true;
-  }
-
-  const permitVendorId = permit.vendorId || permit.vendor_id || permit.vendor?.id;
-  const currentVendorId = currentUser.vendor_id || currentUser.vendor?.id;
-  if (permitVendorId && currentVendorId && Number(permitVendorId) === Number(currentVendorId)) {
-    return true;
-  }
-
-  return false;
 };
 
 export default function HistoryPage() {

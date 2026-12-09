@@ -84,6 +84,8 @@ function mapApiToRequest(item: any) {
     rootPermitId: item.root_permit_id || (root?.id ?? null),
     rootPermit: root ? {
       id: root.id,
+      userId: root.user_id ?? root.userId ?? null,
+      vendorId: root.vendor_id ?? root.vendorId ?? null,
       permitNumber: root.permit_number || root.permitNumber || `WP-${root.id}`,
       startDate: rootStartDate,
       endDate: rootEndDate,
@@ -92,6 +94,8 @@ function mapApiToRequest(item: any) {
     parentPermitId: item.parent_permit_id || item.parentPermitId || (parent?.id ?? null),
     parentPermit: parent ? {
       id: parent.id,
+      userId: parent.user_id ?? parent.userId ?? null,
+      vendorId: parent.vendor_id ?? parent.vendorId ?? null,
       permitNumber: parent.permit_number || parent.permitNumber || `WP-${parent.id}`,
       startDate: parentStartDate,
       endDate: parentEndDate,

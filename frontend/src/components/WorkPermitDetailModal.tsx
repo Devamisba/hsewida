@@ -41,6 +41,55 @@ export const isEligibleForExtension = (selesaiKerja: string, status: string, win
   return today >= windowDate && today <= endDate;
 };
 
+const isPermitOwnerForUser = (permit: any, currentUser: any): boolean => {
+  if (!permit || !currentUser) return false;
+
+  const currentUserId = currentUser.id;
+  const currentVendorId = currentUser.vendor_id || currentUser.vendor?.id;
+
+  const permitUserId = permit.userId || permit.user_id || permit.user?.id;
+  if (permitUserId && currentUserId && Number(permitUserId) === Number(currentUserId)) {
+    return true;
+  }
+
+  const permitVendorId = permit.vendorId || permit.vendor_id || permit.vendor?.id;
+  if (permitVendorId && currentVendorId && Number(permitVendorId) === Number(currentVendorId)) {
+    return true;
+  }
+
+  // Pencocokan nama perusahaan vendor (mis. pengajuan/perpanjangan dibuatkan oleh Admin)
+  const userCompany = String(currentUser.company_name || "").trim().toLowerCase();
+  if (userCompany) {
+    const permitCompany = String(
+      permit.vendor?.company_name || permit.namaKontraktor || permit.user?.company_name || ""
+    )
+      .trim()
+      .toLowerCase();
+    if (permitCompany && permitCompany !== "pt vendor" && permitCompany === userCompany) {
+      return true;
+    }
+  }
+
+  // Pewarisan rantai izin induk / root (jika perpanjangan dibuat oleh Admin sebelum pewarisan user_id)
+  const root = permit.rootPermit || permit.root_permit;
+  if (root) {
+    const rootUid = root.userId || root.user_id;
+    const rootVid = root.vendorId || root.vendor_id;
+    if (rootUid && currentUserId && Number(rootUid) === Number(currentUserId)) return true;
+    if (rootVid && currentVendorId && Number(rootVid) === Number(currentVendorId)) return true;
+  }
+
+  const parent = permit.parentPermit || permit.parent_permit;
+  if (parent) {
+    const parentUid = parent.userId || parent.user_id;
+    const parentVid = parent.vendorId || parent.vendor_id;
+    if (parentUid && currentUserId && Number(parentUid) === Number(currentUserId)) return true;
+    if (parentVid && currentVendorId && Number(parentVid) === Number(currentVendorId)) return true;
+  }
+
+  return false;
+};
+
 export const canUserExtendPermit = (
   permit: any,
   currentUser: any,
@@ -55,19 +104,7 @@ export const canUserExtendPermit = (
 
   if (!auth.hasPermission("permits.request.create")) return false;
 
-  const permitUserId = permit.userId || permit.user_id || permit.user?.id;
-  const currentUserId = currentUser.id;
-  if (permitUserId && currentUserId && Number(permitUserId) === Number(currentUserId)) {
-    return true;
-  }
-
-  const permitVendorId = permit.vendorId || permit.vendor_id || permit.vendor?.id;
-  const currentVendorId = currentUser.vendor_id || currentUser.vendor?.id;
-  if (permitVendorId && currentVendorId && Number(permitVendorId) === Number(currentVendorId)) {
-    return true;
-  }
-
-  return false;
+  return isPermitOwnerForUser(permit, currentUser);
 };
 
 export const canUserResubmitPermit = (
@@ -80,21 +117,9 @@ export const canUserResubmitPermit = (
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;
 
-  if (!auth.hasPermission("permits.request.create")) return false;
+  if (!auth.hasAnyPermission(["permits.request.create", "permits.request.edit"])) return false;
 
-  const permitUserId = permit.userId || permit.user_id || permit.user?.id;
-  const currentUserId = currentUser.id;
-  if (permitUserId && currentUserId && Number(permitUserId) === Number(currentUserId)) {
-    return true;
-  }
-
-  const permitVendorId = permit.vendorId || permit.vendor_id || permit.vendor?.id;
-  const currentVendorId = currentUser.vendor_id || currentUser.vendor?.id;
-  if (permitVendorId && currentVendorId && Number(permitVendorId) === Number(currentVendorId)) {
-    return true;
-  }
-
-  return false;
+  return isPermitOwnerForUser(permit, currentUser);
 };
 
 export const getStatusBadge = (status: string) => {

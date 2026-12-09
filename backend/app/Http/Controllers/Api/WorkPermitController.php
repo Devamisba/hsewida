@@ -216,8 +216,8 @@ class WorkPermitController extends Controller
             'jsas', 
             'user:id,name,company_name', 
             'approvals.user:id,name', 
-            'parentPermit:id,permit_number,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -317,8 +317,8 @@ class WorkPermitController extends Controller
             'workers', 
             'jsas', 
             'approvals.user:id,name', 
-            'parentPermit:id,permit_number,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
