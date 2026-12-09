@@ -12,8 +12,8 @@ const DEMO_ACCOUNTS = [
   { role: "pic_vendor", label: "PIC Widatra (Internal)", nip: "K302", name: "PIC Widatra" },
   { role: "hse", label: "Ahli K3 Umum (Safety Officer)", nip: "K301", name: "Ahli K3 Umum" },
   { role: "pic_k3", label: "PIC K3 (Monitoring)", nip: "PK10006", name: "PIC K3 Widatra" },
-  { role: "ga_dept_head", label: "HRD&GA Dept Head", nip: "GA10004", name: "P. Andaru" },
-  { role: "ga_div_head", label: "HRD&GA Division Head", nip: "GA10005", name: "P. Effendy" },
+  { role: "ga_dept_head", label: "HRD & GA Dept Head", nip: "GA10004", name: "P. Andaru" },
+  { role: "ga_div_head", label: "HRD & GA Division Head", nip: "GA10005", name: "P. Effendy" },
 ];
 
 export default function LoginPage() {

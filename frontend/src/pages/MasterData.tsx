@@ -1171,8 +1171,8 @@ export default function MasterDataPage() {
                                   u.role?.code === 'pic_vendor' ? 'bg-indigo-100 text-indigo-800' : 'bg-blue-100 text-blue-800'
                                 }`}>
                                   {u.role ? (
-                                    u.role.code === 'ga_dept_head' || u.role.name === 'Head Dept HRD&GA' || u.role.name === 'Dept Head HRD&GA' ? 'HRD&GA Dept Head' :
-                                    u.role.code === 'ga_div_head' || u.role.name === 'Head Division HRD&GA' ? 'HRD&GA Division Head' :
+                                    u.role.code === 'ga_dept_head' || u.role.name === 'Head Dept HRD&GA' || u.role.name === 'Dept Head HRD&GA' || u.role.name === 'HRD&GA Dept Head' ? 'HRD & GA Dept Head' :
+                                    u.role.code === 'ga_div_head' || u.role.name === 'Head Division HRD&GA' || u.role.name === 'HRD&GA Division Head' ? 'HRD & GA Division Head' :
                                     u.role.code === 'hse' || u.role.name === 'Tim K3 / HSE Officer' || u.role.name === 'HSE Officer' ? 'Safety Officer' :
                                     u.role.name
                                   ) : "Tanpa Role"}

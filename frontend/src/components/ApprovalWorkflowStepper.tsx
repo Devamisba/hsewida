@@ -53,19 +53,19 @@ const STEPS: StepDef[] = [
   {
     key: "ga_dept_head",
     stepNumber: 3,
-    title: "HRD&GA Dept Head",
+    title: "HRD & GA Dept Head",
     subtitle: "Validasi Area & Fasilitas",
     roleCode: "ga_dept_head",
-    roleName: "HRD&GA Dept Head",
+    roleName: "HRD & GA Dept Head",
     permission: "review.ga_dept.approve",
   },
   {
     key: "ga_div_head",
     stepNumber: 4,
-    title: "HRD&GA Division Head",
+    title: "HRD & GA Division Head",
     subtitle: "Otorisasi Final Izin",
     roleCode: "ga_div_head",
-    roleName: "HRD&GA Division Head",
+    roleName: "HRD & GA Division Head",
     permission: "review.ga_div.approve",
   },
 ];

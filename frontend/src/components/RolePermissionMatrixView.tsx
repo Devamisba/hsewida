@@ -121,7 +121,7 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_ga_dept",
-        name: "Review Izin — Tahap 3 (HRD&GA Dept Head)",
+        name: "Review Izin — Tahap 3 (HRD & GA Dept Head)",
         description: "Menu Review Izin: antrean & validasi administratif area serta dokumen pekerja",
         actions: {
           view: "review.ga_dept.view",
@@ -130,7 +130,7 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_ga_div",
-        name: "Review Izin — Tahap 4 (HRD&GA Division Head)",
+        name: "Review Izin — Tahap 4 (HRD & GA Division Head)",
         description: "Menu Review Izin: otorisasi akhir untuk menerbitkan status izin Disetujui",
         actions: {
           view: "review.ga_div.view",

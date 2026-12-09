@@ -291,7 +291,7 @@ export default function HistoryPage() {
 
   const handleOpenPrintModal = (permit: any) => {
     if (!canPrintPermit(permit.status)) {
-      showSystemAlert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD&GA Division Head).");
+      showSystemAlert("Dokumen Izin Kerja resmi hanya dapat dicetak setelah disetujui penuh oleh seluruh pihak berwenang (hingga HRD & GA Division Head).");
       return;
     }
     setPrintModalPermit(permit);
@@ -1573,7 +1573,7 @@ export default function HistoryPage() {
                     {selectedRequest.status === "Ditolak" ? (
                       <span>Izin kerja ini <strong>ditolak</strong> dan tidak dapat diterbitkan sebagai dokumen resmi.</span>
                     ) : (
-                      <span>Dokumen resmi baru dapat dicetak setelah disetujui penuh oleh <strong>HRD&GA Division Head</strong>.</span>
+                      <span>Dokumen resmi baru dapat dicetak setelah disetujui penuh oleh <strong>HRD & GA Division Head</strong>.</span>
                     )}
                   </div>
                 )}
@@ -1645,7 +1645,7 @@ export default function HistoryPage() {
                       <button
                         disabled
                         className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
-                        title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD&GA Division Head"
+                        title="Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD & GA Division Head"
                       >
                         <Lock size={16} /> {selectedRequest.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
                       </button>

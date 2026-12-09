@@ -61,10 +61,10 @@ export const auth = {
       if (!raw) return null;
       const user = JSON.parse(raw);
       if (user?.role) {
-        if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA') {
-          user.role.name = 'HRD&GA Dept Head';
-        } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA') {
-          user.role.name = 'HRD&GA Division Head';
+        if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA' || user.role.name === 'HRD&GA Dept Head') {
+          user.role.name = 'HRD & GA Dept Head';
+        } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA' || user.role.name === 'HRD&GA Division Head') {
+          user.role.name = 'HRD & GA Division Head';
         } else if (user.role.code === 'hse' || user.role.name === 'Tim K3 / HSE Officer' || user.role.name === 'HSE Officer') {
           user.role.name = 'Safety Officer';
         }
@@ -81,10 +81,10 @@ export const auth = {
   setSession(token: string, user: any) {
     if (typeof window === 'undefined') return;
     if (user?.role) {
-      if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA') {
-        user.role.name = 'HRD&GA Dept Head';
-      } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA') {
-        user.role.name = 'HRD&GA Division Head';
+      if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA' || user.role.name === 'HRD&GA Dept Head') {
+        user.role.name = 'HRD & GA Dept Head';
+      } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA' || user.role.name === 'HRD&GA Division Head') {
+        user.role.name = 'HRD & GA Division Head';
       } else if (user.role.code === 'hse' || user.role.name === 'Tim K3 / HSE Officer' || user.role.name === 'HSE Officer') {
         user.role.name = 'Safety Officer';
       }
@@ -108,10 +108,10 @@ export const auth = {
   setUser(user: any) {
     if (typeof window === 'undefined') return;
     if (user?.role) {
-      if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA') {
-        user.role.name = 'HRD&GA Dept Head';
-      } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA') {
-        user.role.name = 'HRD&GA Division Head';
+      if (user.role.code === 'ga_dept_head' || user.role.name === 'Head Dept HRD&GA' || user.role.name === 'Dept Head HRD&GA' || user.role.name === 'HRD&GA Dept Head') {
+        user.role.name = 'HRD & GA Dept Head';
+      } else if (user.role.code === 'ga_div_head' || user.role.name === 'Head Division HRD&GA' || user.role.name === 'HRD&GA Division Head') {
+        user.role.name = 'HRD & GA Division Head';
       } else if (user.role.code === 'hse' || user.role.name === 'Tim K3 / HSE Officer' || user.role.name === 'HSE Officer') {
         user.role.name = 'Safety Officer';
       }

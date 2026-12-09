@@ -22,6 +22,19 @@ export function calculateInclusiveDays(startDate?: string, endDate?: string): nu
 export function formatPermitStatus(status?: string | null): string {
   if (!status) return "";
   if (status === "Menunggu PIC Vendor") return "Menunggu PIC Widatra";
+  if (
+    status === "Menunggu Dept Head HRD&GA" ||
+    status === "Menunggu Head Dept HRD&GA" ||
+    status === "Menunggu GA Dept Head"
+  ) {
+    return "Menunggu HRD & GA Dept Head";
+  }
+  if (
+    status === "Menunggu Head Division HRD&GA" ||
+    status === "Menunggu GA Div Head"
+  ) {
+    return "Menunggu HRD & GA Division Head";
+  }
   return status;
 }
 

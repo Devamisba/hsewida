@@ -34,12 +34,12 @@ class RoleAndPermissionSeeder extends Seeder
             ],
             [
                 'code' => 'ga_dept_head',
-                'name' => 'HRD&GA Dept Head',
+                'name' => 'HRD & GA Dept Head',
                 'description' => 'Melakukan review administratif tahap 3 (validasi data pekerja eksternal, asuransi/BPJS, akses area).',
             ],
             [
                 'code' => 'ga_div_head',
-                'name' => 'HRD&GA Division Head',
+                'name' => 'HRD & GA Division Head',
                 'description' => 'Melakukan validasi akhir tahap 4 (Final Sign-off) yang mengaktifkan status ijin kerja resmi.',
             ],
             [
