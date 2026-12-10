@@ -128,8 +128,8 @@ class WorkPermitController extends Controller
             'workers', 
             'jsas', 
             'approvals.user:id,name',
-            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,status,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -216,8 +216,8 @@ class WorkPermitController extends Controller
             'jsas', 
             'user:id,name,company_name', 
             'approvals.user:id,name', 
-            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,status,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -317,8 +317,8 @@ class WorkPermitController extends Controller
             'workers', 
             'jsas', 
             'approvals.user:id,name', 
-            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,status,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -676,6 +676,27 @@ class WorkPermitController extends Controller
                 ], 422);
             }
 
+            // Cek apakah target proyek izin induk / masa berlaku induk sudah habis
+            $today = Carbon::today();
+            $parentEnd = $parentPermit->end_date ? Carbon::parse($parentPermit->end_date)->startOfDay() : null;
+            if ($parentEnd && $parentEnd->lt($today)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Masa berlaku izin kerja induk {$parentPermit->permit_number} telah berakhir, sehingga tidak dapat diperpanjang atau diajukan ulang."
+                ], 422);
+            }
+            $rootProjectEnd = $this->resolveRootProjectEndDate($parentPermit);
+            if ($rootProjectEnd && $rootProjectEnd->lt($today)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Target proyek dari izin kerja induk telah berakhir pada {$rootProjectEnd->toDateString()}, sehingga tidak dapat diperpanjang atau diajukan ulang."
+                ], 422);
+            }
+
+            if ($rootProjectEnd && $projectEnd->lt($rootProjectEnd)) {
+                $projectEnd = $rootProjectEnd;
+            }
+
             $extensionPhase = ($parentPermit->extension_phase ?: 0) + 1;
             $rootPermitId = $parentPermit->root_permit_id ?: $parentPermit->id;
             // Warisi user_id & vendor_id pemilik izin induk agar perpanjangan yang dibuat Admin/petugas
@@ -801,6 +822,23 @@ class WorkPermitController extends Controller
         });
     }
 
+    private function resolveRootProjectEndDate(WorkPermit $permit): ?Carbon
+    {
+        $rootPermit = null;
+        if ($permit->root_permit_id && (int)$permit->root_permit_id !== (int)$permit->id) {
+            $rootPermit = $permit->relationLoaded('rootPermit')
+                ? $permit->rootPermit
+                : WorkPermit::find($permit->root_permit_id);
+        }
+
+        $candidate = $rootPermit?->project_end_date
+            ?? $permit->project_end_date
+            ?? $rootPermit?->end_date
+            ?? $permit->end_date;
+
+        return $candidate ? Carbon::parse($candidate)->startOfDay() : null;
+    }
+
     private function resolveStagePermission(string $status): ?string
     {
         return match ($status) {
@@ -840,8 +878,8 @@ class WorkPermitController extends Controller
             'workers.documents',
             'jsas',
             'approvals.user:id,name',
-            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,request_type,extension_phase',
-            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,job_title,status',
+            'parentPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,status,job_title,request_type,extension_phase',
+            'rootPermit:id,permit_number,user_id,vendor_id,start_date,end_date,project_end_date,job_title,status',
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
@@ -1106,6 +1144,21 @@ class WorkPermitController extends Controller
 
         $endDate = Carbon::parse($parent->end_date)->startOfDay();
         $today = Carbon::today();
+        if ($endDate->lt($today)) {
+            return response()->json([
+                'success' => false,
+                'message' => "Masa berlaku izin kerja induk {$parent->permit_number} telah berakhir, sehingga tidak dapat diperpanjang."
+            ], 422);
+        }
+
+        $rootProjectEnd = $this->resolveRootProjectEndDate($parent);
+        if ($rootProjectEnd && $rootProjectEnd->lt($today)) {
+            return response()->json([
+                'success' => false,
+                'message' => "Target proyek dari izin kerja induk telah berakhir pada {$rootProjectEnd->toDateString()}, sehingga tidak dapat diperpanjang lagi."
+            ], 422);
+        }
+
         $diffDays = $today->diffInDays($endDate, false);
 
         if ($diffDays > $extensionWindowDays) {
@@ -1117,7 +1170,7 @@ class WorkPermitController extends Controller
 
         $nextPhase = ($parent->extension_phase ?: 0) + 1;
         $rootPermit = $parent->root_permit_id ? WorkPermit::find($parent->root_permit_id) : $parent;
-        $parentProjectEnd = $parent->project_end_date ? Carbon::parse($parent->project_end_date)->startOfDay() : $endDate;
+        $parentProjectEnd = $rootProjectEnd ?: ($parent->project_end_date ? Carbon::parse($parent->project_end_date)->startOfDay() : $endDate);
         $nextStartDate = $endDate->copy()->addDay();
         $maxNextEndDate = $nextStartDate->copy()->addDays($durationToAdd);
         $suggestedEndDate = ($parentProjectEnd->gt($nextStartDate) && $parentProjectEnd->lt($maxNextEndDate)) 
@@ -1203,8 +1256,13 @@ class WorkPermitController extends Controller
             }
 
             // Window check: remaining days <= extensionWindowDays AND not expired (end_date >= today)
+            // serta target proyek izin induk belum berakhir
             $endDate = Carbon::parse($permit->end_date)->startOfDay();
             if ($endDate->lt($today)) {
+                return false;
+            }
+            $rootProjectEnd = $this->resolveRootProjectEndDate($permit);
+            if ($rootProjectEnd && $rootProjectEnd->lt($today)) {
                 return false;
             }
             $diffDays = $today->diffInDays($endDate, false);
@@ -1214,7 +1272,8 @@ class WorkPermitController extends Controller
             $diffDays = $today->diffInDays($endDate, false);
             $nextPhase = ($permit->extension_phase ?: 0) + 1;
             $rootPermit = $permit->root_permit_id ? WorkPermit::find($permit->root_permit_id) : $permit;
-            $parentProjectEnd = $permit->project_end_date ? Carbon::parse($permit->project_end_date)->startOfDay() : $endDate;
+            $rootProjectEnd = $this->resolveRootProjectEndDate($permit);
+            $parentProjectEnd = $rootProjectEnd ?: ($permit->project_end_date ? Carbon::parse($permit->project_end_date)->startOfDay() : $endDate);
             $nextStartDate = $endDate->copy()->addDay();
             $maxNextEndDate = $nextStartDate->copy()->addDays($durationToAdd);
             $suggestedEndDate = ($parentProjectEnd->gt($nextStartDate) && $parentProjectEnd->lt($maxNextEndDate)) 

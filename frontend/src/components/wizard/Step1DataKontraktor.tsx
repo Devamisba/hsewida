@@ -365,12 +365,12 @@ export function Step1DataKontraktor({ data, updateData }: { data: any, updateDat
         {/* Dropdown / Alert saat Mode Perpanjangan */}
         {data.requestType === "Perpanjangan" && (
           <div className="mt-3 animate-in fade-in slide-in-from-top-2 duration-300">
-            {loadingEligible ? (
+            {loadingEligible && !data.parentPermitId ? (
               <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-center gap-3 text-sm text-gray-600">
                 <Loader2 className="w-5 h-5 animate-spin text-amber-600" />
                 <span>Memeriksa daftar izin kerja yang dapat diperpanjang...</span>
               </div>
-            ) : eligiblePermits.length === 0 ? (
+            ) : eligiblePermits.length === 0 && !data.parentPermitId ? (
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl space-y-2 text-rose-900 text-sm shadow-xs">
                 <div className="flex items-center gap-2 font-bold text-rose-800">
                   <AlertTriangle size={18} className="text-rose-600 shrink-0" />
@@ -416,6 +416,12 @@ export function Step1DataKontraktor({ data, updateData }: { data: any, updateDat
                     className="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 shadow-xs cursor-pointer font-medium"
                   >
                     <option value="">-- Pilih Dokumen Izin Kerja Acuan --</option>
+                    {data.parentPermitId &&
+                      !eligiblePermits.some((p) => String(p.id) === String(data.parentPermitId)) && (
+                        <option value={data.parentPermitId}>
+                          {data.parentPermitNumber || `Izin #${data.parentPermitId}`} - {data.jenisPekerjaan || "Pekerjaan Vendor"} | Lanjut ke Fase {data.extensionPhase || 1}
+                        </option>
+                      )}
                     {eligiblePermits.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.permit_number} - {p.job_title} | Berakhir: {formatDateDDMMYY(p.end_date)} (Sisa {p.days_remaining} Hari) | Lanjut ke Fase {p.next_phase}

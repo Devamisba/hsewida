@@ -90,6 +90,24 @@ const isPermitOwnerForUser = (permit: any, currentUser: any): boolean => {
   return false;
 };
 
+const resolveRootProjectEndDate = (permit: any): string | null => {
+  const root = permit?.rootPermit || permit?.root_permit;
+  const parent = permit?.parentPermit || permit?.parent_permit;
+  const raw =
+    root?.projectEndDate ||
+    root?.project_end_date ||
+    parent?.projectEndDate ||
+    parent?.project_end_date ||
+    permit?.projectEndDate ||
+    permit?.project_end_date ||
+    root?.endDate ||
+    root?.end_date ||
+    permit?.selesaiKerja ||
+    permit?.end_date ||
+    null;
+  return raw ? String(raw).substring(0, 10) : null;
+};
+
 export const canUserExtendPermit = (
   permit: any,
   currentUser: any,
@@ -98,6 +116,13 @@ export const canUserExtendPermit = (
   if (!permit || !currentUser) return false;
   if (!isEligibleForExtension(permit.selesaiKerja, permit.status, windowDays)) return false;
   if (permit.hasActiveChild) return false;
+
+  // Bila Target Proyek dari izin induk sudah melewati hari ini, perpanjangan dikunci
+  const todayStr = new Date().toLocaleDateString("en-CA");
+  const rootProjectEnd = resolveRootProjectEndDate(permit);
+  if (rootProjectEnd && todayStr > rootProjectEnd) {
+    return false;
+  }
 
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;
@@ -113,6 +138,36 @@ export const canUserResubmitPermit = (
 ): boolean => {
   if (!permit || !currentUser) return false;
   if (permit.status !== "Ditolak") return false;
+
+  // Untuk izin Perpanjangan yang ditolak: hanya boleh resubmit jika izin induk masih aktif/Disetujui,
+  // belum punya perpanjangan aktif lain, dan target proyek izin induk belum habis
+  const isExtension =
+    permit.requestType === "Perpanjangan" ||
+    permit.request_type === "Perpanjangan" ||
+    (typeof permit.extensionPhase === "number" && permit.extensionPhase > 0) ||
+    Boolean(permit.parentPermitId || permit.parent_permit_id);
+
+  if (isExtension) {
+    const todayStr = new Date().toLocaleDateString("en-CA");
+    const rootProjectEnd = resolveRootProjectEndDate(permit);
+    if (rootProjectEnd && todayStr > rootProjectEnd) {
+      return false;
+    }
+
+    const parent = permit.parentPermit || permit.parent_permit;
+    if (parent) {
+      if (parent.status && parent.status !== "Disetujui") {
+        return false;
+      }
+      if (parent.hasActiveChild === true || parent.has_active_child_extension === true) {
+        return false;
+      }
+      const parentEnd = parent.endDate || parent.end_date || permit.parentEndDate;
+      if (parentEnd && todayStr > String(parentEnd).substring(0, 10)) {
+        return false;
+      }
+    }
+  }
 
   const roleCode = (currentUser?.role?.code || auth.getRole() || "").toLowerCase().trim();
   if (roleCode === "admin") return true;

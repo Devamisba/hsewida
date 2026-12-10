@@ -62,6 +62,75 @@ export default function CreateRequestPage() {
   // Global Form State - Auto prefill if launched from Extension action
   const [formData, setFormData] = useState(() => {
     if (extendState?.resubmitMode) {
+      const isExtensionResubmit =
+        extendState.requestType === "Perpanjangan" ||
+        (typeof extendState.extensionPhase === "number" && extendState.extensionPhase > 0) ||
+        Boolean(extendState.parentPermitId);
+
+      if (isExtensionResubmit) {
+        const todayStr = format(new Date(), "yyyy-MM-dd");
+        const rawStart = extendState.mulaiKerja ? String(extendState.mulaiKerja).substring(0, 10) : "";
+        const rawEnd = extendState.selesaiKerja ? String(extendState.selesaiKerja).substring(0, 10) : "";
+        const nextStart = rawStart && rawStart >= todayStr ? rawStart : todayStr;
+        let nextEnd = rawEnd && rawEnd >= nextStart ? rawEnd : format(addDays(new Date(nextStart), 5), "yyyy-MM-dd");
+        const maxProjEnd = extendState.rootPermit?.projectEndDate || extendState.parentPermit?.projectEndDate || extendState.projectEndDate || "";
+        if (maxProjEnd && nextEnd > maxProjEnd && maxProjEnd >= nextStart) {
+          nextEnd = maxProjEnd;
+        }
+
+        const extPhase =
+          typeof extendState.extensionPhase === "number" && extendState.extensionPhase > 0
+            ? extendState.extensionPhase
+            : ((extendState.parentPermit?.extensionPhase ?? 0) + 1);
+        const parentId = extendState.parentPermitId || extendState.parentPermit?.id || null;
+        const parentNum = extendState.parentPermit?.permitNumber || extendState.parentPermitNumber || "";
+        const rootId = extendState.rootPermitId || extendState.rootPermit?.id || parentId;
+        const rootNum = extendState.rootPermit?.permitNumber || extendState.rootPermitNumber || parentNum;
+        const rootStart = extendState.cumulativeStartDate || extendState.rootPermit?.startDate || extendState.parentPermit?.startDate || "";
+
+        return {
+          // Step 1
+          requestType: "Perpanjangan",
+          extensionPhase: extPhase,
+          rootPermitId: rootId,
+          rootPermitNumber: rootNum,
+          rootStartDate: rootStart,
+          parentPermitId: parentId,
+          parentPermitNumber: parentNum,
+          parentStartDate: extendState.parentPermit?.startDate || extendState.cumulativeStartDate || "",
+          parentEndDate: extendState.parentPermit?.endDate || extendState.parentEndDate || "",
+          projectEndDate: maxProjEnd,
+          namaKontraktor: extendState.namaKontraktor || "",
+          jenisPekerjaan: extendState.jenisPekerjaan || "",
+          mulaiKerja: nextStart,
+          selesaiKerja: nextEnd,
+          penanggungJawab: extendState.penanggungJawab || "",
+          noHpPJ: extendState.noHpPJ || "",
+          pengawasPekerjaan: extendState.pengawasPekerjaan || "",
+          noHpPengawas: extendState.noHpPengawas || "",
+          pengawasHse: extendState.pengawasHse || "Ahli K3 Umum",
+          noHpHse: extendState.noHpHse || "085566778899",
+          totalTenagaKerja: String(extendState.pekerja?.length || extendState.totalTenagaKerja || "1"),
+          jamKerjaMulai: extendState.jamKerjaMulai || "08:00",
+          jamKerjaAkhir: extendState.jamKerjaAkhir || "17:00",
+          lokasi: extendState.lokasi || "",
+
+          // Step 2
+          permitTypes: Array.isArray(extendState.permitTypes) ? extendState.permitTypes : [],
+          otherPermitType: extendState.otherPermitType || "",
+          ppe: Array.isArray(extendState.ppe) ? extendState.ppe : [],
+          otherPpe: extendState.otherPpe || "",
+          workEquipment: extendState.workEquipment?.length ? extendState.workEquipment : ["", "", ""],
+
+          // Step 3
+          pekerja: extendState.pekerja?.length ? extendState.pekerja : [createEmptyWorker(1)],
+
+          // Step 4
+          jsa: extendState.jsa?.length ? extendState.jsa : [createEmptyJsa(1)],
+          disclaimerAccepted: false,
+        };
+      }
+
       return {
         // Step 1
         requestType: "Baru",
@@ -524,16 +593,27 @@ export default function CreateRequestPage() {
           </div>
 
           {extendState?.resubmitMode && (
-            <div className="mb-6 p-4 bg-blue-50/90 border border-blue-200 rounded-xl space-y-2 text-blue-900 text-sm shadow-sm animate-in fade-in">
+            <div className={cn(
+              "mb-6 p-4 border rounded-xl space-y-2 text-sm shadow-sm animate-in fade-in",
+              formData.requestType === "Perpanjangan"
+                ? "bg-amber-50/90 border-amber-200 text-amber-950"
+                : "bg-blue-50/90 border-blue-200 text-blue-900"
+            )}>
               <div className="flex items-center gap-2.5 font-bold">
-                <RotateCcw size={18} className="text-blue-600 shrink-0" />
-                <span>Mode Pengajuan Kembali (Re-Submit) Izin Kerja #{extendState.permitNumber || extendState.id}</span>
+                <RotateCcw size={18} className={formData.requestType === "Perpanjangan" ? "text-amber-700 shrink-0" : "text-blue-600 shrink-0"} />
+                <span>
+                  {formData.requestType === "Perpanjangan"
+                    ? `Mode Pengajuan Kembali (Re-Submit) Perpanjangan Ke-${formData.extensionPhase || 1} — #${extendState.permitNumber || extendState.id}`
+                    : `Mode Pengajuan Kembali (Re-Submit) Izin Kerja #${extendState.permitNumber || extendState.id}`}
+                </span>
               </div>
-              <p className="text-xs text-blue-700 leading-relaxed">
-                Seluruh data pekerjaan, vendor, rincian {formData.pekerja?.length || 0} tenaga kerja, dan tabel JSA keselamatan telah dimuat secara otomatis. Silakan tentukan periode tanggal kerja baru Anda di bawah ini lalu lanjutkan ke langkah berikutnya.
+              <p className={cn("text-xs leading-relaxed", formData.requestType === "Perpanjangan" ? "text-amber-800" : "text-blue-700")}>
+                {formData.requestType === "Perpanjangan"
+                  ? `Pengajuan ulang ini tetap menyambung ke izin acuan ${formData.parentPermitNumber || formData.rootPermitNumber || "induk"} (tanpa aturan min. H-3). Seluruh data pekerjaan, ${formData.pekerja?.length || 0} pekerja, APD, dan JSA telah dimuat — silakan perbaiki bagian yang ditolak lalu kirim ulang.`
+                  : `Seluruh data pekerjaan, vendor, rincian ${formData.pekerja?.length || 0} tenaga kerja, dan tabel JSA keselamatan telah dimuat secara otomatis. Silakan tentukan periode tanggal kerja baru Anda di bawah ini lalu lanjutkan ke langkah berikutnya.`}
               </p>
               {extendState.rejectReason && (
-                <div className="p-2.5 bg-white/80 rounded-lg border border-blue-200/60 text-xs text-rose-700">
+                <div className="p-2.5 bg-white/80 rounded-lg border border-rose-200/80 text-xs text-rose-700">
                   <span className="font-bold">Catatan Penolakan Sebelumnya:</span> {extendState.rejectReason}
                 </div>
               )}
