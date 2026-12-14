@@ -229,22 +229,80 @@ class MonitoringController extends Controller
             $selectedMonth = now()->format('Y-m');
         }
 
-        $inspectionsThisMonthQuery = FacilityInspection::where(function($q) use ($targetYear, $targetMonth) {
-            $q->whereYear('inspection_date', $targetYear)->whereMonth('inspection_date', $targetMonth)
-              ->orWhere(function($sq) use ($targetYear, $targetMonth) {
-                  $sq->whereNull('inspection_date')
-                     ->whereYear('created_at', $targetYear)
-                     ->whereMonth('created_at', $targetMonth);
-              });
-        });
-        $checkedFacilityIdsThisMonth = (clone $inspectionsThisMonthQuery)->pluck('facility_id')->unique()->toArray();
+        $selectedMonthStart = Carbon::create($targetYear, $targetMonth, 1)->startOfMonth();
+        $currentMonthStart = Carbon::now()->startOfMonth();
+        if ($selectedMonthStart->lt($currentMonthStart)) {
+            $daysLeftInMonth = 0;
+        } elseif ($selectedMonthStart->gt($currentMonthStart)) {
+            $daysLeftInMonth = $selectedMonthStart->daysInMonth;
+        } else {
+            $daysLeftInMonth = max(0, (int) Carbon::now()->diffInDays(Carbon::now()->endOfMonth()));
+        }
+
+        $applyMonthScope = function ($q) use ($targetYear, $targetMonth) {
+            $q->where(function ($mq) use ($targetYear, $targetMonth) {
+                $mq->where(function ($dq) use ($targetYear, $targetMonth) {
+                    $dq->whereYear('inspection_date', $targetYear)
+                       ->whereMonth('inspection_date', $targetMonth);
+                })->orWhere(function ($cq) use ($targetYear, $targetMonth) {
+                    $cq->whereNull('inspection_date')
+                       ->whereYear('created_at', $targetYear)
+                       ->whereMonth('created_at', $targetMonth);
+                });
+            });
+        };
+
+        $monthInspectionsQuery = FacilityInspection::query();
+        $applyMonthScope($monthInspectionsQuery);
+
+        $latestInspectionIdsInMonth = (clone $monthInspectionsQuery)
+            ->selectRaw('MAX(id) as latest_id')
+            ->groupBy('facility_id')
+            ->pluck('latest_id')
+            ->map(fn($id) => (int) $id)
+            ->filter()
+            ->values()
+            ->toArray();
+
+        $checkedFacilityIdsThisMonth = (clone $monthInspectionsQuery)
+            ->distinct()
+            ->pluck('facility_id')
+            ->map(fn($id) => (int) $id)
+            ->values()
+            ->toArray();
         $checkedFacilitySet = array_flip($checkedFacilityIdsThisMonth);
+
+        $applyLatestInMonthScope = function ($q) use ($latestInspectionIdsInMonth) {
+            if (empty($latestInspectionIdsInMonth)) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $q->whereIn('facility_inspections.id', $latestInspectionIdsInMonth);
+            }
+        };
+
+        $applyVerifiedScope = function ($q) use ($applyLatestInMonthScope) {
+            $applyLatestInMonthScope($q);
+            $q->where(function ($vq) {
+                $vq->where('verification_status', 'VERIFIED')
+                   ->orWhere('inspection_stage', 'PIC_VERIFIED');
+            });
+        };
+
+        $applyPendingScope = function ($q) use ($applyLatestInMonthScope) {
+            $applyLatestInMonthScope($q);
+            $q->where(function ($sq) {
+                $sq->whereNull('verification_status')
+                   ->orWhereNotIn('verification_status', ['VERIFIED', 'REVISE', 'REFILL_REQUESTED']);
+            })->where(function ($sq) {
+                $sq->whereNull('inspection_stage')
+                   ->orWhere('inspection_stage', '!=', 'PIC_VERIFIED');
+            });
+        };
 
         $query = SafetyFacility::with([
             'location',
             'consumableCycle',
             'conditionSchedule',
-            'latestInspection.inspector:id,name',
         ]);
 
         // 1. Filter Category (apar, hydrant, emergency_door, p3k, safety_mirror, assembly_point, all)
@@ -259,86 +317,82 @@ class MonitoringController extends Controller
 
         // 3. Search Keyword
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
+            $query->where(function ($q) use ($search, $applyLatestInMonthScope) {
                 $q->where('code', 'like', "%{$search}%")
                   ->orWhere('nama_item', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%")
                   ->orWhere('qr_code_id', 'like', "%{$search}%")
+                  ->orWhere('area_zone', 'like', "%{$search}%")
                   ->orWhereHas('location', function ($lq) use ($search) {
                       $lq->where('name', 'like', "%{$search}%");
                   })
-                  ->orWhereHas('latestInspection', function ($iq) use ($search) {
-                      $iq->where('inspector_name', 'like', "%{$search}%")
-                         ->orWhere('pic_name', 'like', "%{$search}%")
-                         ->orWhere('notes', 'like', "%{$search}%")
-                         ->orWhere('verification_notes', 'like', "%{$search}%");
+                  ->orWhereHas('inspections', function ($iq) use ($search, $applyLatestInMonthScope) {
+                      $applyLatestInMonthScope($iq);
+                      $iq->where(function ($sq) use ($search) {
+                          $sq->where('inspector_name', 'like', "%{$search}%")
+                             ->orWhere('pic_name', 'like', "%{$search}%")
+                             ->orWhere('notes', 'like', "%{$search}%")
+                             ->orWhere('verification_notes', 'like', "%{$search}%");
+                      });
                   });
             });
         }
 
-        // 4. Filter Date Range on inspection
+        // 4. Filter Date Range on inspection in selected month cycle
         if ($dateRange !== 'all') {
-            $query->whereHas('latestInspection', function ($iq) use ($dateRange) {
+            $query->whereHas('inspections', function ($iq) use ($dateRange, $applyLatestInMonthScope, $targetYear, $targetMonth) {
+                $applyLatestInMonthScope($iq);
                 if ($dateRange === 'today') {
                     $iq->whereDate('created_at', Carbon::today());
                 } elseif ($dateRange === 'last_7_days') {
                     $iq->whereDate('created_at', '>=', Carbon::today()->subDays(7));
                 } elseif ($dateRange === 'this_month') {
-                    $iq->whereMonth('created_at', Carbon::now()->month)
-                       ->whereYear('created_at', Carbon::now()->year);
+                    $iq->whereYear('created_at', $targetYear)
+                       ->whereMonth('created_at', $targetMonth);
                 }
             });
         }
 
-        // 5. Filter Check Status (UNCHECKED vs CHECKED in selected month or overall)
+        // 5. Filter Check Status (UNCHECKED vs CHECKED vs PENDING vs VERIFIED in selected month)
         if ($checkStatus === 'UNCHECKED' || $checkStatus === 'UNCHECKED_MONTH') {
-            $query->whereNotIn('safety_facilities.id', $checkedFacilityIdsThisMonth);
+            if (!empty($checkedFacilityIdsThisMonth)) {
+                $query->whereNotIn('safety_facilities.id', $checkedFacilityIdsThisMonth);
+            }
         } elseif ($checkStatus === 'CHECKED' || $checkStatus === 'CHECKED_MONTH') {
-            $query->whereIn('safety_facilities.id', $checkedFacilityIdsThisMonth);
+            if (empty($checkedFacilityIdsThisMonth)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('safety_facilities.id', $checkedFacilityIdsThisMonth);
+            }
         } elseif ($checkStatus === 'PENDING') {
-            $query->whereHas('latestInspection', function ($q) {
-                $q->where(function ($sq) {
-                    $sq->whereNull('verification_status')
-                       ->orWhere('verification_status', '!=', 'VERIFIED')
-                       ->orWhere('inspection_stage', 'PETUGAS')
-                       ->orWhere('inspection_stage', 'PETUGAS_SUBMITTED');
-                })->where('inspection_stage', '!=', 'PIC_VERIFIED');
-            });
+            $query->whereHas('inspections', $applyPendingScope);
         } elseif ($checkStatus === 'VERIFIED') {
-            $query->whereHas('latestInspection', function ($q) {
-                $q->where('verification_status', 'VERIFIED')
-                  ->orWhere('inspection_stage', 'PIC_VERIFIED');
-            });
+            $query->whereHas('inspections', $applyVerifiedScope);
         }
 
-        // 6. Filter verification_status (if passed specifically)
+        // 6. Filter verification_status (if passed specifically, scoped to selected month)
         if ($verificationStatus && $verificationStatus !== 'ALL') {
             $vst = strtoupper($verificationStatus);
             if (in_array($vst, ['VERIFIED', 'TERVERIFIKASI'])) {
-                $query->whereHas('latestInspection', function ($q) {
-                    $q->where('verification_status', 'VERIFIED')
-                      ->orWhere('inspection_stage', 'PIC_VERIFIED');
-                });
+                $query->whereHas('inspections', $applyVerifiedScope);
             } elseif (in_array($vst, ['PENDING', 'WAITING', 'MENUNGGU', 'MENUNGGU_VERIFIKASI'])) {
-                $query->whereHas('latestInspection', function ($q) {
-                    $q->where(function ($sq) {
-                        $sq->whereNull('verification_status')
-                           ->orWhere('verification_status', '!=', 'VERIFIED')
-                           ->orWhere('inspection_stage', 'PETUGAS')
-                           ->orWhere('inspection_stage', 'PETUGAS_SUBMITTED');
-                    })->where('inspection_stage', '!=', 'PIC_VERIFIED');
-                });
+                $query->whereHas('inspections', $applyPendingScope);
             } elseif ($vst === 'REFILL_REQUESTED' || $vst === 'REVISE') {
-                $query->whereHas('latestInspection', fn($q) => $q->where('verification_status', $vst));
+                $query->whereHas('inspections', function ($q) use ($vst, $applyLatestInMonthScope) {
+                    $applyLatestInMonthScope($q);
+                    $q->where('verification_status', $vst);
+                });
             }
         }
 
-        // 7. Filter result_status (Pass vs Fail)
+        // 7. Filter result_status (Pass vs Fail, scoped to selected month)
         if ($resultStatus && $resultStatus !== 'ALL') {
-            $query->whereHas('latestInspection', fn($q) => $q->where('result_status', $resultStatus));
+            $query->whereHas('inspections', function ($q) use ($resultStatus, $applyLatestInMonthScope) {
+                $applyLatestInMonthScope($q);
+                $q->where('result_status', $resultStatus);
+            });
         }
 
-        // Calculate KPI summary on base query (category + zone)
+        // Calculate KPI summary on base query (category + zone) scoped to selected month
         $baseQuery = SafetyFacility::where('status_aktif', true);
         if ($category && $category !== 'all' && $category !== 'ALL') {
             $baseQuery->where('category', strtolower($category));
@@ -348,29 +402,24 @@ class MonitoringController extends Controller
         }
 
         $totalFacilities = (clone $baseQuery)->count();
-        $checkedFacilities = (clone $baseQuery)->has('latestInspection')->count();
-        $uncheckedFacilities = max(0, $totalFacilities - $checkedFacilities);
 
-        // Real-time monthly tracker counts
-        $checkedThisMonth = (clone $baseQuery)->whereIn('id', $checkedFacilityIdsThisMonth)->count();
+        // Real-time monthly tracker counts for selected month
+        $checkedThisMonth = empty($checkedFacilityIdsThisMonth)
+            ? 0
+            : (clone $baseQuery)->whereIn('id', $checkedFacilityIdsThisMonth)->count();
         $uncheckedThisMonth = max(0, $totalFacilities - $checkedThisMonth);
 
-        $verifiedCount = (clone $baseQuery)->whereHas('latestInspection', function ($q) {
-            $q->where('verification_status', 'VERIFIED')
-              ->orWhere('inspection_stage', 'PIC_VERIFIED');
-        })->count();
+        $verifiedCount = (clone $baseQuery)->whereHas('inspections', $applyVerifiedScope)->count();
+        $pendingCount = (clone $baseQuery)->whereHas('inspections', $applyPendingScope)->count();
 
-        $pendingCount = (clone $baseQuery)->whereHas('latestInspection', function ($q) {
-            $q->where(function ($sq) {
-                $sq->whereNull('verification_status')
-                   ->orWhere('verification_status', '!=', 'VERIFIED')
-                   ->orWhere('inspection_stage', 'PETUGAS')
-                   ->orWhere('inspection_stage', 'PETUGAS_SUBMITTED');
-            })->where('inspection_stage', '!=', 'PIC_VERIFIED');
+        $findingsCount = (clone $baseQuery)->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
+            $applyLatestInMonthScope($q);
+            $q->where('result_status', 'Fail');
         })->count();
-
-        $findingsCount = (clone $baseQuery)->whereHas('latestInspection', fn($q) => $q->where('result_status', 'Fail'))->count();
-        $passedCount = (clone $baseQuery)->whereHas('latestInspection', fn($q) => $q->where('result_status', 'Pass'))->count();
+        $passedCount = (clone $baseQuery)->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
+            $applyLatestInMonthScope($q);
+            $q->where('result_status', 'Pass');
+        })->count();
 
         // Zone counts for active category
         $zoneBase = SafetyFacility::where('status_aktif', true);
@@ -397,26 +446,29 @@ class MonitoringController extends Controller
             'assembly_point' => SafetyFacility::where('status_aktif', true)->where('category', 'assembly_point')->count(),
         ];
 
-        // Apply Sorting (default: code_asc A-01, A-02, A-03...)
+        // Apply Sorting (MySQL strict-mode safe, scoped to selected month)
         if ($sortBy === 'unchecked_first') {
-            $query->leftJoin('facility_inspections as fi_sort', 'fi_sort.facility_id', '=', 'safety_facilities.id')
-                  ->orderByRaw('CASE WHEN fi_sort.id IS NULL THEN 0 ELSE 1 END')
-                  ->orderBy('safety_facilities.code', 'asc')
-                  ->select('safety_facilities.*')
-                  ->distinct();
+            if (!empty($checkedFacilityIdsThisMonth)) {
+                $checkedPlaceholders = implode(',', $checkedFacilityIdsThisMonth);
+                $query->orderByRaw("CASE WHEN safety_facilities.id IN ({$checkedPlaceholders}) THEN 1 ELSE 0 END ASC");
+            }
+            $query->orderBy('safety_facilities.code', 'asc');
         } elseif ($sortBy === 'checked_first') {
-            $query->leftJoin('facility_inspections as fi_sort', 'fi_sort.facility_id', '=', 'safety_facilities.id')
-                  ->orderByRaw('CASE WHEN fi_sort.id IS NOT NULL THEN 0 ELSE 1 END')
-                  ->orderBy('safety_facilities.code', 'asc')
-                  ->select('safety_facilities.*')
-                  ->distinct();
+            if (!empty($checkedFacilityIdsThisMonth)) {
+                $checkedPlaceholders = implode(',', $checkedFacilityIdsThisMonth);
+                $query->orderByRaw("CASE WHEN safety_facilities.id IN ({$checkedPlaceholders}) THEN 0 ELSE 1 END ASC");
+            }
+            $query->orderBy('safety_facilities.code', 'asc');
         } elseif ($sortBy === 'latest') {
-            $query->leftJoin('facility_inspections as fi_sort', 'fi_sort.facility_id', '=', 'safety_facilities.id')
-                  ->orderByRaw('CASE WHEN fi_sort.id IS NOT NULL THEN 0 ELSE 1 END')
-                  ->orderByDesc('fi_sort.created_at')
-                  ->orderBy('safety_facilities.code', 'asc')
-                  ->select('safety_facilities.*')
-                  ->distinct();
+            if (!empty($latestInspectionIdsInMonth)) {
+                $latestPlaceholders = implode(',', $latestInspectionIdsInMonth);
+                $query->orderByRaw(
+                    "(SELECT MAX(fi_sort.created_at) FROM facility_inspections fi_sort WHERE fi_sort.facility_id = safety_facilities.id AND fi_sort.id IN ({$latestPlaceholders})) IS NULL ASC"
+                )->orderByRaw(
+                    "(SELECT MAX(fi_sort.created_at) FROM facility_inspections fi_sort WHERE fi_sort.facility_id = safety_facilities.id AND fi_sort.id IN ({$latestPlaceholders})) DESC"
+                );
+            }
+            $query->orderBy('safety_facilities.code', 'asc');
         } else {
             // Default: strict alphabetical / natural code sorting
             $query->orderBy('code', 'asc');
@@ -433,9 +485,17 @@ class MonitoringController extends Controller
             $facilities = $query->get();
         }
 
-        // Transform into uniform inspection view items
-        $items = $facilities->map(function ($fac) use ($checkedFacilitySet) {
-            $latest = $fac->latestInspection;
+        // Load latest inspection within selected cycle month per facility
+        $monthInspectionsMap = !empty($latestInspectionIdsInMonth)
+            ? FacilityInspection::with('inspector:id,name')
+                ->whereIn('id', $latestInspectionIdsInMonth)
+                ->get()
+                ->keyBy('facility_id')
+            : collect();
+
+        // Transform into uniform inspection view items (scoped to selected month)
+        $items = $facilities->map(function ($fac) use ($checkedFacilitySet, $monthInspectionsMap) {
+            $latest = $monthInspectionsMap->get($fac->id);
             $hasInspection = !is_null($latest);
 
             // Determine unified check status
@@ -523,9 +583,9 @@ class MonitoringController extends Controller
                     'unchecked_this_month' => $uncheckedThisMonth,
                     'percentage_this_month' => $totalFacilities > 0 ? round(($checkedThisMonth / $totalFacilities) * 100, 1) : 0,
                     'selected_month' => $selectedMonth,
-                    'days_left_in_month' => max(0, (int) now()->endOfMonth()->diffInDays(now())),
-                    'all_time_checked' => $checkedFacilities,
-                    'all_time_unchecked' => $uncheckedFacilities,
+                    'days_left_in_month' => $daysLeftInMonth,
+                    'all_time_checked' => $checkedThisMonth,
+                    'all_time_unchecked' => $uncheckedThisMonth,
                     'verified' => $verifiedCount,
                     'pending_verification' => $pendingCount,
                     'findings' => $findingsCount,

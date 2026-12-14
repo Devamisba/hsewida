@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { 
   Search, 
   CheckCircle2, 
@@ -31,6 +31,13 @@ interface InspectionDataTableProps {
   onInspectFacility?: (facility: SafetyFacility) => void;
   onShowSticker?: (facility: SafetyFacility) => void;
   defaultSortBy?: "code_asc" | "unchecked_first" | "checked_first" | "latest";
+}
+
+function getCurrentLocalMonth(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
 }
 
 function ActiveToggleSwitch({
@@ -130,14 +137,18 @@ export function InspectionDataTable({
   });
 
   // Filters
+  const defaultMonth = getCurrentLocalMonth();
   const [facilityCategory, setFacilityCategory] = useState<string>("apar");
   const [checkStatusFilter, setCheckStatusFilter] = useState<string>("ALL");
-  const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState<string>(defaultMonth);
   const [sortBy, setSortBy] = useState<string>(defaultSortBy);
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [selectedZone, setSelectedZone] = useState("ALL");
   const [resultFilter, setResultFilter] = useState("ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -174,8 +185,17 @@ export function InspectionDataTable({
     "monitoring.inspections.approve",
   ]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const fetchInspections = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await api.getAllInspections({
         category: facilityCategory,
@@ -183,12 +203,14 @@ export function InspectionDataTable({
         check_status: checkStatusFilter,
         result_status: resultFilter,
         date_range: dateRangeFilter,
-        search: searchTerm.trim(),
+        search: debouncedSearchTerm,
         sort_by: sortBy,
         page: currentPage,
         per_page: perPage,
         month: selectedMonth,
       });
+
+      if (seq !== fetchSeqRef.current) return;
 
       if (res.success && res.data) {
         setItems(res.data.items || res.data.inspections || []);
@@ -198,14 +220,21 @@ export function InspectionDataTable({
         if (res.data.pagination) setPagination(res.data.pagination);
       } else {
         setItems([]);
+        setPagination({ total: 0, per_page: perPage, current_page: 1, last_page: 1 });
+        setFetchError(res.message || "Gagal memuat data inspeksi fasilitas.");
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.warn("Could not load inspections list:", err.message);
       setItems([]);
+      setPagination({ total: 0, per_page: perPage, current_page: 1, last_page: 1 });
+      setFetchError(err.message || "Terjadi kesalahan saat memuat data inspeksi.");
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [facilityCategory, selectedZone, checkStatusFilter, resultFilter, dateRangeFilter, searchTerm, sortBy, currentPage, perPage, selectedMonth]);
+  }, [facilityCategory, selectedZone, checkStatusFilter, resultFilter, dateRangeFilter, debouncedSearchTerm, sortBy, currentPage, perPage, selectedMonth]);
 
   useEffect(() => {
     fetchInspections();
@@ -237,13 +266,16 @@ export function InspectionDataTable({
 
   // Reset all filters
   const handleResetFilters = () => {
+    const currentMonth = getCurrentLocalMonth();
     setFacilityCategory("apar");
     setSelectedZone("ALL");
     setCheckStatusFilter("ALL");
     setResultFilter("ALL");
     setDateRangeFilter("all");
+    setSelectedMonth(currentMonth);
     setSearchTerm("");
-    setSortBy("code_asc");
+    setDebouncedSearchTerm("");
+    setSortBy(defaultSortBy);
     setCurrentPage(1);
   };
 
@@ -253,8 +285,9 @@ export function InspectionDataTable({
     checkStatusFilter !== "ALL" || 
     resultFilter !== "ALL" || 
     dateRangeFilter !== "all" || 
+    selectedMonth !== defaultMonth ||
     searchTerm.trim() !== "" ||
-    sortBy !== "code_asc";
+    sortBy !== defaultSortBy;
 
   // Open Quick Verify Modal
   const handleOpenQuickVerify = (item: any) => {
@@ -638,6 +671,19 @@ export function InspectionDataTable({
                     Memuat data inspeksi fasilitas...
                   </td>
                 </tr>
+              ) : fetchError ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-xs text-rose-600">
+                    <p className="font-semibold">{fetchError}</p>
+                    <button
+                      type="button"
+                      onClick={fetchInspections}
+                      className="mt-2 px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-xs font-semibold cursor-pointer"
+                    >
+                      Muat Ulang
+                    </button>
+                  </td>
+                </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-xs text-slate-500">
@@ -921,6 +967,17 @@ export function InspectionDataTable({
             <div className="py-12 text-center text-xs text-slate-400">
               Memuat data inspeksi fasilitas...
             </div>
+          ) : fetchError ? (
+            <div className="py-12 text-center text-xs text-rose-600 p-4">
+              <p className="font-semibold">{fetchError}</p>
+              <button
+                type="button"
+                onClick={fetchInspections}
+                className="mt-2 px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-xs font-semibold cursor-pointer"
+              >
+                Muat Ulang
+              </button>
+            </div>
           ) : items.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500 p-4">
               Tidak ada fasilitas yang sesuai dengan filter pencarian.
@@ -1167,7 +1224,7 @@ export function InspectionDataTable({
         {/* Table Footer */}
         <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
-            Menampilkan {items.length} dari {pagination.total || items.length} unit fasilitas ({summary.checked || 0} sudah dicek, {summary.unchecked || 0} belum dicek)
+            Menampilkan {items.length} dari {pagination.total ?? 0} unit fasilitas ({summary.checked || 0} sudah dicek, {summary.unchecked || 0} belum dicek pada siklus {selectedMonth})
           </span>
           <span className="font-medium text-slate-600">PT Widatra Bhakti — Manajemen Fasilitas & K3 Pabrik</span>
         </div>
