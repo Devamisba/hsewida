@@ -138,7 +138,7 @@ export function InspectionDataTable({
 
   // Filters
   const defaultMonth = getCurrentLocalMonth();
-  const [facilityCategory, setFacilityCategory] = useState<string>("apar");
+  const [facilityCategory, setFacilityCategory] = useState<string>("all");
   const [checkStatusFilter, setCheckStatusFilter] = useState<string>("ALL");
   const [selectedMonth, setSelectedMonth] = useState<string>(defaultMonth);
   const [sortBy, setSortBy] = useState<string>(defaultSortBy);
@@ -267,7 +267,7 @@ export function InspectionDataTable({
   // Reset all filters
   const handleResetFilters = () => {
     const currentMonth = getCurrentLocalMonth();
-    setFacilityCategory("apar");
+    setFacilityCategory("all");
     setSelectedZone("ALL");
     setCheckStatusFilter("ALL");
     setResultFilter("ALL");
@@ -280,7 +280,7 @@ export function InspectionDataTable({
   };
 
   const hasActiveFilters = 
-    facilityCategory !== "apar" ||
+    facilityCategory !== "all" ||
     selectedZone !== "ALL" || 
     checkStatusFilter !== "ALL" || 
     resultFilter !== "ALL" || 
@@ -504,13 +504,13 @@ export function InspectionDataTable({
               className="w-full py-2 px-2.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:outline-none focus:border-slate-600 truncate"
               title="Filter Kategori Fasilitas"
             >
+              <option value="all">Semua Unit ({categoryCounts.all ?? 0})</option>
               <option value="apar">APAR ({categoryCounts.apar ?? 0})</option>
               <option value="hydrant">Hydrant ({categoryCounts.hydrant ?? 0})</option>
               <option value="emergency_door">Pintu Emergency ({categoryCounts.emergency_door ?? 0})</option>
               <option value="p3k">P3K ({categoryCounts.p3k ?? 0})</option>
               <option value="safety_mirror">Safety Mirror ({categoryCounts.safety_mirror ?? 0})</option>
               <option value="assembly_point">Assembly Point ({categoryCounts.assembly_point ?? 0})</option>
-              <option value="all">Semua Unit ({categoryCounts.all ?? 0})</option>
             </select>
           </div>
 

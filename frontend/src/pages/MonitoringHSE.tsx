@@ -100,7 +100,7 @@ export default function MonitoringHSEPage() {
 
   const initialTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    initialTab && TABS.some((t) => t.id === initialTab) ? initialTab : "apar"
+    initialTab && TABS.some((t) => t.id === initialTab) ? initialTab : "all"
   );
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
@@ -304,7 +304,7 @@ export default function MonitoringHSEPage() {
             </div>
             
             <div className="flex items-center gap-2 flex-wrap w-full 2xl:w-auto justify-start 2xl:justify-end">
-              {activeTab === "apar" && (canViewCapa || canManageFacilities) && (
+              {(activeTab === "apar" || activeTab === "all") && (canViewCapa || canManageFacilities) && (
                 <>
                   {canViewCapa && (
                     <button
@@ -1149,7 +1149,11 @@ function FacilityDataTable({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input 
               type="text" 
-              placeholder={`Cari data ${category.toUpperCase()} / Kode QR / Lokasi...`} 
+              placeholder={
+                category === "all"
+                  ? "Cari kode, nama unit, Kode QR, atau lokasi..."
+                  : `Cari data ${category.toUpperCase()} / Kode QR / Lokasi...`
+              }
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" 
@@ -1214,13 +1218,13 @@ function FacilityDataTable({
         </div>
       </div>
 
-      {/* Area Zone Filters for APAR (PT Widatra Bhakti 266 units) */}
-      {category === "apar" && onZoneFilterChange && (
+      {/* Area Zone Filters for Semua Unit & APAR */}
+      {(category === "apar" || category === "all") && onZoneFilterChange && (
         <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-200/80 flex items-center justify-between gap-3 overflow-x-auto">
           <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
             <span className="text-xs font-black text-slate-700 mr-1 flex items-center gap-1">
               <MapPin size={13} className="text-rose-600" />
-              Zona APAR:
+              {category === "all" ? "Zona:" : "Zona APAR:"}
             </span>
             {[
               { id: "ALL", label: `Semua Area (${zoneCounts.all})` },

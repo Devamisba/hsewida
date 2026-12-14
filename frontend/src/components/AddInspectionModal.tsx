@@ -15,6 +15,9 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   const [error, setError] = useState("");
   
   // Fields
+  const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>(
+    activeTab && activeTab !== "all" && activeTab !== "spi" ? activeTab : "apar"
+  );
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -31,29 +34,36 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   // Condition fields
   const [intervalHari, setIntervalHari] = useState(30);
 
+  const applyDefaultsForTab = (tab: string) => {
+    const isConsumableTab = tab === "apar" || tab === "p3k";
+    setTipeItem(isConsumableTab ? "CONSUMABLE" : "KONDISI");
+
+    if (tab === "apar") {
+      setSpecType("Dry Chemical Powder");
+      setSpecCapacity("6 Kg");
+    } else if (tab === "hydrant") {
+      setSpecType("Pillar Hydrant");
+      setSpecCapacity("Indoor / Box");
+    } else if (tab === "p3k") {
+      setSpecType("Kotak P3K Dinding Tipe A");
+      setSpecCapacity("25 Personel");
+    } else {
+      setSpecType("");
+      setSpecCapacity("");
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setError("");
-      // Default tipe based on tab
-      const isConsumableTab = activeTab === "apar" || activeTab === "p3k";
-      setTipeItem(isConsumableTab ? "CONSUMABLE" : "KONDISI");
-      
+      const initialCat = activeTab && activeTab !== "all" && activeTab !== "spi" ? activeTab : "apar";
+      setSelectedCategoryTab(initialCat);
+      applyDefaultsForTab(initialCat);
+
       // Default expired date: 1 year from now
       const d = new Date();
       d.setFullYear(d.getFullYear() + 1);
       setExpiredAt(d.toISOString().slice(0, 10));
-      
-      // Default specs based on tab
-      if (activeTab === "apar") {
-        setSpecType("Dry Chemical Powder");
-        setSpecCapacity("6 Kg");
-      } else if (activeTab === "hydrant") {
-        setSpecType("Pillar Hydrant");
-        setSpecCapacity("Indoor / Box");
-      } else if (activeTab === "p3k") {
-        setSpecType("Kotak P3K Dinding Tipe A");
-        setSpecCapacity("25 Personel");
-      }
     }
   }, [isOpen, activeTab]);
 
@@ -77,20 +87,20 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
     setError("");
 
     try {
-      const category = getCategoryKey(activeTab);
+      const category = getCategoryKey(selectedCategoryTab);
       let specifications: Record<string, any> = {};
 
-      if (activeTab === "apar") {
+      if (selectedCategoryTab === "apar") {
         specifications = { type: specType, capacity: specCapacity, pressure: "Normal" };
-      } else if (activeTab === "hydrant") {
+      } else if (selectedCategoryTab === "hydrant") {
         specifications = { type: specType || "Pillar Hydrant", pressure_bar: 7.0, equipment: "Lengkap" };
-      } else if (activeTab === "emergency") {
+      } else if (selectedCategoryTab === "emergency") {
         specifications = { mechanism: "Push Panic Bar", exit_sign: "Lit", pathway: "Clear" };
-      } else if (activeTab === "p3k") {
+      } else if (selectedCategoryTab === "p3k") {
         specifications = { box_type: specType || "Kotak P3K Standar", checklist: "Lengkap" };
-      } else if (activeTab === "mirror") {
+      } else if (selectedCategoryTab === "mirror") {
         specifications = { diameter: "80 cm", surface: "Convex", view: "Clear" };
-      } else if (activeTab === "assembly") {
+      } else if (selectedCategoryTab === "assembly") {
         specifications = { capacity: specCapacity || "100 Personel", signage: "Visible Reflective" };
       }
 
@@ -130,7 +140,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   };
 
   const getTitle = () => {
-    switch (activeTab) {
+    switch (selectedCategoryTab) {
       case "apar": return "Data APAR Baru";
       case "hydrant": return "Data Hydrant Baru";
       case "emergency": return "Data Pintu Emergency Baru";
@@ -170,6 +180,30 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 md:p-6 space-y-4">
           
+          {(activeTab === "all" || activeTab === "spi") && (
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1.5">
+                Kategori Fasilitas K3 <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={selectedCategoryTab}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedCategoryTab(val);
+                  applyDefaultsForTab(val);
+                }}
+                className="w-full p-2.5 border border-gray-200 rounded-lg text-sm font-semibold text-gray-800 bg-white focus:ring-2 focus:ring-primary/20 outline-none"
+              >
+                <option value="apar">APAR</option>
+                <option value="hydrant">Hydrant</option>
+                <option value="emergency">Pintu Emergency</option>
+                <option value="p3k">P3K</option>
+                <option value="mirror">Safety Mirror</option>
+                <option value="assembly">Assembly Point</option>
+              </select>
+            </div>
+          )}
+
           {/* Tipe Item Selection */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-2">
@@ -249,7 +283,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
           </div>
 
           {/* Specifications based on category */}
-          {activeTab === 'apar' && (
+          {selectedCategoryTab === 'apar' && (
             <div className="grid grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-100">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">Jenis Media</label>
@@ -276,7 +310,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
             </div>
           )}
 
-          {activeTab === 'assembly' && (
+          {selectedCategoryTab === 'assembly' && (
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">Kapasitas Titik Kumpul</label>
               <input 
