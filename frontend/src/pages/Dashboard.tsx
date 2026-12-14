@@ -199,8 +199,8 @@ export default function DashboardPage() {
               <p className="text-sm text-gray-500 mt-1">Pantau status izin kerja operasional Anda hari ini.</p>
             </div>
           </div>
-{/* Alert K3 */}
-{dashboardData.expiringSoonCount > 0 && (
+{/* Alert K3 (Khusus Vendor / Pemohon) */}
+{isVendorRole && dashboardData.expiringSoonCount > 0 && (
   <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-600 p-3 rounded-md mb-4">
     <AlertTriangle size={20} />
     <span className="font-medium">Ada izin yang akan berakhir dalam 3 hari ke depan.</span>
