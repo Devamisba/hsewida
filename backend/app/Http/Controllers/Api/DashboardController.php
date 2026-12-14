@@ -77,6 +77,50 @@ class DashboardController extends Controller
 
         $safeManHours = WorkPermitService::calculateSafeManHours($safePermits);
 
+        // Antrean izin kerja yang membutuhkan persetujuan sesuai hak akses reviewer user
+        $pendingReview = collect();
+        if ($user) {
+            $roleCode = strtolower(optional($user->role)->code ?? '');
+            $reviewStatuses = [];
+            if ($roleCode === 'admin') {
+                $reviewStatuses = [
+                    'Menunggu PIC Widatra',
+                    'Menunggu PIC Vendor',
+                    'Menunggu HSE',
+                    'Menunggu Dept Head HRD&GA',
+                    'Menunggu Head Dept HRD&GA',
+                    'Menunggu Head Division HRD&GA',
+                    'Menunggu GA Dept Head',
+                    'Menunggu GA Div Head',
+                ];
+            } else {
+                if ($user->hasAnyPermission(['review.pic.view', 'review.pic.approve'])) {
+                    array_push($reviewStatuses, 'Menunggu PIC Widatra', 'Menunggu PIC Vendor');
+                }
+                if ($user->hasAnyPermission(['review.hse.view', 'review.hse.approve'])) {
+                    $reviewStatuses[] = 'Menunggu HSE';
+                }
+                if ($user->hasAnyPermission(['review.ga_dept.view', 'review.ga_dept.approve'])) {
+                    array_push($reviewStatuses, 'Menunggu Dept Head HRD&GA', 'Menunggu Head Dept HRD&GA', 'Menunggu GA Dept Head');
+                }
+                if ($user->hasAnyPermission(['review.ga_div.view', 'review.ga_div.approve'])) {
+                    array_push($reviewStatuses, 'Menunggu Head Division HRD&GA', 'Menunggu GA Div Head');
+                }
+            }
+
+            if (!empty($reviewStatuses)) {
+                $pendingReview = WorkPermit::with(['location', 'vendor'])
+                    ->whereIn('status', array_values(array_unique($reviewStatuses)))
+                    ->orderBy('created_at', 'desc')
+                    ->orderBy('id', 'desc')
+                    ->get();
+
+                if (!$isVendor) {
+                    $pendingCount = $pendingReview->count();
+                }
+            }
+        }
+
         // Hitung Data Diagram Aktivitas Pengajuan Izin Secara Real-Time dari Database
         $chartData = [];
         $periodSubtitle = 'Tren izin kerja 6 bulan terakhir';
@@ -200,6 +244,15 @@ class DashboardController extends Controller
                 ]),
                 'expiringSoonCount' => $expiringSoonCount,
                 'safeManHours' => $safeManHours,
+                'pendingReview' => $pendingReview->map(fn($p) => [
+                    'id' => $p->permit_number,
+                    'permit_id' => $p->id,
+                    'kontraktor' => $p->vendor ? $p->vendor->company_name : $p->pic_name,
+                    'jenis' => $p->job_title,
+                    'lokasi' => $p->location ? $p->location->name : '-',
+                    'mulai' => $p->start_date ? $p->start_date->format('Y-m-d') : '-',
+                    'status' => $p->status,
+                ]),
                 'chartData' => $chartData,
                 'period' => $period,
                 'periodSubtitle' => $periodSubtitle,

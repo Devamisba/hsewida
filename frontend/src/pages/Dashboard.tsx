@@ -10,11 +10,13 @@ import {
   Clock, 
   CheckCircle2, 
   FileText, 
+  FileCheck,
+  ChevronRight,
   ArrowRight, 
   Loader2
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { cn } from "@/lib/utils";
+import { cn, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection, MONITORING_DASHBOARD_PERMISSIONS } from "@/components/K3MonitoringSummarySection";
@@ -31,6 +33,7 @@ export default function DashboardPage() {
     activeToday: [],
     expiringSoonCount: 0,
     safeManHours: 0,
+    pendingReview: [],
     chartData: [],
     monitoring: {
       totalFacilities: 0,
@@ -59,6 +62,18 @@ export default function DashboardPage() {
   const userRole = (auth.getRole() || user?.role?.code || "").toLowerCase().trim();
   const isVendorRole = ["pemohon", "vendor", "kontraktor", "contractor"].includes(userRole);
   const canCreatePermit = auth.hasAnyPermission(["permits.request.create", "permits.request.view"]);
+  const canReviewPermits =
+    userRole === "admin" ||
+    auth.hasAnyPermission([
+      "review.pic.view",
+      "review.pic.approve",
+      "review.hse.view",
+      "review.hse.approve",
+      "review.ga_dept.view",
+      "review.ga_dept.approve",
+      "review.ga_div.view",
+      "review.ga_div.approve",
+    ]);
   const canViewMonitoring = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
 
   useEffect(() => {
@@ -268,7 +283,62 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Section 3: Today's Active Permits Mini-table */}
+              {/* Section 3: Pending Approval Table (Reviewer roles e.g. PIC Widatra) */}
+              {canReviewPermits && (
+                <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
+                  <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
+                    <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                      <FileCheck size={18} className="text-error" />
+                      Butuh Persetujuan
+                    </h3>
+                  </div>
+                  <div className="p-0 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-gray-50 border-b border-gray-100">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold text-gray-600">ID & Pekerjaan</th>
+                          <th className="px-4 py-3 font-semibold text-gray-600">Vendor</th>
+                          <th className="px-4 py-3 font-semibold text-gray-600">Mulai</th>
+                          <th className="px-4 py-3 font-semibold text-gray-600 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {dashboardData.pendingReview && dashboardData.pendingReview.length > 0 ? (
+                          dashboardData.pendingReview.map((req: any) => (
+                            <tr key={req.id} className="hover:bg-gray-50/50">
+                              <td className="px-4 py-3">
+                                <div className="font-bold text-gray-900">{req.id}</div>
+                                <div className="text-gray-500 mt-0.5">{req.jenis}</div>
+                              </td>
+                              <td className="px-4 py-3 text-gray-700">{req.kontraktor}</td>
+                              <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{formatDateDDMMYY(req.mulai)}</td>
+                              <td className="px-4 py-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate('/review')}
+                                  className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                                >
+                                  Review <ChevronRight size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
+                              <CheckCircle2 size={28} className="mx-auto mb-1 text-emerald-500 opacity-60" />
+                              <p className="text-xs font-semibold text-gray-700">Tidak ada antrean pending</p>
+                              <p className="text-[11px] text-gray-400">Seluruh dokumen telah diperiksa.</p>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Section 4: Today's Active Permits Mini-table */}
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
