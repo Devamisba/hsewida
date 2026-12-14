@@ -1411,6 +1411,8 @@ class WorkPermitController extends Controller
                 'working_hours' => ($permit->daily_start_time ?: '08:00') . ' s.d. ' . ($permit->daily_end_time ?: '17:00') . ' WIB',
                 'start_date' => $permit->start_date ? $permit->start_date->format('Y-m-d') : null,
                 'end_date' => $permit->end_date ? $permit->end_date->format('Y-m-d') : null,
+                'project_end_date' => $permit->project_end_date ? $permit->project_end_date->format('Y-m-d') : ($permit->end_date ? $permit->end_date->format('Y-m-d') : null),
+                'extension_phase' => (int) ($permit->extension_phase ?? 0),
                 'period' => ($permit->start_date ? $permit->start_date->format('d/m/y') : '-') . ' s/d ' . ($permit->end_date ? $permit->end_date->format('d/m/y') : '-'),
                 'total_workers' => $permit->total_workers ?: ($permit->workers ? $permit->workers->count() : 1),
                 'risk_level' => $permit->risk_level ?: 'Sedang',

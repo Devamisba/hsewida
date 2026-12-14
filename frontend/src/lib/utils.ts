@@ -8,9 +8,11 @@ export function cn(...inputs: ClassValue[]) {
 export function calculateInclusiveDays(startDate?: string, endDate?: string): number {
   if (!startDate || !endDate) return 0;
   try {
-    const s = new Date(startDate);
-    const e = new Date(endDate);
-    if (isNaN(s.getTime()) || isNaN(e.getTime())) return 0;
+    const s = parseLocalDate(startDate);
+    const e = parseLocalDate(endDate);
+    if (!s || !e) return 0;
+    s.setHours(0, 0, 0, 0);
+    e.setHours(0, 0, 0, 0);
     const diffTime = e.getTime() - s.getTime();
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
     return Math.max(1, diffDays + 1);

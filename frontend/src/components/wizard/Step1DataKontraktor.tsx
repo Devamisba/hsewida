@@ -12,7 +12,7 @@ import {
   CheckCircle2, 
   Loader2 
 } from "lucide-react";
-import { calculateInclusiveDays, formatDateDDMMYY, cn } from "@/lib/utils";
+import { calculateInclusiveDays, formatDateDDMMYY, cn, parseLocalDate } from "@/lib/utils";
 import { DateInputDDMMYY } from "@/components/DateInputDDMMYY";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -230,14 +230,16 @@ export function Step1DataKontraktor({ data, updateData }: { data: any, updateDat
     
     // Ensure selesaiKerja does not precede start date
     if (newStart) {
-      const start = new Date(newStart);
-      if (data.selesaiKerja) {
-        const currentEnd = new Date(data.selesaiKerja);
-        if (isBefore(currentEnd, start)) {
-          updateData({ selesaiKerja: newStart });
+      const start = parseLocalDate(newStart);
+      if (start) {
+        if (data.selesaiKerja) {
+          const currentEnd = parseLocalDate(data.selesaiKerja);
+          if (currentEnd && isBefore(currentEnd, start)) {
+            updateData({ selesaiKerja: newStart });
+          }
+        } else {
+          updateData({ selesaiKerja: format(addDays(start, 5), 'yyyy-MM-dd') });
         }
-      } else {
-        updateData({ selesaiKerja: format(addDays(start, 5), 'yyyy-MM-dd') });
       }
     }
   };
@@ -253,8 +255,9 @@ export function Step1DataKontraktor({ data, updateData }: { data: any, updateDat
     ? calculateInclusiveDays(data.mulaiKerja, data.selesaiKerja) 
     : 0;
   const isMultiCycle = totalProjectDays > 6;
-  const cycleEndDate = (data.mulaiKerja) 
-    ? format(addDays(new Date(data.mulaiKerja), 5), 'yyyy-MM-dd') 
+  const parsedCycleStart = data.mulaiKerja ? parseLocalDate(data.mulaiKerja) : null;
+  const cycleEndDate = parsedCycleStart
+    ? format(addDays(parsedCycleStart, 5), 'yyyy-MM-dd')
     : '';
 
   return (

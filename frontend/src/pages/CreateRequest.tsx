@@ -6,7 +6,7 @@ import { Step3TenagaKerja } from "@/components/wizard/Step3TenagaKerja";
 import { Step4JSA } from "@/components/wizard/Step4JSA";
 import { api } from "@/services/api";
 import { CheckCircle, AlertCircle, CalendarPlus, RotateCcw, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseLocalDate } from "@/lib/utils";
 import { useNavigate, useLocation } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import { K3Loader } from "@/components/K3Loader";
@@ -178,8 +178,8 @@ export default function CreateRequestPage() {
       let nextEnd = "";
       if (extendState.selesaiKerja) {
         try {
-          const baseEnd = new Date(extendState.selesaiKerja);
-          if (!isNaN(baseEnd.getTime())) {
+          const baseEnd = parseLocalDate(extendState.selesaiKerja);
+          if (baseEnd) {
             const startD = addDays(baseEnd, 1);
             nextStart = format(startD, "yyyy-MM-dd");
             nextEnd = format(addDays(startD, 5), "yyyy-MM-dd"); // 6 hari per siklus tiket

@@ -14,7 +14,7 @@ import {
   RotateCcw,
   XCircle
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, parseLocalDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 import { ApprovalWorkflowStepper } from "./ApprovalWorkflowStepper";
 import { ProjectPhaseTimeline } from "./ProjectPhaseTimeline";
@@ -30,7 +30,9 @@ export const isEligibleForExtension = (selesaiKerja: string, status: string, win
   if (status !== "Disetujui") return false;
   if (!selesaiKerja) return false;
   
-  const endDate = new Date(selesaiKerja);
+  const parsedEnd = parseLocalDate(selesaiKerja);
+  if (!parsedEnd) return false;
+  const endDate = new Date(parsedEnd.getTime());
   endDate.setHours(23, 59, 59, 999); 
   
   const today = new Date();
