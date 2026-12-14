@@ -134,7 +134,7 @@ export default function DashboardGAPage() {
               <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <FileCheck size={18} className="text-warning" />
-                  Butuh Persetujuan Akhir (Final Approval)
+                  Butuh Persetujuan
                 </h3>
               </div>
               <div className="p-0 overflow-x-auto">
