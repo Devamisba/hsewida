@@ -288,7 +288,7 @@ export default function DashboardHSEPage() {
                 <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <FileCheck size={18} className="text-error" />
-                    Butuh Persetujuan Segera (Pending)
+                    Butuh Persetujuan
                   </h3>
                 </div>
                 <div className="p-0 overflow-x-auto">
