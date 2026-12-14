@@ -127,7 +127,7 @@ export default function MonitoringHSEPage() {
   // Data state
   const [facilities, setFacilities] = useState<SafetyFacility[]>([]);
   const [alertsSummary, setAlertsSummary] = useState<AlertsSummary | null>(null);
-  const [refillCount, setRefillCount] = useState<number>(27);
+  const [refillCount, setRefillCount] = useState<number>(0);
   const [spiData, setSpiData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -161,7 +161,7 @@ export default function MonitoringHSEPage() {
       api.getRefillSummary()
         .then(res => {
           if (res.success && res.data) {
-            setRefillCount(res.data.total_refill_needed || 27);
+            setRefillCount(res.data.total_refill_needed ?? 0);
           }
         })
         .catch(err => console.error("Failed to load refill summary:", err));
@@ -1256,7 +1256,7 @@ function FacilityDataTable({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 rounded-lg text-xs font-extrabold transition shrink-0 cursor-pointer shadow-2xs"
             >
               <RefreshCw size={13} className="text-amber-600" />
-              <span>Antrean Refill: {refillCount} Tabung</span>
+              <span>Antrean Refill: {refillCount} Unit</span>
             </button>
           )}
         </div>

@@ -1904,16 +1904,17 @@ class MonitoringController extends Controller
             return $b->id <=> $a->id;
         })->values();
 
-        // Breakdown by media type/capacity for APAR, or box type for P3K
+        // Breakdown by category + media type/capacity for APAR, or box type for P3K
         $breakdown = [];
         foreach ($refillList as $item) {
             $specs = $item->specifications ?? [];
             if ($item->category === 'p3k') {
-                $key = $specs['box_type'] ?? 'Kotak P3K Standar';
+                $boxType = $specs['box_type'] ?? ($item->nama_item ?: 'Kotak P3K Standar');
+                $key = 'P3K • ' . $boxType;
             } else {
                 $media = $specs['type'] ?? 'Dry Chemical Powder';
                 $cap = $specs['capacity'] ?? '3 Kg';
-                $key = $media . ' - ' . $cap;
+                $key = 'APAR • ' . $media . ' - ' . $cap;
             }
             $breakdown[$key] = ($breakdown[$key] ?? 0) + 1;
         }

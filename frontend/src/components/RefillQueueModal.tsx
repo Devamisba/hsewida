@@ -58,8 +58,11 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
     const locName = typeof item.location === "object" ? item.location?.name : item.location;
     return (
       item.code.toLowerCase().includes(term) ||
+      (item.category && item.category.toLowerCase().includes(term)) ||
+      (item.nama_item && item.nama_item.toLowerCase().includes(term)) ||
       (locName && String(locName).toLowerCase().includes(term)) ||
       (item.specifications?.type && item.specifications.type.toLowerCase().includes(term)) ||
+      (item.specifications?.box_type && item.specifications.box_type.toLowerCase().includes(term)) ||
       (item.specifications?.capacity && item.specifications.capacity.toLowerCase().includes(term))
     );
   });
@@ -117,23 +120,26 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
             </div>
           ) : (
             <>
-              {/* Media Breakdown Summary Cards */}
+              {/* Media Breakdown Summary Cards (Polosan Netral) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 print:grid-cols-3">
-                {Object.entries(data?.breakdown || {}).map(([key, count]) => (
-                  <div key={key} className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 flex items-center justify-between">
-                    <div>
-                      <span className="text-[11px] font-extrabold uppercase text-amber-800 tracking-wide block">
-                        {key}
-                      </span>
-                      <span className="text-xs text-amber-600 font-semibold mt-0.5 block">
-                        Siap Refill Media
-                      </span>
+                {Object.entries(data?.breakdown || {}).map(([key, count]) => {
+                  const isP3k = key.toUpperCase().startsWith("P3K");
+                  return (
+                    <div key={key} className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase text-slate-800 tracking-wide block">
+                          {key}
+                        </span>
+                        <span className="text-xs text-slate-500 font-medium mt-0.5 block">
+                          {isP3k ? "Siap Restock Kotak P3K" : "Siap Refill Media APAR"}
+                        </span>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 bg-slate-50 px-3 py-1 rounded-xl border border-slate-200 shrink-0">
+                        {count}
+                      </div>
                     </div>
-                    <div className="text-2xl font-black text-amber-900 bg-white px-3 py-1 rounded-xl shadow-xs border border-amber-200">
-                      {count}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Filters & Search Toolbar (Screen only) */}
@@ -187,7 +193,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                     {filteredList.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
-                          Tidak ada tabung dalam antrean yang sesuai filter.
+                          Tidak ada unit (APAR/P3K) dalam antrean yang sesuai filter.
                         </td>
                       </tr>
                     ) : (
@@ -195,12 +201,21 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                         const locName = typeof item.location === "object" ? item.location?.name : item.location;
                         const specs = item.specifications || {};
                         const expDate = item.consumable_cycle?.expired_at || "-";
+                        const isP3k = item.category === "p3k";
+                        const unitLabel = isP3k ? "P3K" : "APAR";
 
                         return (
-                          <tr key={item.id} className="hover:bg-amber-50/40 transition">
+                          <tr key={item.id} className="hover:bg-slate-50/80 transition">
                             <td className="px-4 py-3">
-                              <span className="font-extrabold text-slate-900 block text-xs">{item.code}</span>
-                              <span className="text-[10px] text-slate-400 font-mono">Tag: {specs.tag_number || item.code}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-slate-900 text-xs">{item.code}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold uppercase">
+                                  {unitLabel}
+                                </span>
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                                Tag: {specs.tag_number || item.code}
+                              </span>
                             </td>
                             <td className="px-4 py-3">
                               <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold uppercase mb-0.5">
@@ -254,7 +269,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
 
         {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500 print:hidden">
-          <span>PT Widatra Bhakti • Standar Refill Pengisian Ulang APAR</span>
+          <span>PT Widatra Bhakti • Standar Refill &amp; Restock APAR / P3K</span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 font-bold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition shadow-2xs"
