@@ -4,9 +4,19 @@ import { Header } from "@/components/Header";
 import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
+import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
 
 export default function DashboardGAPage() {
+  const userRole = (auth.getRole() || "").toLowerCase().trim();
+  const isAdminRole = userRole === "admin";
+  const headerTitle = isAdminRole ? "Dashboard Administrator" : "Dashboard HRD & GA";
+  const portalHeading = isAdminRole
+    ? "Portal Administrator (Manajemen Izin Kerja & K3)"
+    : "Portal HRD & GA (Persetujuan Izin Kerja)";
+  const portalSubtitle = isAdminRole
+    ? "Kontrol penuh seluruh tahapan perizinan kerja, monitoring fasilitas K3, dan akses area pabrik."
+    : "Validasi data pekerja pihak ketiga, kepatuhan K3, dan akses masuk area pabrik.";
   const [loading, setLoading] = useState(true);
   const [expandedVendors, setExpandedVendors] = useState<Record<string, boolean>>({});
   const [dashboardData, setDashboardData] = useState<any>({
@@ -77,7 +87,7 @@ export default function DashboardGAPage() {
   if (loading) {
     return (
       <div className="flex-1 flex flex-col h-full bg-background">
-        <Header title="GA/HRD Dashboard" />
+        <Header title={headerTitle} />
         <div className="flex-1 flex flex-col items-center justify-center gap-6">
           <div className="relative flex items-center justify-center">
             <div className="absolute w-32 h-32 bg-info/20 rounded-full animate-ping"></div>
@@ -91,15 +101,15 @@ export default function DashboardGAPage() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
-      <Header title="Dashboard HRD & GA" />
+      <Header title={headerTitle} />
       
       <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6">
         <div className="max-w-7xl mx-auto space-y-6">
           
           <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Portal HRD & GA (Persetujuan Izin Kerja)</h2>
-              <p className="text-sm text-gray-500 mt-1">Validasi data pekerja pihak ketiga, kepatuhan K3, dan akses masuk area pabrik.</p>
+              <h2 className="text-2xl font-bold text-gray-900">{portalHeading}</h2>
+              <p className="text-sm text-gray-500 mt-1">{portalSubtitle}</p>
             </div>
           </div>
 
