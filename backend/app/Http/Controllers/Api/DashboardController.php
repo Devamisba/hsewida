@@ -121,113 +121,9 @@ class DashboardController extends Controller
             }
         }
 
-        // Hitung Data Diagram Aktivitas Pengajuan Izin Secara Real-Time dari Database
-        $chartData = [];
-        $periodSubtitle = 'Tren izin kerja 6 bulan terakhir';
-
-        if ($period === 'daily') {
-            $periodSubtitle = 'Tren izin kerja 7 hari terakhir';
-            for ($i = 6; $i >= 0; $i--) {
-                $d = Carbon::today()->subDays($i);
-                $start = $d->copy()->startOfDay();
-                $end = $d->copy()->endOfDay();
-                $label = $d->locale('id')->isoFormat('ddd, DD/MM');
-
-                $pengajuan = $basePermitQuery()->whereBetween('created_at', [$start, $end])->count();
-                $disetujui = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->whereIn('status', ['Disetujui', 'Selesai'])
-                    ->count();
-                $ditolak = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->where('status', 'Ditolak')
-                    ->count();
-
-                $chartData[] = [
-                    'name' => $label,
-                    'pengajuan' => $pengajuan,
-                    'disetujui' => $disetujui,
-                    'ditolak' => $ditolak,
-                ];
-            }
-        } elseif ($period === 'weekly') {
-            $periodSubtitle = 'Tren izin kerja 4 minggu terakhir';
-            for ($i = 3; $i >= 0; $i--) {
-                $start = Carbon::today()->subWeeks($i)->startOfWeek();
-                $end = Carbon::today()->subWeeks($i)->endOfWeek();
-                $label = 'Mgg ' . (4 - $i) . ' (' . $start->format('d/m') . ')';
-
-                $pengajuan = $basePermitQuery()->whereBetween('created_at', [$start, $end])->count();
-                $disetujui = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->whereIn('status', ['Disetujui', 'Selesai'])
-                    ->count();
-                $ditolak = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->where('status', 'Ditolak')
-                    ->count();
-
-                $chartData[] = [
-                    'name' => $label,
-                    'pengajuan' => $pengajuan,
-                    'disetujui' => $disetujui,
-                    'ditolak' => $ditolak,
-                ];
-            }
-        } elseif ($period === 'yearly') {
-            $periodSubtitle = 'Tren izin kerja 5 tahun terakhir';
-            $currentYear = (int) Carbon::now()->format('Y');
-            for ($i = 4; $i >= 0; $i--) {
-                $y = $currentYear - $i;
-                $start = Carbon::create($y, 1, 1, 0, 0, 0);
-                $end = Carbon::create($y, 12, 31, 23, 59, 59);
-
-                $pengajuan = $basePermitQuery()->whereBetween('created_at', [$start, $end])->count();
-                $disetujui = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->whereIn('status', ['Disetujui', 'Selesai'])
-                    ->count();
-                $ditolak = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->where('status', 'Ditolak')
-                    ->count();
-
-                $chartData[] = [
-                    'name' => (string) $y,
-                    'pengajuan' => $pengajuan,
-                    'disetujui' => $disetujui,
-                    'ditolak' => $ditolak,
-                ];
-            }
-        } else {
-            // monthly (default)
-            $periodSubtitle = 'Tren izin kerja 6 bulan terakhir';
-            $indoMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            for ($i = 5; $i >= 0; $i--) {
-                $m = Carbon::now()->subMonths($i);
-                $start = $m->copy()->startOfMonth();
-                $end = $m->copy()->endOfMonth();
-                $monthIndex = (int) $m->format('n') - 1;
-                $name = $indoMonths[$monthIndex] ?? $m->format('M');
-
-                $pengajuan = $basePermitQuery()->whereBetween('created_at', [$start, $end])->count();
-                $disetujui = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->whereIn('status', ['Disetujui', 'Selesai'])
-                    ->count();
-                $ditolak = $basePermitQuery()
-                    ->whereBetween('created_at', [$start, $end])
-                    ->where('status', 'Ditolak')
-                    ->count();
-
-                $chartData[] = [
-                    'name' => $name,
-                    'pengajuan' => $pengajuan,
-                    'disetujui' => $disetujui,
-                    'ditolak' => $ditolak,
-                ];
-            }
-        }
+        $activityChart = $this->buildPermitActivityChart($basePermitQuery, $period);
+        $chartData = $activityChart['chartData'];
+        $periodSubtitle = $activityChart['periodSubtitle'];
 
         return response()->json([
             'success' => true,
@@ -395,10 +291,12 @@ class DashboardController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $activePermits = WorkPermit::with(['vendor', 'workers'])
+        $activePermits = WorkPermit::with(['vendor', 'workers', 'location'])
             ->where('status', 'Disetujui')
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->get();
 
         $activeWorkers = PermitWorker::whereHas('workPermit', function ($q) use ($today) {
@@ -456,6 +354,9 @@ class DashboardController extends Controller
             ];
         }, $vendorsGrouped));
 
+        $period = strtolower((string) $request->query('period', 'monthly'));
+        $activityChart = $this->buildPermitActivityChart(fn() => WorkPermit::query(), $period);
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -470,6 +371,17 @@ class DashboardController extends Controller
                 ]),
                 'activeVendorsCount' => count($activeVendorsList),
                 'activeVendors' => $activeVendorsList,
+                'activeToday' => $activePermits->map(fn($p) => [
+                    'id' => $p->permit_number,
+                    'permit_id' => $p->id,
+                    'permit_number' => $p->permit_number,
+                    'jobName' => $p->job_title,
+                    'location' => $p->location ? $p->location->name : '-',
+                    'shift' => $p->daily_start_time . ' - ' . $p->daily_end_time,
+                ]),
+                'chartData' => $activityChart['chartData'],
+                'period' => $period,
+                'periodSubtitle' => $activityChart['periodSubtitle'],
                 'activeWorkersCount' => $activeWorkers->count(),
                 'registeredVendorsCount' => Vendor::count(),
                 'activeWorkers' => $activeWorkers->map(fn($w) => [
@@ -481,6 +393,75 @@ class DashboardController extends Controller
                 'monitoring' => $this->hasMonitoringModuleAccess($user) ? $this->getMonitoringSummary() : null,
             ],
         ]);
+    }
+
+    /**
+     * Build real-time permit submission activity trend chart data.
+     */
+    private function buildPermitActivityChart(callable $queryFactory, string $period): array
+    {
+        $buckets = [];
+        $periodSubtitle = 'Tren izin kerja 6 bulan terakhir';
+
+        if ($period === 'daily') {
+            $periodSubtitle = 'Tren izin kerja 7 hari terakhir';
+            for ($i = 6; $i >= 0; $i--) {
+                $d = Carbon::today()->subDays($i);
+                $buckets[] = [
+                    'name' => $d->locale('id')->isoFormat('ddd, DD/MM'),
+                    'start' => $d->copy()->startOfDay(),
+                    'end' => $d->copy()->endOfDay(),
+                ];
+            }
+        } elseif ($period === 'weekly') {
+            $periodSubtitle = 'Tren izin kerja 4 minggu terakhir';
+            for ($i = 3; $i >= 0; $i--) {
+                $start = Carbon::today()->subWeeks($i)->startOfWeek();
+                $buckets[] = [
+                    'name' => 'Mgg ' . (4 - $i) . ' (' . $start->format('d/m') . ')',
+                    'start' => $start,
+                    'end' => Carbon::today()->subWeeks($i)->endOfWeek(),
+                ];
+            }
+        } elseif ($period === 'yearly') {
+            $periodSubtitle = 'Tren izin kerja 5 tahun terakhir';
+            $currentYear = (int) Carbon::now()->format('Y');
+            for ($i = 4; $i >= 0; $i--) {
+                $y = $currentYear - $i;
+                $buckets[] = [
+                    'name' => (string) $y,
+                    'start' => Carbon::create($y, 1, 1, 0, 0, 0),
+                    'end' => Carbon::create($y, 12, 31, 23, 59, 59),
+                ];
+            }
+        } else {
+            $indoMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            for ($i = 5; $i >= 0; $i--) {
+                $m = Carbon::now()->subMonths($i);
+                $monthIndex = (int) $m->format('n') - 1;
+                $buckets[] = [
+                    'name' => $indoMonths[$monthIndex] ?? $m->format('M'),
+                    'start' => $m->copy()->startOfMonth(),
+                    'end' => $m->copy()->endOfMonth(),
+                ];
+            }
+        }
+
+        $chartData = [];
+        foreach ($buckets as $bucket) {
+            $range = [$bucket['start'], $bucket['end']];
+            $chartData[] = [
+                'name' => $bucket['name'],
+                'pengajuan' => $queryFactory()->whereBetween('created_at', $range)->count(),
+                'disetujui' => $queryFactory()->whereBetween('created_at', $range)->whereIn('status', ['Disetujui', 'Selesai'])->count(),
+                'ditolak' => $queryFactory()->whereBetween('created_at', $range)->where('status', 'Ditolak')->count(),
+            ];
+        }
+
+        return [
+            'chartData' => $chartData,
+            'periodSubtitle' => $periodSubtitle,
+        ];
     }
 
     /**
