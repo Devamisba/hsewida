@@ -609,9 +609,8 @@ export const api = {
     return apiRequest('/dashboard/hse');
   },
 
-  getGaDashboard: async (params?: { period?: string }) => {
-    const query = params?.period ? `?period=${encodeURIComponent(params.period)}` : '';
-    return apiRequest(`/dashboard/ga${query}`);
+  getGaDashboard: async () => {
+    return apiRequest('/dashboard/ga');
   },
 };
 
