@@ -285,9 +285,9 @@ export default function DashboardHSEPage() {
             <div className="lg:col-span-2 space-y-6">
               {/* Table: Butuh Persetujuan Segera */}
               <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
+                <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <FileCheck size={18} className="text-error" />
+                    <FileCheck size={18} className="text-warning" />
                     Butuh Persetujuan
                   </h3>
                 </div>
@@ -337,9 +337,9 @@ export default function DashboardHSEPage() {
 
               {/* Table: Pekerjaan Risiko Tinggi Aktif Hari Ini (HSE Patrol Focus) */}
               <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
+                <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <AlertTriangle size={18} className="text-warning" />
+                    <AlertTriangle size={18} className="text-error" />
                     Fokus Patroli: Risiko Tinggi Hari Ini
                   </h3>
                 </div>

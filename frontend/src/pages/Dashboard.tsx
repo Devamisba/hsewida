@@ -286,9 +286,9 @@ export default function DashboardPage() {
               {/* Section 3: Pending Approval Table (Reviewer roles e.g. PIC Widatra) */}
               {canReviewPermits && (
                 <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
-                  <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
+                  <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                     <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                      <FileCheck size={18} className="text-error" />
+                      <FileCheck size={18} className="text-warning" />
                       Butuh Persetujuan
                     </h3>
                   </div>
