@@ -362,9 +362,9 @@ export default function DashboardGAPage() {
           </div>
 
           {/* Pekerjaan Aktif Hari Ini & Aktivitas Pengajuan Izin */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             {/* Kiri: Pekerjaan Aktif Hari Ini */}
-            <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <CheckCircle2 size={18} className="text-success" />
@@ -374,13 +374,13 @@ export default function DashboardGAPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/history')}
-                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     Lihat Semua <ArrowRight size={14} />
                   </button>
                 )}
               </div>
-              <div className="p-0 flex-1">
+              <div className="p-0">
                 {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
                   <ul className="divide-y divide-gray-100">
                     {dashboardData.activeToday.map((job: any) => (
@@ -420,40 +420,43 @@ export default function DashboardGAPage() {
             </div>
 
             {/* Kanan: Aktivitas Pengajuan Izin */}
-            <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
-              <div className="mb-6">
-                <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  {dashboardData.periodSubtitle || (
-                    chartPeriod === 'daily' ? 'Tren izin kerja 7 hari terakhir' :
-                    chartPeriod === 'weekly' ? 'Tren izin kerja 4 minggu terakhir' :
-                    chartPeriod === 'yearly' ? 'Tren izin kerja 5 tahun terakhir' :
-                    'Tren izin kerja 6 bulan terakhir'
-                  )}
-                </p>
-              </div>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+              <div className="p-4 md:p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {dashboardData.periodSubtitle || (
+                      chartPeriod === 'daily' ? 'Tren izin kerja 7 hari terakhir' :
+                      chartPeriod === 'weekly' ? 'Tren izin kerja 4 minggu terakhir' :
+                      chartPeriod === 'yearly' ? 'Tren izin kerja 5 tahun terakhir' :
+                      'Tren izin kerja 6 bulan terakhir'
+                    )}
+                  </p>
+                </div>
 
-              <div className={cn("flex-1 min-h-[250px] w-full transition-opacity duration-200", chartLoading && "opacity-50")}>
-                <div className="flex flex-wrap gap-2 mt-2 mb-4">
+                <div className="inline-flex items-center bg-gray-100 p-1 rounded-lg self-start sm:self-auto shrink-0">
                   {(['daily', 'weekly', 'monthly', 'yearly'] as const).map(p => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setChartPeriod(p)}
                       className={cn(
-                        "px-3 py-1 rounded text-sm font-medium cursor-pointer transition-colors",
-                        p === chartPeriod ? "bg-primary text-on-primary" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                        "px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap",
+                        p === chartPeriod ? "bg-primary text-on-primary shadow-2xs" : "text-gray-600 hover:text-gray-900"
                       )}
                     >
                       {p.charAt(0).toUpperCase() + p.slice(1)}
                     </button>
                   ))}
                 </div>
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart data={dashboardData.chartData || []} margin={{ top: 0, right: 0, bottom: 0, left: -25 }}>
+              </div>
+
+              <div className={cn("p-4 md:p-5 w-full transition-opacity duration-200", chartLoading && "opacity-50")}>
+                <ResponsiveContainer width="100%" height={230}>
+                  <BarChart data={dashboardData.chartData || []} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} dy={8} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} allowDecimals={false} />
                     <Tooltip
                       cursor={{ fill: '#f3f4f6' }}
                       contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
@@ -462,7 +465,7 @@ export default function DashboardGAPage() {
                       verticalAlign="top"
                       align="right"
                       iconType="circle"
-                      wrapperStyle={{ fontSize: '11px', paddingBottom: '12px' }}
+                      wrapperStyle={{ fontSize: '11px', paddingBottom: '10px' }}
                     />
                     <Bar dataKey="pengajuan" name="Total Pengajuan" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="disetujui" name="Disetujui" fill="#2563eb" radius={[4, 4, 0, 0]} />
