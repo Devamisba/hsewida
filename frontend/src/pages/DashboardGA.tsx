@@ -1,7 +1,8 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown, ArrowRight, FileText, Loader2 } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -22,6 +23,9 @@ export default function DashboardGAPage() {
     ? "Kontrol penuh seluruh tahapan perizinan kerja, monitoring fasilitas K3, dan akses area pabrik."
     : "Validasi data pekerja pihak ketiga, kepatuhan K3, dan akses masuk area pabrik.";
   const [loading, setLoading] = useState(true);
+  const [chartLoading, setChartLoading] = useState(false);
+  const [chartPeriod, setChartPeriod] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('monthly');
+  const hasLoadedOnceRef = useRef(false);
   const [expandedVendors, setExpandedVendors] = useState<Record<string, boolean>>({});
   const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
@@ -32,6 +36,8 @@ export default function DashboardGAPage() {
     activeVendorsCount: 0,
     activeVendors: [],
     activeToday: [],
+    chartData: [],
+    periodSubtitle: "",
     activeWorkersCount: 0,
     registeredVendorsCount: 0,
     activeWorkers: [],
@@ -135,21 +141,31 @@ export default function DashboardGAPage() {
   }, [dashboardData]);
 
   useEffect(() => {
+    let isMounted = true;
     const fetchDashboard = async () => {
-      setLoading(true);
+      if (hasLoadedOnceRef.current) {
+        setChartLoading(true);
+      } else {
+        setLoading(true);
+      }
       try {
-        const res = await api.getGaDashboard();
-        if (res.success && res.data) {
+        const res = await api.getGaDashboard({ period: chartPeriod });
+        if (isMounted && res.success && res.data) {
           setDashboardData(res.data);
+          hasLoadedOnceRef.current = true;
         }
       } catch (err: any) {
         console.warn("Could not fetch GA dashboard:", err.message);
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+          setChartLoading(false);
+        }
       }
     };
     fetchDashboard();
-  }, []);
+    return () => { isMounted = false; };
+  }, [chartPeriod]);
 
   if (loading) {
     return (
@@ -345,59 +361,115 @@ export default function DashboardGAPage() {
 
           </div>
 
-          {/* Pekerjaan Aktif Hari Ini */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-            <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <CheckCircle2 size={18} className="text-success" />
-                Pekerjaan Aktif Hari Ini
-              </h3>
-              {canViewHistory && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/history')}
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  Lihat Semua <ArrowRight size={14} />
-                </button>
-              )}
+          {/* Pekerjaan Aktif Hari Ini & Aktivitas Pengajuan Izin */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Kiri: Pekerjaan Aktif Hari Ini */}
+            <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+              <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <CheckCircle2 size={18} className="text-success" />
+                  Pekerjaan Aktif Hari Ini
+                </h3>
+                {canViewHistory && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/history')}
+                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    Lihat Semua <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
+              <div className="p-0 flex-1">
+                {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
+                  <ul className="divide-y divide-gray-100">
+                    {dashboardData.activeToday.map((job: any) => (
+                      <li key={job.id} className="p-4 hover:bg-gray-50/50 transition-colors flex justify-between items-center gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-gray-900">{job.id}</p>
+                          <p className="text-xs text-gray-500 mt-1 truncate">{job.jobName} • {job.location}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="block text-xs font-medium text-gray-500">{job.shift}</span>
+                          <button
+                            type="button"
+                            disabled={loadingPermitId === job.id}
+                            onClick={() => handleOpenPermit(job)}
+                            className="mt-2 text-xs font-semibold text-primary hover:text-primary/80 bg-primary-container/20 hover:bg-primary-container/30 px-3 py-1.5 rounded cursor-pointer transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            {loadingPermitId === job.id ? (
+                              <>
+                                <Loader2 size={12} className="animate-spin" /> Memuat...
+                              </>
+                            ) : (
+                              "Buka Permit"
+                            )}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="p-8 text-center text-gray-500">
+                    <FileText size={32} className="mx-auto mb-2 opacity-20" />
+                    <p className="text-sm font-medium text-gray-800">Tidak ada pekerjaan aktif hari ini.</p>
+                    <p className="text-xs text-gray-400 mt-0.5">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="p-0">
-              {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
-                <ul className="divide-y divide-gray-100">
-                  {dashboardData.activeToday.map((job: any) => (
-                    <li key={job.id} className="p-4 hover:bg-gray-50/50 transition-colors flex justify-between items-center gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-gray-900">{job.id}</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate">{job.jobName} • {job.location}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="block text-xs font-medium text-gray-500">{job.shift}</span>
-                        <button
-                          type="button"
-                          disabled={loadingPermitId === job.id}
-                          onClick={() => handleOpenPermit(job)}
-                          className="mt-2 text-xs font-semibold text-primary hover:text-primary/80 bg-primary-container/20 hover:bg-primary-container/30 px-3 py-1.5 rounded cursor-pointer transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
-                        >
-                          {loadingPermitId === job.id ? (
-                            <>
-                              <Loader2 size={12} className="animate-spin" /> Memuat...
-                            </>
-                          ) : (
-                            "Buka Permit"
-                          )}
-                        </button>
-                      </div>
-                    </li>
+
+            {/* Kanan: Aktivitas Pengajuan Izin */}
+            <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
+              <div className="mb-6">
+                <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  {dashboardData.periodSubtitle || (
+                    chartPeriod === 'daily' ? 'Tren izin kerja 7 hari terakhir' :
+                    chartPeriod === 'weekly' ? 'Tren izin kerja 4 minggu terakhir' :
+                    chartPeriod === 'yearly' ? 'Tren izin kerja 5 tahun terakhir' :
+                    'Tren izin kerja 6 bulan terakhir'
+                  )}
+                </p>
+              </div>
+
+              <div className={cn("flex-1 min-h-[250px] w-full transition-opacity duration-200", chartLoading && "opacity-50")}>
+                <div className="flex flex-wrap gap-2 mt-2 mb-4">
+                  {(['daily', 'weekly', 'monthly', 'yearly'] as const).map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setChartPeriod(p)}
+                      className={cn(
+                        "px-3 py-1 rounded text-sm font-medium cursor-pointer transition-colors",
+                        p === chartPeriod ? "bg-primary text-on-primary" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      )}
+                    >
+                      {p.charAt(0).toUpperCase() + p.slice(1)}
+                    </button>
                   ))}
-                </ul>
-              ) : (
-                <div className="p-8 text-center text-gray-500">
-                  <FileText size={32} className="mx-auto mb-2 opacity-20" />
-                  <p className="text-sm font-medium text-gray-800">Tidak ada pekerjaan aktif hari ini.</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
                 </div>
-              )}
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={dashboardData.chartData || []} margin={{ top: 0, right: 0, bottom: 0, left: -25 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} />
+                    <Tooltip
+                      cursor={{ fill: '#f3f4f6' }}
+                      contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
+                    />
+                    <Legend
+                      verticalAlign="top"
+                      align="right"
+                      iconType="circle"
+                      wrapperStyle={{ fontSize: '11px', paddingBottom: '12px' }}
+                    />
+                    <Bar dataKey="pengajuan" name="Total Pengajuan" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="disetujui" name="Disetujui" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ditolak" name="Ditolak" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>
