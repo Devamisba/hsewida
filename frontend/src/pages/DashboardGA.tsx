@@ -1,15 +1,19 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
-import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown } from "lucide-react";
+import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown, ArrowRight, FileText, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
+import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function DashboardGAPage() {
   const userRole = (auth.getRole() || "").toLowerCase().trim();
   const isAdminRole = userRole === "admin";
+  const canViewHistory = auth.hasAnyPermission(["permits.history.view", "permits.history.manage", "permits.own.view"]);
+  const canCreatePermit = auth.hasAnyPermission(["permits.request.create", "permits.request.view"]);
   const headerTitle = isAdminRole ? "Dashboard Administrator" : "Dashboard HRD & GA";
   const portalHeading = isAdminRole
     ? "Portal Administrator (Manajemen Izin Kerja & K3)"
@@ -19,11 +23,15 @@ export default function DashboardGAPage() {
     : "Validasi data pekerja pihak ketiga, kepatuhan K3, dan akses masuk area pabrik.";
   const [loading, setLoading] = useState(true);
   const [expandedVendors, setExpandedVendors] = useState<Record<string, boolean>>({});
+  const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
+  const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
+  const [extensionWindowDays, setExtensionWindowDays] = useState(3);
   const [dashboardData, setDashboardData] = useState<any>({
     pendingValidationCount: 0,
     pendingValidation: [],
     activeVendorsCount: 0,
     activeVendors: [],
+    activeToday: [],
     activeWorkersCount: 0,
     registeredVendorsCount: 0,
     activeWorkers: [],
@@ -35,6 +43,65 @@ export default function DashboardGAPage() {
       ...prev,
       [vendorName]: !prev[vendorName]
     }));
+  };
+
+  useEffect(() => {
+    api.getSettings().then(sRes => {
+      if (sRes?.success && sRes.data?.map?.extension_window_days) {
+        setExtensionWindowDays(Number(sRes.data.map.extension_window_days) || 3);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleOpenPermit = async (job: any) => {
+    const permitIdentifier = job.permit_id || job.id;
+    if (!permitIdentifier) return;
+
+    setLoadingPermitId(job.id);
+    try {
+      const res = await api.getPermitDetail(permitIdentifier);
+      if (res?.success && res.data) {
+        setSelectedPermit(mapApiToPermitDetail(res.data));
+      } else {
+        showSystemAlert("Gagal memuat rincian izin kerja.");
+      }
+    } catch (err: any) {
+      console.error("Error opening permit detail:", err);
+      showSystemAlert("Gagal memuat rincian izin kerja: " + (err.message || "Terjadi kesalahan server"));
+    } finally {
+      setLoadingPermitId(null);
+    }
+  };
+
+  const handleExtend = (req: any) => {
+    if (req.hasActiveChild) {
+      showSystemAlert("Izin kerja ini sudah pernah diajukan perpanjangan ke fase berikutnya. Silakan lanjutkan dari dokumen perpanjangan terbaru.");
+      return;
+    }
+    navigate("/create-request", {
+      state: {
+        extendMode: true,
+        originalId: req.rawId || req.id,
+        rootPermitId: req.rootPermitId || req.rawId,
+        rootPermitNumber: req.rootPermit?.permitNumber || req.id,
+        rootStartDate: req.cumulativeStartDate || req.rootPermit?.startDate || req.mulaiKerja,
+        parentPermitId: req.rawId,
+        parentPermitNumber: req.id,
+        ...req,
+      },
+    });
+  };
+
+  const handleResubmit = (req: any) => {
+    navigate("/create-request", {
+      state: {
+        resubmitMode: true,
+        originalId: req.rawId || req.id,
+        permitNumber: req.id,
+        rejectReason: req.rejectReason || req.alasanPenolakan,
+        ...req,
+      },
+    });
   };
 
   const activeVendorsList = useMemo(() => {
@@ -277,8 +344,73 @@ export default function DashboardGAPage() {
             </div>
 
           </div>
+
+          {/* Pekerjaan Aktif Hari Ini */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+            <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <CheckCircle2 size={18} className="text-success" />
+                Pekerjaan Aktif Hari Ini
+              </h3>
+              {canViewHistory && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/history')}
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  Lihat Semua <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+            <div className="p-0">
+              {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
+                <ul className="divide-y divide-gray-100">
+                  {dashboardData.activeToday.map((job: any) => (
+                    <li key={job.id} className="p-4 hover:bg-gray-50/50 transition-colors flex justify-between items-center gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-gray-900">{job.id}</p>
+                        <p className="text-xs text-gray-500 mt-1 truncate">{job.jobName} • {job.location}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="block text-xs font-medium text-gray-500">{job.shift}</span>
+                        <button
+                          type="button"
+                          disabled={loadingPermitId === job.id}
+                          onClick={() => handleOpenPermit(job)}
+                          className="mt-2 text-xs font-semibold text-primary hover:text-primary/80 bg-primary-container/20 hover:bg-primary-container/30 px-3 py-1.5 rounded cursor-pointer transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
+                        >
+                          {loadingPermitId === job.id ? (
+                            <>
+                              <Loader2 size={12} className="animate-spin" /> Memuat...
+                            </>
+                          ) : (
+                            "Buka Permit"
+                          )}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="p-8 text-center text-gray-500">
+                  <FileText size={32} className="mx-auto mb-2 opacity-20" />
+                  <p className="text-sm font-medium text-gray-800">Tidak ada pekerjaan aktif hari ini.</p>
+                  <p className="text-xs text-gray-400 mt-0.5">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
+
+      {/* Modal Detail Izin Kerja Aktif */}
+      <WorkPermitDetailModal
+        permit={selectedPermit}
+        onClose={() => setSelectedPermit(null)}
+        onExtend={canCreatePermit ? handleExtend : undefined}
+        onResubmit={canCreatePermit ? handleResubmit : undefined}
+        extensionWindowDays={extensionWindowDays}
+      />
     </div>
   );
 }

@@ -395,10 +395,12 @@ class DashboardController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $activePermits = WorkPermit::with(['vendor', 'workers'])
+        $activePermits = WorkPermit::with(['vendor', 'workers', 'location'])
             ->where('status', 'Disetujui')
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->get();
 
         $activeWorkers = PermitWorker::whereHas('workPermit', function ($q) use ($today) {
@@ -470,6 +472,14 @@ class DashboardController extends Controller
                 ]),
                 'activeVendorsCount' => count($activeVendorsList),
                 'activeVendors' => $activeVendorsList,
+                'activeToday' => $activePermits->map(fn($p) => [
+                    'id' => $p->permit_number,
+                    'permit_id' => $p->id,
+                    'permit_number' => $p->permit_number,
+                    'jobName' => $p->job_title,
+                    'location' => $p->location ? $p->location->name : '-',
+                    'shift' => $p->daily_start_time . ' - ' . $p->daily_end_time,
+                ]),
                 'activeWorkersCount' => $activeWorkers->count(),
                 'registeredVendorsCount' => Vendor::count(),
                 'activeWorkers' => $activeWorkers->map(fn($w) => [
