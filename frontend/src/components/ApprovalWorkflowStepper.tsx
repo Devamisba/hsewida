@@ -230,7 +230,7 @@ export function ApprovalWorkflowStepper({
           // Logika ketika alur normal (bukan Ditolak)
           const isPassedNormal = !isRejected && (activeStep > step.stepNumber || isApproved);
           const isCurrentNormal = !isRejected && activeStep === step.stepNumber;
-          const isLockedNormal = !isApproved && !isPassedNormal && !isCurrentNormal;
+          const isLockedNormal = !isRejected && !isApproved && !isPassedNormal && !isCurrentNormal;
 
           // Logika ketika alur DITOLAK
           const isRejectedPassed = isRejected && step.stepNumber < rejectStepNumber;
@@ -261,10 +261,10 @@ export function ApprovalWorkflowStepper({
             >
               <div>
                 {/* Step Number & Badge */}
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <span
                     className={cn(
-                      "w-6 h-6 rounded-full flex items-center justify-center text-xs font-black",
+                      "w-6 h-6 shrink-0 aspect-square rounded-full flex items-center justify-center text-xs font-black",
                       isPassed && "bg-emerald-600 text-white",
                       isCurrent && "bg-blue-600 text-white animate-pulse",
                       isLocked && "bg-slate-300 text-slate-600",
@@ -276,14 +276,14 @@ export function ApprovalWorkflowStepper({
                   </span>
 
                   {isPassed && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200">
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200 whitespace-nowrap shrink-0">
                       <CheckCircle2 size={11} /> Disetujui
                     </span>
                   )}
                   {isCurrent && (
                     <span
                       className={cn(
-                        "text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1",
+                        "text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap shrink-0",
                         isAuthorizedUser
                           ? "bg-blue-600 text-white"
                           : "bg-amber-200 text-amber-900"
@@ -294,17 +294,17 @@ export function ApprovalWorkflowStepper({
                     </span>
                   )}
                   {isLocked && (
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap shrink-0">
                       <Lock size={10} /> Terkunci
                     </span>
                   )}
                   {isRejectedCurrent && (
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full flex items-center gap-1 border border-rose-200">
+                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full flex items-center gap-1 border border-rose-200 whitespace-nowrap shrink-0">
                       <XCircle size={11} className="text-rose-600" /> Ditolak
                     </span>
                   )}
                   {isRejectedHalted && (
-                    <span className="text-[10px] font-medium text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="text-[10px] font-medium text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap shrink-0">
                       Alur Berhenti
                     </span>
                   )}
