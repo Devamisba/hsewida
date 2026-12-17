@@ -142,7 +142,7 @@ export function Step2PermitType({ data, updateData }: { data: any, updateData: a
 
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
-                <span>Type of Work Permit (Master Data)</span>
+                <span>Type of Work Permit</span>
                 {isExtension && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full border border-amber-300">
                     <Lock size={12} /> Terkunci (Perpanjangan)
@@ -263,7 +263,7 @@ export function Step2PermitType({ data, updateData }: { data: any, updateData: a
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
-                  Required PPE / APD (Master Data)
+                  Required PPE / APD
                 </h4>
                 <p className="text-xs text-gray-500 mt-0.5">
                   APD wajib otomatis tercentang sesuai kategori izin kerja. Anda tetap dapat menambah atau menyesuaikan APD lainnya.
