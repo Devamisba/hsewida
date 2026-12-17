@@ -431,8 +431,18 @@ export function WorkPermitDetailModal({
                   <div><span className="block text-xs text-gray-500">Tipe Request</span><span className="font-semibold text-gray-900">{permit.requestType}</span></div>
                   <div><span className="block text-xs text-gray-500">Nama Vendor</span><span className="font-semibold text-gray-900">{permit.namaKontraktor}</span></div>
                   <div><span className="block text-xs text-gray-500">Lokasi Kerja</span><span className="font-semibold text-gray-900">{permit.lokasi}</span></div>
-                  <div><span className="block text-xs text-gray-500">Masa Berlaku Izin Aktif</span><span className="font-semibold text-gray-900">{formatDateDDMMYY(permit.mulaiKerja)} s/d {formatDateDDMMYY(permit.selesaiKerja)}</span></div>
-                  <div><span className="block text-xs text-gray-500">Target Selesai Pekerjaan</span><span className="font-semibold text-blue-900">{formatDateDDMMYY(permit.projectEndDate || permit.selesaiKerja)}</span></div>
+                  <div>
+                    <span className="block text-xs text-gray-500">Tanggal Pelaksanaan Proyek</span>
+                    <span className="font-semibold text-blue-900">
+                      {formatDateDDMMYY(permit.cumulativeStartDate || permit.mulaiKerja)} s/d {formatDateDDMMYY(permit.projectEndDate || permit.rootPermit?.projectEndDate || permit.selesaiKerja)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-gray-500">Masa Berlaku Izin Aktif</span>
+                    <span className="font-semibold text-gray-900">
+                      {formatDateDDMMYY(permit.mulaiKerja)} s/d {formatDateDDMMYY(permit.selesaiKerja)} ({calculateInclusiveDays(permit.mulaiKerja, permit.selesaiKerja)} Hari)
+                    </span>
+                  </div>
                   <div><span className="block text-xs text-gray-500">Jam Kerja</span><span className="font-semibold text-gray-900">{permit.jamKerjaMulai} - {permit.jamKerjaAkhir}</span></div>
                   <div><span className="block text-xs text-gray-500">Total Tenaga Kerja</span><span className="font-semibold text-gray-900">{permit.totalTenagaKerja} Orang</span></div>
                   

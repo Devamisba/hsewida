@@ -957,7 +957,18 @@ export default function MyRequestsPage() {
                     <div><span className="block text-xs text-gray-500">Tipe Request</span><span className="font-semibold text-gray-900">{selectedRequest.requestType}</span></div>
                     <div><span className="block text-xs text-gray-500">Nama Vendor</span><span className="font-semibold text-gray-900">{selectedRequest.namaKontraktor}</span></div>
                     <div><span className="block text-xs text-gray-500">Lokasi Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.lokasi}</span></div>
-                    <div><span className="block text-xs text-gray-500">Tanggal Pelaksanaan</span><span className="font-semibold text-gray-900">{formatDateDDMMYY(selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.selesaiKerja)}</span></div>
+                    <div>
+                      <span className="block text-xs text-gray-500">Tanggal Pelaksanaan Proyek</span>
+                      <span className="font-semibold text-blue-900">
+                        {formatDateDDMMYY(selectedRequest.cumulativeStartDate || selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.projectEndDate || selectedRequest.rootPermit?.projectEndDate || selectedRequest.selesaiKerja)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-xs text-gray-500">Masa Berlaku Izin Aktif</span>
+                      <span className="font-semibold text-gray-900">
+                        {formatDateDDMMYY(selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.selesaiKerja)} ({calculateInclusiveDays(selectedRequest.mulaiKerja, selectedRequest.selesaiKerja)} Hari)
+                      </span>
+                    </div>
                     <div><span className="block text-xs text-gray-500">Jam Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.jamKerjaMulai} - {selectedRequest.jamKerjaAkhir}</span></div>
                     <div><span className="block text-xs text-gray-500">Total Tenaga Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.totalTenagaKerja} Orang</span></div>
                     
