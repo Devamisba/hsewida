@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown, ArrowRight, FileText, Loader2 } from "lucide-react";
@@ -28,6 +28,7 @@ export default function DashboardGAPage() {
   const hasLoadedOnceRef = useRef(false);
   const [expandedVendors, setExpandedVendors] = useState<Record<string, boolean>>({});
   const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
+  const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
   const [extensionWindowDays, setExtensionWindowDays] = useState(3);
   const [dashboardData, setDashboardData] = useState<any>({
@@ -59,7 +60,7 @@ export default function DashboardGAPage() {
     }).catch(() => {});
   }, []);
 
-  const handleOpenPermit = async (job: any) => {
+  const handleOpenPermit = async (job: any, mode: 'view' | 'review' = 'view') => {
     const permitIdentifier = job.permit_id || job.id;
     if (!permitIdentifier) return;
 
@@ -67,6 +68,7 @@ export default function DashboardGAPage() {
     try {
       const res = await api.getPermitDetail(permitIdentifier);
       if (res?.success && res.data) {
+        setDetailMode(mode);
         setSelectedPermit(mapApiToPermitDetail(res.data));
       } else {
         showSystemAlert("Gagal memuat rincian izin kerja.");
@@ -140,32 +142,29 @@ export default function DashboardGAPage() {
     return [];
   }, [dashboardData]);
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchDashboard = async () => {
-      if (hasLoadedOnceRef.current) {
-        setChartLoading(true);
-      } else {
-        setLoading(true);
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (silent || hasLoadedOnceRef.current) {
+      setChartLoading(true);
+    } else {
+      setLoading(true);
+    }
+    try {
+      const res = await api.getGaDashboard({ period: chartPeriod });
+      if (res.success && res.data) {
+        setDashboardData(res.data);
+        hasLoadedOnceRef.current = true;
       }
-      try {
-        const res = await api.getGaDashboard({ period: chartPeriod });
-        if (isMounted && res.success && res.data) {
-          setDashboardData(res.data);
-          hasLoadedOnceRef.current = true;
-        }
-      } catch (err: any) {
-        console.warn("Could not fetch GA dashboard:", err.message);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-          setChartLoading(false);
-        }
-      }
-    };
-    fetchDashboard();
-    return () => { isMounted = false; };
+    } catch (err: any) {
+      console.warn("Could not fetch GA dashboard:", err.message);
+    } finally {
+      setLoading(false);
+      setChartLoading(false);
+    }
   }, [chartPeriod]);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   if (loading) {
     return (
@@ -255,10 +254,19 @@ export default function DashboardGAPage() {
                           <td className="px-4 py-3 text-right">
                             <button 
                               type="button"
-                              onClick={() => navigate(`/review?permit=${encodeURIComponent(req.permit_id || req.id)}`)}
-                              className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                              disabled={loadingPermitId === req.id}
+                              onClick={() => handleOpenPermit(req, 'review')}
+                              className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
                             >
-                              Review & Setujui <ChevronRight size={14} />
+                              {loadingPermitId === req.id ? (
+                                <>
+                                  <Loader2 size={14} className="animate-spin" /> Memuat...
+                                </>
+                              ) : (
+                                <>
+                                  Review &amp; Setujui <ChevronRight size={14} />
+                                </>
+                              )}
                             </button>
                           </td>
                         </tr>
@@ -479,13 +487,15 @@ export default function DashboardGAPage() {
         </div>
       </main>
 
-      {/* Modal Detail Izin Kerja Aktif */}
+      {/* Modal Detail & Review Izin Kerja */}
       <WorkPermitDetailModal
         permit={selectedPermit}
         onClose={() => setSelectedPermit(null)}
         onExtend={canCreatePermit ? handleExtend : undefined}
         onResubmit={canCreatePermit ? handleResubmit : undefined}
         extensionWindowDays={extensionWindowDays}
+        enableInlineReview={detailMode === 'review'}
+        onReviewSuccess={() => fetchDashboard(true)}
       />
     </div>
   );

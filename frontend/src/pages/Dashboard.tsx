@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { 
@@ -54,6 +54,7 @@ export default function DashboardPage() {
     },
   });
   const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
+  const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
   const [extensionWindowDays, setExtensionWindowDays] = useState(3);
   const navigate = useNavigate();
@@ -84,7 +85,7 @@ export default function DashboardPage() {
     }).catch(() => {});
   }, []);
 
-  const handleOpenPermit = async (job: any) => {
+  const handleOpenPermit = async (job: any, mode: 'view' | 'review' = 'view') => {
     const permitIdentifier = job.permit_id || job.id;
     if (!permitIdentifier) return;
 
@@ -93,6 +94,7 @@ export default function DashboardPage() {
       const res = await api.getPermitDetail(permitIdentifier);
       if (res?.success && res.data) {
         const mapped = mapApiToPermitDetail(res.data);
+        setDetailMode(mode);
         setSelectedPermit(mapped);
       } else {
         showSystemAlert("Gagal memuat rincian izin kerja.");
@@ -136,39 +138,36 @@ export default function DashboardPage() {
     });
   };
 
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent && !initialLoading) {
+      setChartLoading(true);
+    }
+    try {
+      const res = await api.getContractorDashboard({ period: chartPeriod });
+      if (res.success && res.data) {
+        let data = res.data;
+        // Fallback / Pengayaan jika monitoring belum ada
+        if (canViewMonitoring && (!data.monitoring || data.monitoring.totalFacilities === 0)) {
+          try {
+            const hseRes = await api.getHseDashboard();
+            if (hseRes.success && hseRes.data?.monitoring) {
+              data.monitoring = hseRes.data.monitoring;
+            }
+          } catch {}
+        }
+        setDashboardData(data);
+      }
+    } catch (err: any) {
+      console.warn("Could not fetch contractor dashboard:", err.message);
+    } finally {
+      setInitialLoading(false);
+      setChartLoading(false);
+    }
+  }, [chartPeriod, canViewMonitoring, initialLoading]);
+
   useEffect(() => {
-    let isMounted = true;
-    const fetchDashboard = async () => {
-      if (!initialLoading) {
-        setChartLoading(true);
-      }
-      try {
-        const res = await api.getContractorDashboard({ period: chartPeriod });
-        if (isMounted && res.success && res.data) {
-          let data = res.data;
-          // Fallback / Pengayaan jika monitoring belum ada
-          if (canViewMonitoring && (!data.monitoring || data.monitoring.totalFacilities === 0)) {
-            try {
-              const hseRes = await api.getHseDashboard();
-              if (hseRes.success && hseRes.data?.monitoring) {
-                data.monitoring = hseRes.data.monitoring;
-              }
-            } catch {}
-          }
-          setDashboardData(data);
-        }
-      } catch (err: any) {
-        console.warn("Could not fetch contractor dashboard:", err.message);
-      } finally {
-        if (isMounted) {
-          setInitialLoading(false);
-          setChartLoading(false);
-        }
-      }
-    };
     fetchDashboard();
-    return () => { isMounted = false; };
-  }, [chartPeriod]);
+  }, [fetchDashboard]);
 
   if (initialLoading) {
     return (
@@ -315,10 +314,19 @@ export default function DashboardPage() {
                               <td className="px-4 py-3 text-right">
                                 <button
                                   type="button"
-                                  onClick={() => navigate(`/review?permit=${encodeURIComponent(req.permit_id || req.id)}`)}
-                                  className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                                  disabled={loadingPermitId === req.id}
+                                  onClick={() => handleOpenPermit(req, 'review')}
+                                  className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-60"
                                 >
-                                  Review <ChevronRight size={14} />
+                                  {loadingPermitId === req.id ? (
+                                    <>
+                                      <Loader2 size={14} className="animate-spin" /> Memuat...
+                                    </>
+                                  ) : (
+                                    <>
+                                      Review <ChevronRight size={14} />
+                                    </>
+                                  )}
                                 </button>
                               </td>
                             </tr>
@@ -445,13 +453,15 @@ export default function DashboardPage() {
         </div>
       </main>
 
-      {/* Modal Detail Izin Kerja Aktif */}
+      {/* Modal Detail & Review Izin Kerja */}
       <WorkPermitDetailModal
         permit={selectedPermit}
         onClose={() => setSelectedPermit(null)}
         onExtend={canCreatePermit ? handleExtend : undefined}
         onResubmit={canCreatePermit ? handleResubmit : undefined}
         extensionWindowDays={extensionWindowDays}
+        enableInlineReview={detailMode === 'review'}
+        onReviewSuccess={() => fetchDashboard(true)}
       />
     </div>
   );

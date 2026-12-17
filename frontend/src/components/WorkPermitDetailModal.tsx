@@ -21,6 +21,12 @@ import { ProjectPhaseTimeline } from "./ProjectPhaseTimeline";
 import { PrintPermitModal } from "./PrintPermitModal";
 import { resolveImageUrl } from "@/utils/imageUrl";
 import { showSystemAlert } from "./SystemAlertModal";
+import {
+  usePermitInlineApproval,
+  PermitAuthorizationSection,
+  PermitInlineActionButtons,
+  PermitApprovalActionDialogs,
+} from "./PermitInlineReview";
 
 export const canPrintPermit = (status: string) => {
   return status === "Disetujui" || status === "Selesai";
@@ -297,6 +303,8 @@ export interface WorkPermitDetailModalProps {
   onExtend?: (permit: any) => void;
   onResubmit?: (permit: any) => void;
   extensionWindowDays?: number;
+  enableInlineReview?: boolean;
+  onReviewSuccess?: () => void;
 }
 
 export function WorkPermitDetailModal({
@@ -305,10 +313,23 @@ export function WorkPermitDetailModal({
   onExtend,
   onResubmit,
   extensionWindowDays = 3,
+  enableInlineReview = false,
+  onReviewSuccess,
 }: WorkPermitDetailModalProps) {
   const currentUser = auth.getUser();
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [printModalPermit, setPrintModalPermit] = useState<any | null>(null);
+
+  const inlineApproval = usePermitInlineApproval({
+    selectedRequest: enableInlineReview ? permit : null,
+    setSelectedRequest: (val) => {
+      if (!val) onClose();
+    },
+    onRefresh: () => {
+      onReviewSuccess?.();
+    },
+  });
+  const showInlineReview = Boolean(enableInlineReview && inlineApproval.canAct);
 
   if (!permit) return null;
 
@@ -597,13 +618,24 @@ export function WorkPermitDetailModal({
                 </div>
               </section>
 
+              {/* Inline Review Authorization (Safety Officer Select + Disclaimer) */}
+              <PermitAuthorizationSection
+                visible={showInlineReview}
+                isHseStage={inlineApproval.isHseStage}
+                safetyOfficers={inlineApproval.safetyOfficers}
+                selectedSafetyOfficerId={inlineApproval.selectedSafetyOfficerId}
+                onSelectSafetyOfficer={inlineApproval.setSelectedSafetyOfficerId}
+                disclaimerChecked={inlineApproval.disclaimerChecked}
+                onToggleDisclaimer={inlineApproval.setDisclaimerChecked}
+              />
+
             </div>
           </div>
           
           {/* Modal Footer */}
           <div className="p-4 sm:p-6 border-t border-gray-200 bg-white flex flex-col sm:flex-row justify-between items-center gap-3 shrink-0">
             <div className="w-full sm:w-auto">
-              {!canPrintPermit(permit.status) && (
+              {!showInlineReview && !canPrintPermit(permit.status) && (
                 <div
                   className={cn(
                     "flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border",
@@ -666,24 +698,36 @@ export function WorkPermitDetailModal({
               >
                 Tutup
               </button>
-              {auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
-                canPrintPermit(permit.status) ? (
-                  <button 
-                    type="button"
-                    onClick={() => handleOpenPrint(permit)}
-                    className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
-                  >
-                    <Printer size={18} /> Cetak & Unduh Permit Resmi
-                  </button>
-                ) : (
-                  <button 
-                    type="button"
-                    disabled
-                    className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
-                    title={permit.status === "Ditolak" ? "Izin kerja ditolak dan tidak dapat dicetak" : "Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD & GA Division Head"}
-                  >
-                    <Lock size={16} /> {permit.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
-                  </button>
+              {showInlineReview ? (
+                <PermitInlineActionButtons
+                  isHseStage={inlineApproval.isHseStage}
+                  selectedSafetyOfficerId={inlineApproval.selectedSafetyOfficerId}
+                  disclaimerChecked={inlineApproval.disclaimerChecked}
+                  canSubmitApprove={inlineApproval.canSubmitApprove}
+                  isSubmitting={inlineApproval.isSubmitting}
+                  onReject={inlineApproval.openRejectModal}
+                  onApprove={inlineApproval.handleApprove}
+                />
+              ) : (
+                auth.hasAnyPermission(["permits.own.manage", "permits.history.manage"]) && (
+                  canPrintPermit(permit.status) ? (
+                    <button 
+                      type="button"
+                      onClick={() => handleOpenPrint(permit)}
+                      className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                    >
+                      <Printer size={18} /> Cetak & Unduh Permit Resmi
+                    </button>
+                  ) : (
+                    <button 
+                      type="button"
+                      disabled
+                      className="px-5 py-2.5 text-sm font-medium text-gray-400 bg-gray-100 border border-gray-200 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75 whitespace-nowrap"
+                      title={permit.status === "Ditolak" ? "Izin kerja ditolak dan tidak dapat dicetak" : "Izin kerja belum dapat dicetak karena belum disetujui penuh oleh HRD & GA Division Head"}
+                    >
+                      <Lock size={16} /> {permit.status === "Ditolak" ? "Izin Ditolak (Tidak Dapat Dicetak)" : "Menunggu Approval Akhir (Terkunci)"}
+                    </button>
+                  )
                 )
               )}
             </div>
@@ -732,6 +776,20 @@ export function WorkPermitDetailModal({
         <PrintPermitModal
           permit={printModalPermit}
           onClose={() => setPrintModalPermit(null)}
+        />
+      )}
+
+      {/* Dialog Konfirmasi Tolak & Disetujui (Inline Review) */}
+      {enableInlineReview && (
+        <PermitApprovalActionDialogs
+          rejectModal={inlineApproval.rejectModal}
+          onCloseReject={() => inlineApproval.setRejectModal({ isOpen: false, id: null })}
+          rejectReason={inlineApproval.rejectReason}
+          onChangeRejectReason={inlineApproval.setRejectReason}
+          onConfirmReject={inlineApproval.confirmReject}
+          approveModal={inlineApproval.approveModal}
+          onConfirmApprove={inlineApproval.confirmApprove}
+          isSubmitting={inlineApproval.isSubmitting}
         />
       )}
     </>

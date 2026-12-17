@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { 
@@ -52,6 +52,7 @@ const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: 
 export default function DashboardHSEPage() {
   const [loading, setLoading] = useState(true);
   const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
+  const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
   const [extensionWindowDays, setExtensionWindowDays] = useState(3);
   const [dashboardData, setDashboardData] = useState<any>({
@@ -90,7 +91,7 @@ export default function DashboardHSEPage() {
     }).catch(() => {});
   }, []);
 
-  const handleOpenPermit = async (job: any) => {
+  const handleOpenPermit = async (job: any, mode: 'view' | 'review' = 'view') => {
     const permitIdentifier = job.permit_id || job.raw_id || job.id;
     if (!permitIdentifier) return;
 
@@ -99,6 +100,7 @@ export default function DashboardHSEPage() {
       const res = await api.getPermitDetail(permitIdentifier);
       if (res?.success && res.data) {
         const mapped = mapApiToPermitDetail(res.data);
+        setDetailMode(mode);
         setSelectedPermit(mapped);
       } else {
         showSystemAlert("Gagal memuat rincian izin kerja.");
@@ -111,53 +113,54 @@ export default function DashboardHSEPage() {
     }
   };
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      setLoading(true);
-      try {
-        const res = await api.getHseDashboard();
-        let data = res.success && res.data ? res.data : {};
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.getHseDashboard();
+      let data = res.success && res.data ? res.data : {};
 
-        // Fallback / Pengayaan jika monitoring object kosong
-        if (!data.monitoring || data.monitoring.totalFacilities === 0) {
-          try {
-            const inspRes = await api.getAllInspections();
-            if (inspRes.success && inspRes.data) {
-              const s = inspRes.data.summary || {};
-              const cat = inspRes.data.category_counts || {};
-              data.monitoring = {
-                ...data.monitoring,
-                totalFacilities: s.total_facilities || s.total || data.monitoring?.totalFacilities || 0,
-                aparCount: cat.apar || data.monitoring?.aparCount || 0,
-                hydrantCount: cat.hydrant || data.monitoring?.hydrantCount || 0,
-                p3kCount: cat.p3k || cat.kotak_p3k || data.monitoring?.p3kCount || 0,
-                emergencyDoorCount: cat.emergency_door || data.monitoring?.emergencyDoorCount || 0,
-                safetyMirrorCount: cat.safety_mirror || data.monitoring?.safetyMirrorCount || 0,
-                assemblyPointCount: cat.assembly_point || data.monitoring?.assemblyPointCount || 0,
-                otherCount: (cat.emergency_door || 0) + (cat.safety_mirror || 0) + (cat.assembly_point || 0),
-                checkedThisMonth: s.checked_this_month ?? s.checked ?? data.monitoring?.checkedThisMonth ?? 0,
-                uncheckedThisMonth: s.unchecked_this_month ?? s.unchecked ?? data.monitoring?.uncheckedThisMonth ?? 0,
-                inspectionPercentage: s.percentage_this_month ?? data.monitoring?.inspectionPercentage ?? 0,
-                daysLeftInMonth: s.days_left_in_month ?? data.monitoring?.daysLeftInMonth ?? 0,
-                expiredCount: data.monitoring?.expiredCount || 0,
-                refillQueueCount: data.monitoring?.refillQueueCount || 0,
-                findingsCount: s.findings || data.monitoring?.findingsCount || 0,
-              };
-            }
-          } catch {
-            // Keep default structure
+      // Fallback / Pengayaan jika monitoring object kosong
+      if (!data.monitoring || data.monitoring.totalFacilities === 0) {
+        try {
+          const inspRes = await api.getAllInspections();
+          if (inspRes.success && inspRes.data) {
+            const s = inspRes.data.summary || {};
+            const cat = inspRes.data.category_counts || {};
+            data.monitoring = {
+              ...data.monitoring,
+              totalFacilities: s.total_facilities || s.total || data.monitoring?.totalFacilities || 0,
+              aparCount: cat.apar || data.monitoring?.aparCount || 0,
+              hydrantCount: cat.hydrant || data.monitoring?.hydrantCount || 0,
+              p3kCount: cat.p3k || cat.kotak_p3k || data.monitoring?.p3kCount || 0,
+              emergencyDoorCount: cat.emergency_door || data.monitoring?.emergencyDoorCount || 0,
+              safetyMirrorCount: cat.safety_mirror || data.monitoring?.safetyMirrorCount || 0,
+              assemblyPointCount: cat.assembly_point || data.monitoring?.assemblyPointCount || 0,
+              otherCount: (cat.emergency_door || 0) + (cat.safety_mirror || 0) + (cat.assembly_point || 0),
+              checkedThisMonth: s.checked_this_month ?? s.checked ?? data.monitoring?.checkedThisMonth ?? 0,
+              uncheckedThisMonth: s.unchecked_this_month ?? s.unchecked ?? data.monitoring?.uncheckedThisMonth ?? 0,
+              inspectionPercentage: s.percentage_this_month ?? data.monitoring?.inspectionPercentage ?? 0,
+              daysLeftInMonth: s.days_left_in_month ?? data.monitoring?.daysLeftInMonth ?? 0,
+              expiredCount: data.monitoring?.expiredCount || 0,
+              refillQueueCount: data.monitoring?.refillQueueCount || 0,
+              findingsCount: s.findings || data.monitoring?.findingsCount || 0,
+            };
           }
+        } catch {
+          // Keep default structure
         }
-
-        setDashboardData(data);
-      } catch (err: any) {
-        console.warn("Could not fetch HSE dashboard:", err.message);
-      } finally {
-        setLoading(false);
       }
-    };
-    fetchDashboard();
+
+      setDashboardData(data);
+    } catch (err: any) {
+      console.warn("Could not fetch HSE dashboard:", err.message);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   if (loading) {
     return (
@@ -314,10 +317,19 @@ export default function DashboardHSEPage() {
                             <td className="px-4 py-3 text-right">
                               <button 
                                 type="button"
-                                onClick={() => navigate(`/review?permit=${encodeURIComponent(req.permit_id || req.id)}`)}
-                                className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                                disabled={loadingPermitId === req.id}
+                                onClick={() => handleOpenPermit(req, 'review')}
+                                className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
                               >
-                                Review <ChevronRight size={14} />
+                                {loadingPermitId === req.id ? (
+                                  <>
+                                    <Loader2 size={14} className="animate-spin" /> Memuat...
+                                  </>
+                                ) : (
+                                  <>
+                                    Review <ChevronRight size={14} />
+                                  </>
+                                )}
                               </button>
                             </td>
                           </tr>
@@ -512,11 +524,13 @@ export default function DashboardHSEPage() {
         </div>
       </main>
 
-      {/* Modal Detail Izin Kerja Aktif */}
+      {/* Modal Detail & Review Izin Kerja */}
       <WorkPermitDetailModal
         permit={selectedPermit}
         onClose={() => setSelectedPermit(null)}
         extensionWindowDays={extensionWindowDays}
+        enableInlineReview={detailMode === 'review'}
+        onReviewSuccess={() => fetchDashboard(true)}
       />
     </div>
   );
