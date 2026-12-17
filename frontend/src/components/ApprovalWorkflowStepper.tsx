@@ -250,7 +250,7 @@ export function ApprovalWorkflowStepper({
             <div
               key={step.key}
               className={cn(
-                "relative rounded-xl p-3.5 border transition-all flex flex-col justify-between",
+                "relative min-w-0 rounded-xl p-3.5 border transition-all flex flex-col justify-between",
                 isPassed && "bg-emerald-50/80 border-emerald-200 text-emerald-950",
                 isCurrent && isAuthorizedUser && "bg-blue-50/90 border-blue-400 ring-2 ring-blue-500/30 shadow-xs",
                 isCurrent && !isAuthorizedUser && "bg-amber-50/80 border-amber-300 ring-2 ring-amber-400/20",
@@ -332,17 +332,25 @@ export function ApprovalWorkflowStepper({
               {/* Footer status of step */}
               <div className="mt-3 pt-2 border-t border-black/5 text-[10px]">
                 {isPassed ? (
-                  <span className="text-emerald-700 font-medium block truncate" title={audit?.approver_name || audit?.user?.name || "Tervalidasi"}>
-                    {audit?.approver_name || audit?.user?.name || "Tervalidasi"}
-                    {audit?.action_date && ` • ${formatApprovalDate(audit.action_date)}`}
-                  </span>
+                  <div className="text-emerald-700 font-medium leading-snug break-words">
+                    <span className="font-semibold">
+                      {audit?.approver_name || audit?.user?.name || "Tervalidasi"}
+                    </span>
+                    {audit?.action_date && (
+                      <span className="text-emerald-700/90 whitespace-nowrap">
+                        {` • ${formatApprovalDate(audit.action_date)}`}
+                      </span>
+                    )}
+                  </div>
                 ) : isRejectedCurrent ? (
-                  <span className="text-rose-700 font-semibold block truncate" title={`Ditolak oleh ${rejectUserName}`}>
-                    Ditolak oleh {rejectUserName}
-                    {rejectDateFormatted && ` • ${rejectDateFormatted}`}
-                  </span>
+                  <div className="text-rose-700 font-semibold leading-snug break-words">
+                    <span>Ditolak oleh {rejectUserName}</span>
+                    {rejectDateFormatted && (
+                      <span className="whitespace-nowrap">{` • ${rejectDateFormatted}`}</span>
+                    )}
+                  </div>
                 ) : isRejectedHalted ? (
-                  <span className="text-slate-400 italic block truncate">
+                  <span className="text-slate-400 italic block leading-snug break-words">
                     Alur berhenti di Tahap {rejectStepNumber} ({rejectedStepDef?.title || "Sebelumnya"})
                   </span>
                 ) : isCurrent ? (
