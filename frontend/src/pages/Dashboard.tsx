@@ -315,7 +315,7 @@ export default function DashboardPage() {
                               <td className="px-4 py-3 text-right">
                                 <button
                                   type="button"
-                                  onClick={() => navigate('/review')}
+                                  onClick={() => navigate(`/review?permit=${encodeURIComponent(req.permit_id || req.id)}`)}
                                   className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
                                 >
                                   Review <ChevronRight size={14} />

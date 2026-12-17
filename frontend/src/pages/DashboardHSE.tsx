@@ -313,7 +313,8 @@ export default function DashboardHSEPage() {
                             <td className="px-4 py-3 text-gray-700">{formatDateDDMMYY(req.mulai)}</td>
                             <td className="px-4 py-3 text-right">
                               <button 
-                                onClick={() => navigate('/review')}
+                                type="button"
+                                onClick={() => navigate(`/review?permit=${encodeURIComponent(req.permit_id || req.id)}`)}
                                 className="inline-flex items-center gap-1 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                               >
                                 Review <ChevronRight size={14} />
