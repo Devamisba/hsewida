@@ -403,9 +403,11 @@ class WorkPermitController extends Controller
                   ->orWhere(function ($rejectQ) {
                       $rejectQ->where('status', 'Ditolak')
                           ->whereHas('approvals', function ($aq) {
-                              $aq->where('role_at_action', 'ga_dept_head')->where('action', 'Approve');
-                          })->orWhere(function ($subAq) {
-                              $subAq->where('role_at_action', 'ga_div_head');
+                              $aq->where(function ($subAq) {
+                                  $subAq->where('role_at_action', 'ga_dept_head')->where('action', 'Approve');
+                              })->orWhere(function ($subAq) {
+                                  $subAq->where('role_at_action', 'ga_div_head');
+                              });
                           });
                   })
                   ->orWhere(function ($inProgQ) use ($user) {
