@@ -612,6 +612,11 @@ export default function ReviewRequestsPage() {
                       <div className="text-gray-500 flex items-center gap-1">
                         <span className="font-semibold text-gray-700">Tanggal:</span> {formatDateDDMMYY(req.mulaiKerja)} s/d {formatDateDDMMYY(req.selesaiKerja)}
                       </div>
+                      {req.projectEndDate && req.projectEndDate > req.selesaiKerja && (
+                        <div className="text-[11px] font-semibold text-blue-700">
+                          Target Proyek: s/d {formatDateDDMMYY(req.projectEndDate)}
+                        </div>
+                      )}
                       {req.requestType === 'Perpanjangan' && req.cumulativeStartDate && (
                         <div className="text-[10px] font-semibold text-amber-700">
                           Kumulatif: {formatDateDDMMYY(req.cumulativeStartDate)} s/d {formatDateDDMMYY(req.cumulativeEndDate)} ({calculateInclusiveDays(req.cumulativeStartDate, req.cumulativeEndDate)} Hari)
@@ -753,7 +758,18 @@ export default function ReviewRequestsPage() {
                     <div><span className="block text-xs text-gray-500">Nama Vendor</span><span className="font-semibold text-gray-900">{selectedRequest.kontraktor}</span></div>
                     <div><span className="block text-xs text-gray-500">Jenis Pekerjaan</span><span className="font-semibold text-gray-900">{selectedRequest.jenisPekerjaan}</span></div>
                     <div><span className="block text-xs text-gray-500">Lokasi Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.lokasi}</span></div>
-                    <div><span className="block text-xs text-gray-500">Tanggal Pelaksanaan</span><span className="font-semibold text-gray-900">{formatDateDDMMYY(selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.selesaiKerja)}</span></div>
+                    <div>
+                      <span className="block text-xs text-gray-500">Tanggal Pelaksanaan Proyek</span>
+                      <span className="font-semibold text-blue-900">
+                        {formatDateDDMMYY(selectedRequest.cumulativeStartDate || selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.projectEndDate || selectedRequest.rootPermit?.projectEndDate || selectedRequest.selesaiKerja)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-xs text-gray-500">Masa Berlaku Izin Aktif</span>
+                      <span className="font-semibold text-gray-900">
+                        {formatDateDDMMYY(selectedRequest.mulaiKerja)} s/d {formatDateDDMMYY(selectedRequest.selesaiKerja)} ({calculateInclusiveDays(selectedRequest.mulaiKerja, selectedRequest.selesaiKerja)} Hari)
+                      </span>
+                    </div>
                     <div><span className="block text-xs text-gray-500">Jam Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.jamKerjaMulai} - {selectedRequest.jamKerjaAkhir}</span></div>
                     <div><span className="block text-xs text-gray-500">Total Tenaga Kerja</span><span className="font-semibold text-gray-900">{selectedRequest.pekerja.length} Orang</span></div>
                     
