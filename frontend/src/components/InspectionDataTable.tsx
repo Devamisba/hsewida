@@ -17,8 +17,7 @@ import {
   ArrowUpDown,
   QrCode,
   FileSpreadsheet,
-  Navigation,
-  Loader2
+  Navigation
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -39,67 +38,6 @@ function getCurrentLocalMonth(): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
-}
-
-function ActiveToggleSwitch({
-  isActive,
-  isToggling,
-  facilityCode,
-  onClick,
-  size = "sm",
-}: {
-  isActive: boolean;
-  isToggling: boolean;
-  facilityCode?: string;
-  onClick: () => void;
-  size?: "sm" | "md";
-}) {
-  const isMd = size === "md";
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={isActive}
-      disabled={isToggling}
-      onClick={onClick}
-      title={
-        isActive
-          ? `Nonaktifkan (OFF) ${facilityCode || "unit"} dari Monitoring K3 & Peta GIS`
-          : `Aktifkan (ON) ${facilityCode || "unit"} agar muncul di Monitoring K3 & Peta GIS`
-      }
-      className={cn(
-        "relative inline-flex items-center rounded-full p-1 font-sans transition-colors duration-200 cursor-pointer select-none shadow-2xs disabled:opacity-60 shrink-0",
-        isMd ? "h-8 w-[68px]" : "h-7 w-[60px]",
-        isActive
-          ? "bg-blue-600 hover:bg-blue-700"
-          : "bg-slate-500 hover:bg-slate-600"
-      )}
-    >
-      <span
-        className={cn(
-          "w-full font-sans text-[11px] font-semibold leading-none transition-all duration-200 text-white",
-          isActive
-            ? "text-left pl-1.5"
-            : "text-right pr-1.5"
-        )}
-      >
-        {isActive ? "ON" : "OFF"}
-      </span>
-      <span
-        className={cn(
-          "absolute top-1 rounded-full bg-white shadow-sm flex items-center justify-center transition-all duration-200",
-          isMd ? "w-6 h-6" : "w-5 h-5",
-          isActive
-            ? isMd
-              ? "left-[40px]"
-              : "left-[36px]"
-            : "left-1"
-        )}
-      >
-        {isToggling && <Loader2 size={11} className="animate-spin text-slate-500" />}
-      </span>
-    </button>
-  );
 }
 
 export function InspectionDataTable({ 
@@ -170,18 +108,12 @@ export function InspectionDataTable({
   const [verifyNotes, setVerifyNotes] = useState("");
   const [submittingVerify, setSubmittingVerify] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [togglingIds, setTogglingIds] = useState<Record<number, boolean>>({});
 
   const currentUser = auth.getUser();
   const canInspect = auth.hasPermission("monitoring.inspections.create");
   const canVerify = auth.hasPermission("monitoring.inspections.approve");
   const canExport = auth.hasPermission("monitoring.inspections.manage");
   const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
-  const canToggleActive = auth.hasAnyPermission([
-    "monitoring.facilities.edit",
-    "monitoring.inspections.manage",
-    "monitoring.inspections.approve",
-  ]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -241,30 +173,6 @@ export function InspectionDataTable({
   useEffect(() => {
     fetchActiveZoneNames().then(setZoneOptions);
   }, []);
-
-  const handleToggleFacilityActive = async (row: any) => {
-    const facilityId = row.facility_id || row.facility?.id;
-    if (!facilityId || togglingIds[facilityId]) return;
-
-    const currentActive = row.status_aktif !== undefined
-      ? Boolean(row.status_aktif)
-      : row.facility?.status_aktif !== false;
-    const nextActive = !currentActive;
-
-    setTogglingIds((prev) => ({ ...prev, [facilityId]: true }));
-    try {
-      const res = await api.toggleFacilityActive(facilityId, nextActive);
-      if (res?.success) {
-        await fetchInspections();
-      } else {
-        window.alert(res?.message || "Gagal mengubah status aktif fasilitas.");
-      }
-    } catch (err: any) {
-      window.alert(err?.message || "Gagal mengubah status aktif fasilitas.");
-    } finally {
-      setTogglingIds((prev) => ({ ...prev, [facilityId]: false }));
-    }
-  };
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -712,11 +620,6 @@ export function InspectionDataTable({
               ) : (
                 items.map((row) => {
                   const facility = row.facility;
-                  const facilityId = row.facility_id || facility?.id;
-                  const isActive = row.status_aktif !== undefined
-                    ? Boolean(row.status_aktif)
-                    : facility?.status_aktif !== false;
-                  const isToggling = Boolean(facilityId && togglingIds[facilityId]);
                   const hasInspection = !!row.has_inspection;
                   const isVerified = row.check_status === "VERIFIED";
                   const isPending = row.check_status === "PENDING";
@@ -729,9 +632,7 @@ export function InspectionDataTable({
                       key={row.facility_id || row.facility_code} 
                       className={cn(
                         "transition",
-                        !isActive
-                          ? "bg-slate-200/80 hover:bg-slate-200 text-slate-500 grayscale"
-                          : !hasInspection
+                        !hasInspection
                           ? "bg-slate-50/20 hover:bg-slate-50/80"
                           : "hover:bg-slate-50/80"
                       )}
@@ -746,11 +647,6 @@ export function InspectionDataTable({
                           {row.area_zone && (
                             <span className="text-[10px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
                               {row.area_zone}
-                            </span>
-                          )}
-                          {!isActive && (
-                            <span className="text-[10px] font-bold text-slate-700 bg-slate-300/80 border border-slate-400 px-1.5 py-0.5 rounded uppercase">
-                              OFF
                             </span>
                           )}
                         </div>
@@ -889,20 +785,8 @@ export function InspectionDataTable({
                       {/* 6. Aksi */}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center gap-1.5 justify-end">
-
-                          {/* Switch ON / OFF Visibilitas ke Monitoring K3 & GIS */}
-                          {canToggleActive && facilityId && (
-                            <ActiveToggleSwitch
-                              isActive={isActive}
-                              isToggling={isToggling}
-                              facilityCode={row.facility_code}
-                              onClick={() => handleToggleFacilityActive(row)}
-                              size="sm"
-                            />
-                          )}
-                          
                           {/* JIKA BELUM DICEK: Tombol Cek Sekarang */}
-                          {isActive && !hasInspection && canInspect && (
+                          {!hasInspection && canInspect && (
                             <button
                               type="button"
                               onClick={() => {
@@ -921,7 +805,7 @@ export function InspectionDataTable({
                           )}
 
                           {/* JIKA SUDAH DICEK & PENDING: Tombol Verifikasi Cepat Khusus PIC */}
-                          {isActive && hasInspection && isPending && canVerify && (
+                          {hasInspection && isPending && canVerify && (
                             <button
                               type="button"
                               onClick={() => handleOpenQuickVerify(row)}
@@ -934,7 +818,7 @@ export function InspectionDataTable({
                           )}
 
                           {/* Tombol Cetak QR Stiker */}
-                          {isActive && facility && onShowSticker && canPrintSticker && (
+                          {facility && onShowSticker && canPrintSticker && (
                             <button
                               type="button"
                               onClick={() => onShowSticker(facility)}
@@ -1004,11 +888,6 @@ export function InspectionDataTable({
           ) : (
             items.map((row) => {
               const facility = row.facility;
-              const facilityId = row.facility_id || facility?.id;
-              const isActive = row.status_aktif !== undefined
-                ? Boolean(row.status_aktif)
-                : facility?.status_aktif !== false;
-              const isToggling = Boolean(facilityId && togglingIds[facilityId]);
               const hasInspection = !!row.has_inspection;
               const isVerified = row.check_status === "VERIFIED";
               const isPending = row.check_status === "PENDING";
@@ -1025,9 +904,7 @@ export function InspectionDataTable({
                   key={`mobile-${row.facility_id || row.facility_code}`} 
                   className={cn(
                     "p-4 transition-colors flex flex-col gap-3",
-                    !isActive
-                      ? "bg-slate-200/80 text-slate-500 grayscale"
-                      : !hasInspection
+                    !hasInspection
                       ? "bg-slate-50/40"
                       : "bg-white"
                   )}
@@ -1041,11 +918,6 @@ export function InspectionDataTable({
                       {row.area_zone && (
                         <span className="text-[10px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded uppercase">
                           {row.area_zone}
-                        </span>
-                      )}
-                      {!isActive && (
-                        <span className="text-[10px] font-bold text-slate-700 bg-slate-300/80 border border-slate-400 px-1.5 py-0.5 rounded uppercase">
-                          OFF
                         </span>
                       )}
                     </div>
@@ -1163,17 +1035,7 @@ export function InspectionDataTable({
 
                   {/* Action Buttons */}
                   <div className="flex items-center gap-2 pt-1 border-t border-slate-100 justify-end flex-wrap">
-                    {canToggleActive && facilityId && (
-                      <ActiveToggleSwitch
-                        isActive={isActive}
-                        isToggling={isToggling}
-                        facilityCode={row.facility_code}
-                        onClick={() => handleToggleFacilityActive(row)}
-                        size="md"
-                      />
-                    )}
-
-                    {isActive && !hasInspection && canInspect && (
+                    {!hasInspection && canInspect && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1190,7 +1052,7 @@ export function InspectionDataTable({
                       </button>
                     )}
 
-                    {isActive && hasInspection && isPending && canVerify && (
+                    {hasInspection && isPending && canVerify && (
                       <button
                         type="button"
                         onClick={() => handleOpenQuickVerify(row)}
@@ -1201,7 +1063,7 @@ export function InspectionDataTable({
                       </button>
                     )}
 
-                    {isActive && facility && onShowSticker && canPrintSticker && (
+                    {facility && onShowSticker && canPrintSticker && (
                       <button
                         type="button"
                         onClick={() => onShowSticker(facility)}

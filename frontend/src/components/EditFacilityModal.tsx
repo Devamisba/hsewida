@@ -59,8 +59,6 @@ export function EditFacilityModal({
   // Condition specific
   const [intervalHari, setIntervalHari] = useState(30);
 
-  // Status Aktif
-  const [statusAktif, setStatusAktif] = useState(true);
 
   // Locations list for autocomplete / select
   const [availableLocations, setAvailableLocations] = useState<any[]>([]);
@@ -92,7 +90,6 @@ export function EditFacilityModal({
         setLocationName(facility.location?.name || "");
         setAreaZone(facility.area_zone || "UMUM");
         setTipeItem((facility.tipe_item as any) || "CONSUMABLE");
-        setStatusAktif(facility.status_aktif !== false);
 
         const lat = facility.latitude ?? facility.specifications?.latitude;
         const lng = facility.longitude ?? facility.specifications?.longitude;
@@ -206,7 +203,6 @@ export function EditFacilityModal({
         latitude: latNum,
         longitude: lngNum,
         specifications: updatedSpecs,
-        status_aktif: statusAktif,
       };
 
       if (tipeItem === "CONSUMABLE") {
@@ -568,22 +564,6 @@ export function EditFacilityModal({
             </div>
           </div>
 
-          {/* Section: Status Operasional Unit */}
-          <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
-            <div>
-              <span className="text-xs font-bold text-slate-900 block">Status Operasional Unit</span>
-              <span className="text-[11px] text-slate-500">Unit nonaktif tidak akan muncul di antrean inspeksi lapangan</span>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={statusAktif} 
-                onChange={(e) => setStatusAktif(e.target.checked)} 
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-            </label>
-          </div>
 
           {/* Modal Footer Buttons */}
           <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">

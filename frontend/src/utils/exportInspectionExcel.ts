@@ -93,7 +93,6 @@ export function exportInspectionsToExcel(
     const verifiedTime = row.verified_at ? formatTanggalIndo(row.verified_at) + " WIB" : "-";
     const picNotes = row.verification_notes || "-";
 
-    const isInactive = row.status_aktif === false || fac.status_aktif === false;
     const assetStatus = fac.calculated_status || fac.status || "Good";
 
     return [
@@ -104,7 +103,7 @@ export function exportInspectionsToExcel(
       row.area_zone || fac.area_zone || "-",
       row.location_name || fac.location?.name || "Kawasan Pabrik",
       expiredAt,
-      isInactive ? `${assetStatus} (OFF / Nonaktif)` : assetStatus,
+      assetStatus,
       // Kolom Tim Pengecekan Lapangan
       inspectorName,
       inspectTime,

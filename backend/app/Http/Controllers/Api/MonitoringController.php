@@ -900,7 +900,6 @@ class MonitoringController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
             'specifications' => 'nullable|array',
             'status' => 'nullable|in:Good,Needs Attention,Critical',
-            'status_aktif' => 'nullable|boolean',
             // Consumable specific
             'expired_at' => 'nullable|date',
             'threshold_warning_hari' => 'nullable|integer|min:1',
@@ -942,9 +941,6 @@ class MonitoringController extends Controller
         }
         if (isset($validated['status'])) {
             $facility->status = $validated['status'];
-        }
-        if (isset($validated['status_aktif'])) {
-            $facility->status_aktif = (bool)$validated['status_aktif'];
         }
 
         // Merge specifications
@@ -995,37 +991,6 @@ class MonitoringController extends Controller
             'success' => true,
             'message' => "Data fasilitas {$facility->code} berhasil diperbarui.",
             'data' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule', 'inspections']),
-        ]);
-    }
-
-    /**
-     * Toggle active/inactive visibility of a safety facility (ON/OFF in Monitoring K3 & GIS).
-     */
-    public function toggleFacilityActive(Request $request, $id)
-    {
-        $facility = SafetyFacility::findOrFail($id);
-
-        $validated = $request->validate([
-            'status_aktif' => 'nullable|boolean',
-        ]);
-
-        $nextStatus = array_key_exists('status_aktif', $validated) && !is_null($validated['status_aktif'])
-            ? (bool) $validated['status_aktif']
-            : !$facility->status_aktif;
-
-        $facility->status_aktif = $nextStatus;
-        $facility->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => $nextStatus
-                ? "Fasilitas {$facility->code} diaktifkan (ON) dan kembali tampil di Monitoring K3 & Peta GIS."
-                : "Fasilitas {$facility->code} dinonaktifkan (OFF) dari Monitoring K3 & Peta GIS.",
-            'data' => [
-                'id' => $facility->id,
-                'code' => $facility->code,
-                'status_aktif' => (bool) $facility->status_aktif,
-            ],
         ]);
     }
 

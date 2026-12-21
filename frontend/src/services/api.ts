@@ -576,13 +576,6 @@ export const api = {
     });
   },
 
-  toggleFacilityActive: async (id: number | string, status_aktif?: boolean) => {
-    return apiRequest(`/monitoring/facilities/${id}/toggle-active`, {
-      method: 'PATCH',
-      body: JSON.stringify(status_aktif !== undefined ? { status_aktif } : {}),
-    });
-  },
-
   deleteFacility: async (id: number | string) => {
     return apiRequest(`/monitoring/facilities/${id}`, {
       method: 'DELETE',
@@ -673,7 +666,6 @@ export interface SafetyFacility {
   longitude?: number | null;
   specifications?: any;
   status: string;
-  status_aktif?: boolean;
   calculated_status?: string;
   days_until_expired?: number | null;
   expiry_tier?: string;
