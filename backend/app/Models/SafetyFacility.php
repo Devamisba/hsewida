@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
@@ -20,6 +21,7 @@ class SafetyFacility extends Model
         'qr_code_id',
         'tanggal_daftar',
         'location_id',
+        'facility_location_id',
         'area_zone',
         'latitude',
         'longitude',
@@ -48,6 +50,11 @@ class SafetyFacility extends Model
     public function location()
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function facilityLocation(): BelongsTo
+    {
+        return $this->belongsTo(FacilityLocation::class, 'facility_location_id');
     }
 
     public function inspections()

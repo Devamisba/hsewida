@@ -169,7 +169,7 @@ export default function MasterDataPage() {
   const [userSubTab, setUserSubTab] = useState<"users" | "roles">(
     auth.hasPermission("rbac.users.view") ? "users" : "roles"
   );
-  const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "area_zones" | "vendors" | "safety_officers">("locations");
+  const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "facility_locations" | "area_zones" | "vendors" | "safety_officers">("locations");
 
   // Checklist Master Data States
   const [checklistCategory, setChecklistCategory] = useState<string>("apar");
@@ -183,6 +183,7 @@ export default function MasterDataPage() {
   const [permitTypes, setPermitTypes] = useState<any[]>([]);
   const [ppes, setPpes] = useState<any[]>([]);
   const [locations, setLocations] = useState<any[]>([]);
+  const [facilityLocations, setFacilityLocations] = useState<any[]>([]);
   const [areaZones, setAreaZones] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
   const [safetyOfficers, setSafetyOfficers] = useState<any[]>([]);
@@ -456,14 +457,16 @@ export default function MasterDataPage() {
           setTerminalStatuses(res.data.terminal_statuses || []);
         }
       } else if (activeTab === "locations_vendors") {
-        const [lRes, azRes, vRes, soRes, uRes] = await Promise.all([
+        const [lRes, flRes, azRes, vRes, soRes, uRes] = await Promise.all([
           api.getLocations(),
+          api.getFacilityLocations().catch(() => null),
           api.getAreaZones().catch(() => null),
           api.getVendors(),
           api.getSafetyOfficers().catch(() => null),
           api.getUsers().catch(() => null)
         ]);
         if (lRes?.success) setLocations(lRes.data);
+        if (flRes?.success) setFacilityLocations(flRes.data || []);
         if (azRes?.success) setAreaZones(azRes.data || []);
         if (vRes?.success) setVendors(vRes.data);
         if (soRes?.success) setSafetyOfficers(soRes.data);
@@ -568,7 +571,7 @@ export default function MasterDataPage() {
         description: "",
         is_active: true
       });
-    } else if (type === "location" || type === "area_zone") {
+    } else if (type === "location" || type === "facility_location" || type === "area_zone") {
       setFormData({
         name: "",
         description: "",
@@ -628,7 +631,7 @@ export default function MasterDataPage() {
         description: item.description || "",
         is_active: item.is_active !== false
       });
-    } else if (type === "location" || type === "area_zone") {
+    } else if (type === "location" || type === "facility_location" || type === "area_zone") {
       setFormData({
         name: item.name,
         description: item.description || "",
@@ -743,6 +746,20 @@ export default function MasterDataPage() {
           await api.createLocation(payload);
           showFeedback("success", `Lokasi baru "${formData.name}" berhasil ditambahkan.`);
         }
+      } else if (modalType === "facility_location") {
+        const trimmedName = (formData.name || "").trim();
+        const payload = {
+          name: trimmedName,
+          description: (formData.description || "").trim(),
+          is_active: formData.is_active !== false
+        };
+        if (editingItem) {
+          await api.updateFacilityLocation(editingItem.id, payload);
+          showFeedback("success", `Lokasi fasilitas K3 "${trimmedName}" berhasil diperbarui.`);
+        } else {
+          await api.createFacilityLocation(payload);
+          showFeedback("success", `Lokasi fasilitas K3 "${trimmedName}" berhasil ditambahkan.`);
+        }
       } else if (modalType === "area_zone") {
         const normalizedZone = (formData.name || "").trim().toUpperCase();
         const payload = {
@@ -843,6 +860,7 @@ export default function MasterDataPage() {
       else if (type === "permit_type") await api.deletePermitType(id);
       else if (type === "ppe") await api.deletePpeOption(id);
       else if (type === "location") await api.deleteLocation(id);
+      else if (type === "facility_location") await api.deleteFacilityLocation(id);
       else if (type === "area_zone") await api.deleteAreaZone(id);
       else if (type === "vendor") await api.deleteVendor(id);
       else if (type === "safety_officer") await api.deleteSafetyOfficer(id);
@@ -1702,6 +1720,14 @@ export default function MasterDataPage() {
                     <MapPin size={16} /> Lokasi Pabrik ({locations.length})
                   </button>
                   <button
+                    onClick={() => setLocVendorSubTab("facility_locations")}
+                    className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      locVendorSubTab === "facility_locations" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <MapPin size={16} /> Lokasi Fasilitas K3 ({facilityLocations.length})
+                  </button>
+                  <button
                     onClick={() => setLocVendorSubTab("area_zones")}
                     className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                       locVendorSubTab === "area_zones" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
@@ -1734,6 +1760,16 @@ export default function MasterDataPage() {
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
                   >
                     <Plus size={15} /> Tambah Lokasi Pabrik
+                  </button>
+                )}
+
+                {locVendorSubTab === "facility_locations" && auth.hasPermission("master.loc_vendor.create") && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAdd("facility_location")}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                  >
+                    <Plus size={15} /> Tambah Lokasi K3
                   </button>
                 )}
 
@@ -1884,6 +1920,81 @@ export default function MasterDataPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Sub 5E: FACILITY LOCATIONS (LOKASI KHUSUS FASILITAS K3) TABLE */}
+              {locVendorSubTab === "facility_locations" && (
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-6 py-4 bg-blue-50/50 border-b border-slate-200 text-xs text-slate-600">
+                    Daftar <strong>Lokasi Penempatan Fasilitas K3</strong> (contoh: <em>Parkir Sepeda Motor 1</em>, <em>Area Office Lt. 1</em>, <em>Gudang Kemasan</em>). Terpisah dari Lokasi Izin Kerja.
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm min-w-[560px]">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+                        <tr>
+                          <th className="px-6 py-3.5">Nama Lokasi Fasilitas K3</th>
+                          <th className="px-6 py-3.5">Keterangan / Titik Penempatan</th>
+                          <th className="px-6 py-3.5 text-center">Status</th>
+                          <th className="px-6 py-3.5 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {facilityLocations.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="px-6 py-10 text-center text-slate-400">
+                              Belum ada data Lokasi Fasilitas K3.
+                            </td>
+                          </tr>
+                        ) : (
+                          facilityLocations.map((floc) => (
+                            <tr key={floc.id} className="hover:bg-slate-50">
+                              <td className="px-6 py-4 font-bold text-slate-900 flex items-center gap-2">
+                                <MapPin size={16} className="text-blue-600 shrink-0" /> {floc.name}
+                              </td>
+                              <td className="px-6 py-4 text-slate-600">{floc.description || "-"}</td>
+                              <td className="px-6 py-4 text-center">
+                                <span
+                                  className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                                    floc.is_active !== false
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  <CheckCircle2 size={12} />
+                                  {floc.is_active !== false ? "Aktif" : "Nonaktif"}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  {auth.hasPermission("master.loc_vendor.edit") && (
+                                    <button
+                                      onClick={() => handleOpenEdit("facility_location", floc)}
+                                      className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                                      title="Edit"
+                                      aria-label={`Edit lokasi K3 ${floc.name}`}
+                                    >
+                                      <Edit3 size={16} />
+                                    </button>
+                                  )}
+                                  {auth.hasPermission("master.loc_vendor.delete") && (
+                                    <button
+                                      onClick={() => handleDelete("facility_location", floc.id, floc.name)}
+                                      className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                      title="Hapus"
+                                      aria-label={`Hapus lokasi K3 ${floc.name}`}
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -3639,6 +3750,46 @@ export default function MasterDataPage() {
                       >
                         <option value="1">Aktif</option>
                         <option value="0">Nonaktif</option>
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* 7C. FORM LOKASI FASILITAS K3 */}
+              {modalType === "facility_location" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Lokasi Fasilitas K3 *</label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="Contoh: Parkir Sepeda Motor 1"
+                      value={formData.name || ""}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Keterangan / Titik Penempatan</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Contoh: Pintu masuk sisi utara area parkir motor karyawan (opsional)"
+                      value={formData.description || ""}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  {editingItem && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Status Lokasi</label>
+                      <select
+                        value={formData.is_active !== false ? "1" : "0"}
+                        onChange={(e) => setFormData({ ...formData, is_active: e.target.value === "1" })}
+                        className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      >
+                        <option value="1">Aktif (Muncul di pilihan lokasi unit K3)</option>
+                        <option value="0">Nonaktif (Disembunyikan dari pilihan baru)</option>
                       </select>
                     </div>
                   )}

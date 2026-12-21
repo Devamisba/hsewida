@@ -3,6 +3,7 @@ import { X, Save, ShieldAlert, AlertCircle, Clock, Calendar, CheckCircle2 } from
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
+import { FacilityLocationOption, fetchActiveFacilityLocations } from "@/utils/facilityLocations";
 
 interface AddInspectionModalProps {
   isOpen: boolean;
@@ -22,6 +23,8 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
+  const [facilityLocationId, setFacilityLocationId] = useState<string>("");
+  const [facilityLocationOptions, setFacilityLocationOptions] = useState<FacilityLocationOption[]>([]);
   const [areaZone, setAreaZone] = useState("UMUM");
   const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [tipeItem, setTipeItem] = useState<"CONSUMABLE" | "KONDISI">("CONSUMABLE");
@@ -71,6 +74,9 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
         setZoneOptions(names);
         setAreaZone((prev) => (prev && names.includes(prev) ? prev : (names[0] || "UMUM")));
       });
+      fetchActiveFacilityLocations().then((locs) => {
+        setFacilityLocationOptions(locs);
+      });
     }
   }, [isOpen, activeTab]);
 
@@ -111,11 +117,13 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
         specifications = { capacity: specCapacity || "100 Personel", signage: "Visible Reflective" };
       }
 
+      const selectedLoc = facilityLocationOptions.find((l) => String(l.id) === facilityLocationId);
       const payload: any = {
         code: code.trim(),
         name: name.trim() || undefined,
         category,
-        location: location.trim(),
+        facility_location_id: selectedLoc ? selectedLoc.id : undefined,
+        location: selectedLoc ? selectedLoc.name : location.trim(),
         area_zone: areaZone,
         specifications,
         status: "Good",
@@ -135,6 +143,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
         setCode("");
         setName("");
         setLocation("");
+        setFacilityLocationId("");
         onSuccess?.();
         onClose();
       } else {
@@ -270,7 +279,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nama Item Deskriptif</label>
               <input 
                 type="text" 
-                placeholder="Contoh: APAR CO2 6kg - Lobby Lt.1" 
+                placeholder="Contoh: APAR A-05" 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none" 
@@ -280,15 +289,34 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Lokasi Penempatan Spesifik <span className="text-red-500">*</span></label>
-              <input 
-                required 
-                type="text" 
-                placeholder="Contoh: Area Produksi Gedung B Lt. 2 Koridor Timur" 
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none" 
-              />
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Lokasi Fasilitas K3 <span className="text-red-500">*</span></label>
+              {facilityLocationOptions.length > 0 ? (
+                <select
+                  required
+                  value={facilityLocationId}
+                  onChange={(e) => {
+                    const idStr = e.target.value;
+                    setFacilityLocationId(idStr);
+                    const matched = facilityLocationOptions.find((l) => String(l.id) === idStr);
+                    setLocation(matched ? matched.name : "");
+                  }}
+                  className="w-full p-2.5 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary/20 outline-none"
+                >
+                  <option value="">-- Pilih Lokasi Penempatan K3 --</option>
+                  {facilityLocationOptions.map((loc) => (
+                    <option key={loc.id} value={String(loc.id)}>{loc.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <input 
+                  required 
+                  type="text" 
+                  placeholder="Contoh: Parkir Sepeda Motor 1" 
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none" 
+                />
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">Zona Kawasan</label>

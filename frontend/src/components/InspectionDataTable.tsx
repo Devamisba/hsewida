@@ -572,7 +572,9 @@ export function InspectionDataTable({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold tracking-wider">
-                <th className="py-3 px-4 min-w-[260px]">Kode & Lokasi</th>
+                <th className="py-3 px-4 w-32">Kode Unit</th>
+                <th className="py-3 px-4 min-w-[200px]">Nama Item</th>
+                <th className="py-3 px-4 min-w-[200px]">Lokasi</th>
                 <th className="py-3 px-4 w-36">Status Cek</th>
                 <th className="py-3 px-4 w-40">Waktu Cek</th>
                 <th className="py-3 px-4 w-48">Pemeriksa Lapangan</th>
@@ -583,13 +585,13 @@ export function InspectionDataTable({
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-xs text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-xs text-slate-400">
                     Memuat data inspeksi fasilitas...
                   </td>
                 </tr>
               ) : fetchError ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-xs text-rose-600">
+                  <td colSpan={8} className="py-12 text-center text-xs text-rose-600">
                     <p className="font-semibold">{fetchError}</p>
                     <button
                       type="button"
@@ -602,7 +604,7 @@ export function InspectionDataTable({
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="py-12 text-center text-xs text-slate-500">
                     Tidak ada fasilitas yang sesuai dengan filter pencarian.
                     {hasActiveFilters && (
                       <div className="mt-2">
@@ -638,25 +640,50 @@ export function InspectionDataTable({
                       )}
                     >
                       
-                      {/* 1. Kode & Lokasi */}
+                      {/* 1. Kode Unit */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px] border border-slate-200">
+                          {row.facility_code || "-"}
+                        </span>
+                      </td>
+
+                      {/* 2. Nama Item */}
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px] border border-slate-200">
-                            {row.facility_code || "-"}
-                          </span>
-                          {row.area_zone && (
-                            <span className="text-[10px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
-                              {row.area_zone}
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-bold text-slate-800 text-xs mt-1 truncate max-w-[200px]" title={row.facility_name || facility?.nama_item || "-"}>
-                          {row.facility_name || facility?.nama_item || "-"}
-                        </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate max-w-[200px]" title={row.location_name || "Area Pabrik"}>
-                          <MapPin size={11} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{row.location_name || "Area Pabrik"}</span>
-                        </div>
+                        {(() => {
+                          const displayItemName = row.facility_name || facility?.nama_item || "-";
+                          const detailLocation = row.location_name || facility?.facility_location?.name || "Area Pabrik";
+                          const areaName = row.area_name || (typeof facility?.location === "object" ? facility?.location?.name : null);
+                          return (
+                            <div className="max-w-[220px]">
+                              <div className="font-bold text-slate-800 text-xs truncate" title={displayItemName}>
+                                {displayItemName}
+                              </div>
+                              {areaName && areaName !== detailLocation && (
+                                <div className="text-[11px] text-slate-500 truncate mt-0.5" title={areaName}>
+                                  {areaName}
+                                </div>
+                              )}
+                              {row.area_zone && (
+                                <span className="inline-block text-[10px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded mt-1">
+                                  {row.area_zone}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </td>
+
+                      {/* 3. Lokasi */}
+                      <td className="py-3 px-4">
+                        {(() => {
+                          const detailLocation = row.location_name || facility?.facility_location?.name || "Area Pabrik";
+                          return (
+                            <div className="text-xs text-slate-700 font-medium flex items-start gap-1.5 max-w-[220px]" title={detailLocation}>
+                              <MapPin size={12} className="text-rose-500 shrink-0 mt-0.5" />
+                              <span className="line-clamp-2">{detailLocation}</span>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* 2. Status Pengecekan */}
@@ -936,16 +963,26 @@ export function InspectionDataTable({
                     )}
                   </div>
 
-                  {/* Item Title & Location */}
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                      {row.facility_name || facility?.nama_item || "-"}
-                    </h4>
-                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                      <MapPin size={12} className="text-slate-400 shrink-0" />
-                      <span className="truncate">{row.location_name || "Area Pabrik"}</span>
-                    </p>
-                  </div>
+                  {/* Item Title & Separated Location */}
+                  {(() => {
+                    const displayItemName = row.facility_name || facility?.nama_item || "-";
+                    const detailLocation = row.location_name || facility?.facility_location?.name || "Area Pabrik";
+                    const areaName = row.area_name || (typeof facility?.location === "object" ? facility?.location?.name : null);
+                    return (
+                      <div className="space-y-1">
+                        <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                          {displayItemName}
+                        </h4>
+                        {areaName && areaName !== detailLocation && (
+                          <p className="text-[11px] text-slate-500 font-medium">{areaName}</p>
+                        )}
+                        <p className="text-xs text-slate-700 font-medium flex items-center gap-1 pt-0.5">
+                          <MapPin size={12} className="text-rose-500 shrink-0" />
+                          <span className="truncate">{detailLocation}</span>
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {/* Inspection Details Grid if inspected */}
                   {hasInspection && (

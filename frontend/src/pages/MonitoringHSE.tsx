@@ -46,6 +46,7 @@ import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimel
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
+import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -1015,13 +1016,16 @@ function FacilityDataTable({
     // Search query
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
-    const locName = typeof f.location === "object" ? f.location?.name : f.location;
+    const locName = getFacilityDetailLocation(f);
+    const areaName = typeof f.location === "object" ? f.location?.name : f.location;
     return (
       f.code.toLowerCase().includes(term) ||
       (f.qr_code_id && f.qr_code_id.toLowerCase().includes(term)) ||
       (f.nama_item && f.nama_item.toLowerCase().includes(term)) ||
       (f.name && f.name.toLowerCase().includes(term)) ||
-      (locName && String(locName).toLowerCase().includes(term)) ||
+      (locName && locName !== "-" && locName.toLowerCase().includes(term)) ||
+      (areaName && String(areaName).toLowerCase().includes(term)) ||
+      (f.area_zone && f.area_zone.toLowerCase().includes(term)) ||
       (f.calculated_status && f.calculated_status.toLowerCase().includes(term))
     );
   });
@@ -1296,7 +1300,8 @@ function FacilityDataTable({
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">ID & QR Tag</th>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Nama Item & Lokasi</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Nama Item</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Lokasi</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Spesifikasi</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Siklus / Masa Berlaku</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Inspeksi Bulan Ini</th>
@@ -1307,7 +1312,7 @@ function FacilityDataTable({
           <tbody className="divide-y divide-gray-100">
             {filteredFacilities.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-6 py-16 text-center text-gray-400">
+                <td colSpan={8} className="px-6 py-16 text-center text-gray-400">
                   <Inbox className="mx-auto mb-2 text-gray-300" size={32} />
                   <p className="text-sm font-medium text-gray-500">Belum ada unit fasilitas terdaftar pada filter ini.</p>
                   {statusFilter && (
@@ -1329,9 +1334,10 @@ function FacilityDataTable({
                 const isNearBottom = index >= paginatedFacilities.length - 2 && paginatedFacilities.length > 2;
                 const isConsumable = facility.tipe_item === "CONSUMABLE";
                 const catTheme = getFacilityCategoryTheme(facility.category);
-                const locationName = typeof facility.location === "object" 
+                const areaName = typeof facility.location === "object" 
                   ? facility.location?.name 
                   : facility.location;
+                const detailLocation = getFacilityDetailLocation(facility);
                 const displayName = facility.nama_item || facility.name || facility.code;
 
                 return (
@@ -1364,20 +1370,30 @@ function FacilityDataTable({
                       </div>
                     </td>
 
-                    {/* Nama Item & Lokasi */}
+                    {/* Nama Item */}
                     <td className="px-4 py-3">
-                      <div className="max-w-[240px]">
+                      <div className="max-w-[220px]">
                         <div className="font-bold text-gray-900 text-sm truncate" title={displayName}>
                           {displayName}
                         </div>
-                        <div className="text-xs text-gray-500 truncate mt-0.5" title={locationName || "-"}>
-                          {locationName || "-"}
-                        </div>
+                        {areaName && areaName !== detailLocation && (
+                          <div className="text-xs text-gray-500 truncate mt-0.5" title={areaName}>
+                            {areaName}
+                          </div>
+                        )}
                         {facility.area_zone && (
                           <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200 mt-1">
                             {facility.area_zone}
                           </span>
                         )}
+                      </div>
+                    </td>
+
+                    {/* Lokasi Detail Penempatan */}
+                    <td className="px-4 py-3">
+                      <div className="max-w-[220px] flex items-start gap-1.5 text-xs font-medium text-gray-700" title={detailLocation}>
+                        <MapPin size={13} className="text-rose-500 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{detailLocation}</span>
                       </div>
                     </td>
 
@@ -1583,9 +1599,10 @@ function FacilityDataTable({
           paginatedFacilities.map((facility) => {
             const isConsumable = facility.tipe_item === "CONSUMABLE";
             const catTheme = getFacilityCategoryTheme(facility.category);
-            const locationName = typeof facility.location === "object" 
+            const areaName = typeof facility.location === "object" 
               ? facility.location?.name 
               : facility.location;
+            const detailLocation = getFacilityDetailLocation(facility);
             const displayName = facility.nama_item || facility.name || facility.code;
 
             return (
@@ -1620,19 +1637,28 @@ function FacilityDataTable({
                   </div>
                 </div>
 
-                {/* Body Info: Name, Location, Zone, Specs */}
+                {/* Body Info: Nama Item & Lokasi Dipisah */}
                 <div className="bg-gray-50/70 rounded-lg p-2.5 border border-gray-100 text-xs space-y-1.5">
-                  <div className="font-bold text-gray-900 text-sm">
-                    {displayName}
+                  <div>
+                    <div className="font-bold text-gray-900 text-sm">
+                      {displayName}
+                    </div>
+                    {(areaName && areaName !== detailLocation) || facility.area_zone ? (
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        {areaName && areaName !== detailLocation && (
+                          <span className="text-[11px] text-gray-500 font-medium">{areaName}</span>
+                        )}
+                        {facility.area_zone && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-200 text-slate-700">
+                            {facility.area_zone}
+                          </span>
+                        )}
+                      </div>
+                    ) : null}
                   </div>
-                  <div className="flex items-center gap-1 text-gray-600 flex-wrap">
-                    <MapPin size={11} className="text-rose-500 shrink-0" />
-                    <span className="font-medium">{locationName || "-"}</span>
-                    {facility.area_zone && (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-slate-200 text-slate-700 ml-1">
-                        {facility.area_zone}
-                      </span>
-                    )}
+                  <div className="flex items-center gap-1.5 text-gray-700 pt-1 border-t border-gray-200/70">
+                    <MapPin size={12} className="text-rose-500 shrink-0" />
+                    <span className="font-medium">{detailLocation}</span>
                   </div>
                   {formatSpecs(facility) !== "-" && (
                     <div className="text-[11px] text-gray-500">
@@ -2142,8 +2168,9 @@ function FacilityRelocationMonitoringPanel({
             const fac = group.facility;
             const catTheme = getFacilityCategoryTheme(fac?.category);
             const latestMove = group.items[0];
+            const detailLoc = getFacilityDetailLocation(fac);
             const currentLocation =
-              (typeof fac?.location === "object" ? fac?.location?.name : fac?.location) ||
+              (detailLoc !== "-" ? detailLoc : null) ||
               latestMove?.to_location_name ||
               "-";
             const currentZone = fac?.area_zone || latestMove?.to_area_zone || "-";

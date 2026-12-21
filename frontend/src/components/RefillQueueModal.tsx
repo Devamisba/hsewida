@@ -11,6 +11,7 @@ import {
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
+import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 
 interface RefillQueueModalProps {
   isOpen: boolean;
@@ -201,7 +202,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                       </tr>
                     ) : (
                       filteredList.map((item) => {
-                        const locName = typeof item.location === "object" ? item.location?.name : item.location;
+                        const locName = getFacilityDetailLocation(item);
                         const specs = item.specifications || {};
                         const expDate = item.consumable_cycle?.expired_at || "-";
                         const isP3k = item.category === "p3k";

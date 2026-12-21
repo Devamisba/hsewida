@@ -14,6 +14,7 @@ use App\Models\FacilityAlert;
 use App\Models\InspectionCapa;
 use App\Models\WorkPermit;
 use App\Models\AreaZone;
+use App\Models\FacilityLocation;
 use App\Models\Location;
 use App\Services\WorkPermitService;
 use Carbon\Carbon;
@@ -29,6 +30,7 @@ class MonitoringController extends Controller
     {
         $query = SafetyFacility::with([
             'location',
+            'facilityLocation',
             'consumableCycle',
             'conditionSchedule',
             'inspections' => function ($q) {
@@ -57,6 +59,9 @@ class MonitoringController extends Controller
                 $q->where('code', 'like', "%{$s}%")
                   ->orWhere('nama_item', 'like', "%{$s}%")
                   ->orWhere('qr_code_id', 'like', "%{$s}%")
+                  ->orWhereHas('facilityLocation', function ($lq) use ($s) {
+                      $lq->where('name', 'like', "%{$s}%");
+                  })
                   ->orWhereHas('location', function ($lq) use ($s) {
                       $lq->where('name', 'like', "%{$s}%");
                   });
@@ -136,6 +141,7 @@ class MonitoringController extends Controller
     {
         $facility = SafetyFacility::with([
             'location',
+            'facilityLocation',
             'consumableCycle',
             'conditionSchedule',
             'inspections' => function ($q) {
@@ -189,7 +195,7 @@ class MonitoringController extends Controller
      */
     public function getFacilityInspections($id)
     {
-        $facility = SafetyFacility::with(['location', 'consumableCycle', 'conditionSchedule'])->findOrFail($id);
+        $facility = SafetyFacility::with(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule'])->findOrFail($id);
         $inspections = FacilityInspection::where('facility_id', $facility->id)
             ->with('inspector:id,name')
             ->latest()
@@ -303,6 +309,7 @@ class MonitoringController extends Controller
 
         $query = SafetyFacility::with([
             'location',
+            'facilityLocation',
             'consumableCycle',
             'conditionSchedule',
         ]);
@@ -324,6 +331,9 @@ class MonitoringController extends Controller
                   ->orWhere('nama_item', 'like', "%{$search}%")
                   ->orWhere('qr_code_id', 'like', "%{$search}%")
                   ->orWhere('area_zone', 'like', "%{$search}%")
+                  ->orWhereHas('facilityLocation', function ($lq) use ($search) {
+                      $lq->where('name', 'like', "%{$search}%");
+                  })
                   ->orWhereHas('location', function ($lq) use ($search) {
                       $lq->where('name', 'like', "%{$search}%");
                   })
@@ -539,7 +549,8 @@ class MonitoringController extends Controller
                 'category' => $fac->category,
                 'area_zone' => $fac->area_zone,
                 'status_aktif' => (bool) $fac->status_aktif,
-                'location_name' => $fac->location?->name ?? 'Pabrik Widatra',
+                'area_name' => $fac->location?->name ?? null,
+                'location_name' => $fac->facilityLocation?->name ?? ($fac->location?->name ?? 'Pabrik Widatra'),
                 'calculated_status' => $fac->calculated_status,
                 'has_inspection' => $hasInspection,
                 'check_status' => $checkStatus,
@@ -615,7 +626,8 @@ class MonitoringController extends Controller
             'name' => 'nullable|string|max:150',
             'category' => 'required|in:apar,hydrant,emergency_door,p3k,safety_mirror,assembly_point',
             'tipe_item' => 'required|in:CONSUMABLE,KONDISI',
-            'location' => 'required',
+            'facility_location_id' => 'nullable|integer|exists:facility_locations,id',
+            'location' => 'nullable',
             'area_zone' => 'nullable|string|max:100',
             'specifications' => 'nullable|array',
             // Consumable specific
@@ -625,12 +637,14 @@ class MonitoringController extends Controller
             'interval_pemeriksaan_hari' => 'nullable|integer|min:1',
         ]);
 
-        $locationId = null;
-        if (is_numeric($validated['location'])) {
-            $locationId = $validated['location'];
-        } else {
-            $loc = Location::firstOrCreate(['name' => $validated['location']]);
-            $locationId = $loc->id;
+        $facilityLocationId = $this->resolveFacilityLocationId(
+            $validated['facility_location_id'] ?? ($validated['location'] ?? null)
+        );
+        if (!$facilityLocationId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Lokasi fasilitas K3 wajib dipilih atau diisi.',
+            ], 422);
         }
 
         // Auto-generate unique QR Code ID
@@ -641,7 +655,7 @@ class MonitoringController extends Controller
             $qrCodeId .= '-' . strtoupper(substr(md5(uniqid()), 0, 4));
         }
 
-        $namaItem = $validated['nama_item'] ?? ($validated['name'] ?? ($prefix . ' - ' . $validated['code']));
+        $namaItem = trim((string)($validated['nama_item'] ?? ($validated['name'] ?? ''))) ?: "{$prefix} {$validated['code']}";
         $areaZone = strtoupper(trim($validated['area_zone'] ?? 'UMUM')) ?: 'UMUM';
 
         $facility = SafetyFacility::create([
@@ -651,7 +665,7 @@ class MonitoringController extends Controller
             'tipe_item' => $validated['tipe_item'],
             'qr_code_id' => $qrCodeId,
             'tanggal_daftar' => now()->toDateString(),
-            'location_id' => $locationId,
+            'facility_location_id' => $facilityLocationId,
             'area_zone' => $areaZone,
             'specifications' => $validated['specifications'] ?? null,
             'status' => 'Good',
@@ -677,7 +691,7 @@ class MonitoringController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Fasilitas K3 berhasil didaftarkan.',
-            'data' => $facility->load(['location', 'consumableCycle', 'conditionSchedule']),
+            'data' => $facility->load(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule']),
         ], 201);
     }
 
@@ -744,13 +758,9 @@ class MonitoringController extends Controller
                     $tipeItem = in_array($category, ['apar', 'p3k']) ? 'CONSUMABLE' : 'KONDISI';
                 }
 
-                // Resolve Location
-                $locationId = null;
+                // Resolve Facility Location (Master Data Lokasi Fasilitas K3)
                 $locationName = trim($row['location_name'] ?? ($row['lokasi'] ?? ($row['location'] ?? 'Area Pabrik PT Widatra')));
-                if ($locationName) {
-                    $loc = Location::firstOrCreate(['name' => $locationName]);
-                    $locationId = $loc->id;
-                }
+                $facilityLocationId = $this->resolveFacilityLocationId($locationName);
 
                 // Area Zone (mengacu pada Master Data Zona Kawasan)
                 $rawZone = strtoupper(trim($row['area_zone'] ?? ($row['zone'] ?? 'UMUM')));
@@ -768,7 +778,7 @@ class MonitoringController extends Controller
                         'assembly_point' => 'Assembly Point',
                     ];
                     $lbl = $categoryLabels[$category] ?? strtoupper($category);
-                    $namaItem = "{$lbl} - {$code}";
+                    $namaItem = "{$lbl} {$code}";
                 }
 
                 // QR Code ID
@@ -794,7 +804,7 @@ class MonitoringController extends Controller
                         'nama_item' => $namaItem,
                         'category' => $category,
                         'tipe_item' => $tipeItem,
-                        'location_id' => $locationId ?: $existing->location_id,
+                        'facility_location_id' => $facilityLocationId ?: $existing->facility_location_id,
                         'area_zone' => $areaZone,
                         'specifications' => array_merge($existing->specifications ?? [], $specifications),
                         'latitude' => !empty($row['latitude']) ? (float)$row['latitude'] : $existing->latitude,
@@ -816,7 +826,7 @@ class MonitoringController extends Controller
                         'tipe_item' => $tipeItem,
                         'qr_code_id' => $qrCodeId,
                         'tanggal_daftar' => now()->toDateString(),
-                        'location_id' => $locationId,
+                        'facility_location_id' => $facilityLocationId,
                         'area_zone' => $areaZone,
                         'latitude' => !empty($row['latitude']) ? (float)$row['latitude'] : null,
                         'longitude' => !empty($row['longitude']) ? (float)$row['longitude'] : null,
@@ -887,7 +897,7 @@ class MonitoringController extends Controller
      */
     public function updateFacility(Request $request, $id)
     {
-        $facility = SafetyFacility::with('location')->findOrFail($id);
+        $facility = SafetyFacility::with(['location', 'facilityLocation'])->findOrFail($id);
 
         $validated = $request->validate([
             'code' => 'sometimes|required|string|max:50|unique:safety_facilities,code,' . $facility->id,
@@ -895,6 +905,7 @@ class MonitoringController extends Controller
             'name' => 'nullable|string|max:150',
             'category' => 'sometimes|required|in:apar,hydrant,emergency_door,p3k,safety_mirror,assembly_point',
             'tipe_item' => 'sometimes|required|in:CONSUMABLE,KONDISI',
+            'facility_location_id' => 'nullable|integer|exists:facility_locations,id',
             'location' => 'nullable',
             'area_zone' => 'nullable|string|max:100',
             'latitude' => 'nullable|numeric|between:-90,90',
@@ -912,12 +923,12 @@ class MonitoringController extends Controller
         $beforeSnapshot = $this->captureFacilityLocationSnapshot($facility);
 
         DB::transaction(function () use ($request, $facility, $validated, $beforeSnapshot) {
-            if (array_key_exists('location', $validated) && !empty($validated['location'])) {
-                if (is_numeric($validated['location'])) {
-                    $facility->location_id = $validated['location'];
-                } else {
-                    $loc = Location::firstOrCreate(['name' => trim($validated['location'])]);
-                    $facility->location_id = $loc->id;
+            if (!empty($validated['facility_location_id'])) {
+                $facility->facility_location_id = (int)$validated['facility_location_id'];
+            } elseif (array_key_exists('location', $validated) && !empty($validated['location'])) {
+                $resolvedLocId = $this->resolveFacilityLocationId($validated['location']);
+                if ($resolvedLocId) {
+                    $facility->facility_location_id = $resolvedLocId;
                 }
             }
 
@@ -963,7 +974,7 @@ class MonitoringController extends Controller
             }
             $facility->specifications = $specs;
             $facility->save();
-            $facility->load('location');
+            $facility->load(['location', 'facilityLocation']);
 
             $this->recordRelocationIfChanged(
                 $facility,
@@ -1004,7 +1015,7 @@ class MonitoringController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Data fasilitas {$facility->code} berhasil diperbarui.",
-            'data' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule', 'inspections']),
+            'data' => $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule', 'inspections']),
         ]);
     }
 
@@ -1032,7 +1043,7 @@ class MonitoringController extends Controller
      */
     public function updateFacilityCoordinates(Request $request, $id)
     {
-        $facility = SafetyFacility::with('location')->findOrFail($id);
+        $facility = SafetyFacility::with(['location', 'facilityLocation'])->findOrFail($id);
 
         $validated = $request->validate([
             'latitude' => 'required|numeric|between:-90,90',
@@ -1073,7 +1084,7 @@ class MonitoringController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Titik koordinat GPS fasilitas {$facility->code} berhasil disimpan.",
-            'data' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule']),
+            'data' => $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule']),
         ]);
     }
 
@@ -1084,7 +1095,7 @@ class MonitoringController extends Controller
     {
         $query = FacilityRelocationHistory::with([
             'facility' => function ($q) {
-                $q->withTrashed()->with('location:id,name');
+                $q->withTrashed()->with(['location:id,name', 'facilityLocation:id,name']);
             },
             'user:id,name',
         ]);
@@ -1127,11 +1138,34 @@ class MonitoringController extends Controller
         ]);
     }
 
+    private function resolveFacilityLocationId(mixed $input): ?int
+    {
+        if ($input === null || $input === '') {
+            return null;
+        }
+        if (is_numeric($input)) {
+            $found = FacilityLocation::find((int)$input);
+            return $found?->id;
+        }
+        $name = trim((string)$input);
+        if ($name === '') {
+            return null;
+        }
+        $existing = FacilityLocation::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        if ($existing) {
+            return $existing->id;
+        }
+        return FacilityLocation::create([
+            'name' => mb_substr($name, 0, 150),
+            'is_active' => true,
+        ])->id;
+    }
+
     private function captureFacilityLocationSnapshot(SafetyFacility $facility): array
     {
         $specs = is_array($facility->specifications) ? $facility->specifications : [];
         return [
-            'location_name' => $facility->location?->name,
+            'location_name' => $facility->facilityLocation?->name ?? $facility->location?->name,
             'area_zone' => $facility->area_zone ?: ($specs['area_zone'] ?? null),
             'latitude' => $facility->latitude ?? (isset($specs['latitude']) ? (float)$specs['latitude'] : null),
             'longitude' => $facility->longitude ?? (isset($specs['longitude']) ? (float)$specs['longitude'] : null),
@@ -1144,7 +1178,7 @@ class MonitoringController extends Controller
         Request $request,
         ?string $reason = null
     ): void {
-        $afterLoc = $facility->location?->name;
+        $afterLoc = $facility->facilityLocation?->name ?? $facility->location?->name;
         $afterZone = $facility->area_zone;
         $afterLat = $facility->latitude;
         $afterLng = $facility->longitude;
@@ -1326,7 +1360,7 @@ class MonitoringController extends Controller
             'data' => [
                 'inspection' => $inspection,
                 'hasil_status' => $hasilStatus,
-                'facility' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule']),
+                'facility' => $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule']),
                 'capa' => $capa,
             ],
         ], 201);
@@ -1397,7 +1431,7 @@ class MonitoringController extends Controller
             'success' => true,
             'message' => "Refill/penggantian unit {$facility->code} berhasil dicatat. Status kembali AMAN.",
             'data' => [
-                'facility' => $facility->fresh(['location', 'consumableCycle', 'refillHistories']),
+                'facility' => $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'refillHistories']),
                 'history' => $history,
             ],
         ]);
@@ -1590,6 +1624,7 @@ class MonitoringController extends Controller
         $facility = SafetyFacility::withCount('inspections')
             ->with([
                 'location',
+                'facilityLocation',
                 'consumableCycle',
                 'conditionSchedule',
                 'inspections' => function ($q) {
@@ -1987,7 +2022,7 @@ class MonitoringController extends Controller
     public function getRefillSummary(Request $request)
     {
         $category = $request->query('category');
-        $query = SafetyFacility::with(['location', 'consumableCycle', 'refillHistories'])
+        $query = SafetyFacility::with(['location', 'facilityLocation', 'consumableCycle', 'refillHistories'])
             ->where('status_aktif', true);
 
         if ($category && in_array($category, ['apar', 'p3k'])) {

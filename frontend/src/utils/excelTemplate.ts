@@ -5,7 +5,10 @@ import ExcelJS from "exceljs";
  * dengan desain profesional, corporate color palette, header banner, zebra striping,
  * auto cell formatting, dan Excel Dropdown Validation (Kategori, Tipe, Zona).
  */
-export async function generateFacilityExcelTemplate(zoneNames?: string[]): Promise<Blob> {
+export async function generateFacilityExcelTemplate(
+  zoneNames?: string[],
+  facilityLocationNames?: string[]
+): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "PT Widatra Bhakti - Tim K3 / HSE";
   wb.lastModifiedBy = "PT Widatra Bhakti - Tim K3 / HSE";
@@ -286,8 +289,19 @@ export async function generateFacilityExcelTemplate(zoneNames?: string[]): Promi
     });
   });
 
+  // Sheet tersembunyi untuk referensi Lokasi Fasilitas K3 jika tersedia (>255 chars safe)
+  let locationValidationFormula: string | null = null;
+  const cleanLocations = (facilityLocationNames || []).map((n) => n.trim()).filter(Boolean);
+  if (cleanLocations.length > 0) {
+    const wsLocRef = wb.addWorksheet("REF_LOKASI_K3", { state: "veryHidden" });
+    cleanLocations.forEach((locName, idx) => {
+      wsLocRef.getCell(`A${idx + 1}`).value = locName;
+    });
+    locationValidationFormula = `=REF_LOKASI_K3!$A$1:$A$${cleanLocations.length}`;
+  }
+
   // -------------------------------------------------------------------------
-  // EXCEL DATA VALIDATIONS (DROPDOWNS PADA KOLOM B, D, F)
+  // EXCEL DATA VALIDATIONS (DROPDOWNS PADA KOLOM B, D, E, F)
   // -------------------------------------------------------------------------
   for (let r = 5; r <= 100; r++) {
     // Dropdown Kategori (Kolom B)
@@ -309,6 +323,16 @@ export async function generateFacilityExcelTemplate(zoneNames?: string[]): Promi
       errorTitle: "Tipe Item Tidak Valid",
       error: "Pilih CONSUMABLE (memiliki masa kadaluarsa) atau KONDISI (inspeksi fisik berkala)",
     };
+
+    // Dropdown Lokasi Fasilitas K3 (Kolom E) bila master data tersedia
+    if (locationValidationFormula) {
+      wsData.getCell(`E${r}`).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [locationValidationFormula],
+        showErrorMessage: false,
+      };
+    }
 
     // Dropdown Zona Area (Kolom F)
     const activeZones = zoneNames && zoneNames.length > 0
@@ -504,9 +528,10 @@ export async function generateFacilityExcelTemplate(zoneNames?: string[]): Promi
  */
 export async function downloadFacilityExcelTemplate(
   filename = "Template_Monitoring_Fasilitas_K3_Widatra.xlsx",
-  zoneNames?: string[]
+  zoneNames?: string[],
+  facilityLocationNames?: string[]
 ): Promise<void> {
-  const blob = await generateFacilityExcelTemplate(zoneNames);
+  const blob = await generateFacilityExcelTemplate(zoneNames, facilityLocationNames);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

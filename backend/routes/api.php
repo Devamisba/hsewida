@@ -79,6 +79,14 @@ Route::prefix('v1')->group(function () {
         Route::delete('/master/area-zones/{id}', [MasterDataController::class, 'deleteAreaZone'])
             ->middleware('permission:master.loc_vendor.delete');
 
+        Route::get('/master/facility-locations', [MasterDataController::class, 'getFacilityLocations']);
+        Route::post('/master/facility-locations', [MasterDataController::class, 'storeFacilityLocation'])
+            ->middleware('permission:master.loc_vendor.create');
+        Route::put('/master/facility-locations/{id}', [MasterDataController::class, 'updateFacilityLocation'])
+            ->middleware('permission:master.loc_vendor.edit');
+        Route::delete('/master/facility-locations/{id}', [MasterDataController::class, 'deleteFacilityLocation'])
+            ->middleware('permission:master.loc_vendor.delete');
+
         Route::get('/master/permit-types', [MasterDataController::class, 'getPermitTypes']);
         Route::post('/master/permit-types', [MasterDataController::class, 'storePermitType'])
             ->middleware('permission:master.permit_types.create');

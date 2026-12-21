@@ -364,6 +364,32 @@ export const api = {
     });
   },
 
+  // 7c. Facility Locations (Lokasi Khusus Fasilitas K3)
+  getFacilityLocations: async (params?: { active_only?: boolean }) => {
+    const query = params?.active_only ? '?active_only=1' : '';
+    return apiRequest(`/master/facility-locations${query}`);
+  },
+
+  createFacilityLocation: async (payload: { name: string; description?: string; is_active?: boolean }) => {
+    return apiRequest('/master/facility-locations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateFacilityLocation: async (id: number | string, payload: { name?: string; description?: string; is_active?: boolean }) => {
+    return apiRequest(`/master/facility-locations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteFacilityLocation: async (id: number | string) => {
+    return apiRequest(`/master/facility-locations/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   // 8. Vendors
   getVendors: async () => {
     return apiRequest('/vendors');
@@ -671,6 +697,8 @@ export interface SafetyFacility {
   category: string;
   tipe_item: 'CONSUMABLE' | 'KONDISI';
   area_zone?: string;
+  facility_location_id?: number | null;
+  facility_location?: { id: number; name: string } | null;
   location: any;
   latitude?: number | null;
   longitude?: number | null;

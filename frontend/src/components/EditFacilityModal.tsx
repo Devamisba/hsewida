@@ -14,6 +14,12 @@ import {
 import { cn } from "@/lib/utils";
 import { SafetyFacility, api } from "@/services/api";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
+import {
+  FacilityLocationOption,
+  fetchActiveFacilityLocations,
+  mergeFacilityLocationOptions,
+  getFacilityDetailLocation,
+} from "@/utils/facilityLocations";
 
 interface EditFacilityModalProps {
   isOpen: boolean;
@@ -42,6 +48,7 @@ export function EditFacilityModal({
   const [name, setName] = useState("");
   const [category, setCategory] = useState("apar");
   const [locationName, setLocationName] = useState("");
+  const [facilityLocationId, setFacilityLocationId] = useState<number | null>(null);
   const [areaZone, setAreaZone] = useState("UMUM");
   const [relocationReason, setRelocationReason] = useState("");
   const [tipeItem, setTipeItem] = useState<"CONSUMABLE" | "KONDISI">("CONSUMABLE");
@@ -62,16 +69,12 @@ export function EditFacilityModal({
 
 
   // Locations list for autocomplete / select
-  const [availableLocations, setAvailableLocations] = useState<any[]>([]);
+  const [availableLocations, setAvailableLocations] = useState<FacilityLocationOption[]>([]);
   const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
 
   useEffect(() => {
     if (isOpen) {
-      api.getLocations().then((res) => {
-        if (res?.success && Array.isArray(res.data)) {
-          setAvailableLocations(res.data);
-        }
-      }).catch(() => {});
+      fetchActiveFacilityLocations().then(setAvailableLocations);
       fetchActiveZoneNames().then(setZoneOptions);
     }
   }, [isOpen]);
@@ -88,7 +91,9 @@ export function EditFacilityModal({
         setCode(facility.code || "");
         setName(facility.nama_item || facility.name || "");
         setCategory(facility.category || "apar");
-        setLocationName(facility.location?.name || "");
+        const initialDetailLoc = getFacilityDetailLocation(facility);
+        setLocationName(initialDetailLoc === "-" ? "" : initialDetailLoc);
+        setFacilityLocationId(facility.facility_location?.id ?? facility.facility_location_id ?? null);
         setAreaZone(facility.area_zone || "UMUM");
         setRelocationReason("");
         setTipeItem((facility.tipe_item as any) || "CONSUMABLE");
@@ -195,11 +200,17 @@ export function EditFacilityModal({
       if (lngNum !== undefined) updatedSpecs.longitude = lngNum;
       if (areaZone) updatedSpecs.area_zone = areaZone;
 
+      const matchedLoc = availableLocations.find(
+        (loc) =>
+          (facilityLocationId && loc.id === facilityLocationId) ||
+          loc.name.toLowerCase() === locationName.trim().toLowerCase()
+      );
       const payload: any = {
         code: code.trim(),
         nama_item: name.trim() || undefined,
         category,
         tipe_item: tipeItem,
+        facility_location_id: matchedLoc?.id || facilityLocationId || undefined,
         location: locationName.trim(),
         area_zone: areaZone,
         relocation_reason: relocationReason.trim() || undefined,
@@ -338,7 +349,7 @@ export function EditFacilityModal({
               type="text" 
               value={name} 
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: APAR A-01 - Parkir Sepeda Motor 1"
+              placeholder="Contoh: APAR A-01"
               className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none bg-white"
             />
           </div>
@@ -347,22 +358,29 @@ export function EditFacilityModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Lokasi Fisik Pabrik <span className="text-red-500">*</span>
+                Lokasi Fasilitas K3 <span className="text-red-500">*</span>
               </label>
-              <input 
-                type="text"
+              <select
                 required
-                list="location-options-edit"
                 value={locationName}
-                onChange={(e) => setLocationName(e.target.value)}
-                placeholder="Pilih atau ketik lokasi..."
-                className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none bg-white"
-              />
-              <datalist id="location-options-edit">
-                {availableLocations.map((loc) => (
-                  <option key={loc.id} value={loc.name} />
+                onChange={(e) => {
+                  const chosenName = e.target.value;
+                  setLocationName(chosenName);
+                  const matched = availableLocations.find((loc) => loc.name === chosenName);
+                  setFacilityLocationId(matched ? matched.id : null);
+                }}
+                className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none bg-white"
+              >
+                <option value="">-- Pilih Lokasi Fasilitas K3 --</option>
+                {mergeFacilityLocationOptions(availableLocations, {
+                  id: facilityLocationId,
+                  name: locationName,
+                }).map((loc) => (
+                  <option key={`${loc.id}-${loc.name}`} value={loc.name}>
+                    {loc.name}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
 
             <div>
@@ -385,7 +403,11 @@ export function EditFacilityModal({
             </div>
           </div>
 
-          {(locationName.trim() !== (facility?.location?.name || "") || areaZone !== (facility?.area_zone || "UMUM")) && (
+          {(() => {
+            const origLoc = getFacilityDetailLocation(facility);
+            const origLocNormalized = origLoc === "-" ? "" : origLoc;
+            return (locationName.trim() !== origLocNormalized || areaZone !== (facility?.area_zone || "UMUM"));
+          })() && (
             <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl">
               <label className="block text-xs font-bold text-blue-900 mb-1">
                 Catatan / Alasan Perpindahan Lokasi (Opsional)

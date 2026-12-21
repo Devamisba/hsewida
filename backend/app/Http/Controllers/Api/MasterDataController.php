@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AreaZone;
+use App\Models\FacilityLocation;
 use App\Models\Location;
 use App\Models\PermitTypeOption;
 use App\Models\PpeOption;
@@ -53,6 +54,105 @@ class MasterDataController extends Controller
         $loc = Location::findOrFail($id);
         $loc->delete();
         return response()->json(['success' => true, 'message' => 'Lokasi berhasil dihapus.']);
+    }
+
+    // --- FACILITY LOCATIONS (MASTER DATA LOKASI KHUSUS FASILITAS K3) ---
+    public function getFacilityLocations(Request $request)
+    {
+        $query = FacilityLocation::query();
+        if ($request->boolean('active_only', false)) {
+            $query->where('is_active', true);
+        }
+        return response()->json([
+            'success' => true,
+            'data' => $query->orderBy('name')->get(),
+        ]);
+    }
+
+    public function storeFacilityLocation(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:255',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $name = trim($validated['name']);
+        if (FacilityLocation::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Lokasi fasilitas K3 \"{$name}\" sudah terdaftar.",
+            ], 422);
+        }
+
+        $facLoc = FacilityLocation::create([
+            'name' => $name,
+            'description' => isset($validated['description']) && trim($validated['description']) !== ''
+                ? trim($validated['description'])
+                : null,
+            'is_active' => $validated['is_active'] ?? true,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Lokasi fasilitas K3 \"{$facLoc->name}\" berhasil ditambahkan.",
+            'data' => $facLoc,
+        ], 201);
+    }
+
+    public function updateFacilityLocation(Request $request, $id)
+    {
+        $facLoc = FacilityLocation::findOrFail($id);
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:150',
+            'description' => 'nullable|string|max:255',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $newName = isset($validated['name']) ? trim($validated['name']) : $facLoc->name;
+        if (
+            mb_strtolower($newName) !== mb_strtolower($facLoc->name) &&
+            FacilityLocation::where('id', '!=', $facLoc->id)->whereRaw('LOWER(name) = ?', [mb_strtolower($newName)])->exists()
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => "Lokasi fasilitas K3 \"{$newName}\" sudah terdaftar.",
+            ], 422);
+        }
+
+        $facLoc->name = $newName;
+        if (array_key_exists('description', $validated)) {
+            $facLoc->description = filled($validated['description']) ? trim($validated['description']) : null;
+        }
+        if (array_key_exists('is_active', $validated)) {
+            $facLoc->is_active = (bool) $validated['is_active'];
+        }
+        $facLoc->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Lokasi fasilitas K3 \"{$facLoc->name}\" berhasil diperbarui.",
+            'data' => $facLoc,
+        ]);
+    }
+
+    public function deleteFacilityLocation($id)
+    {
+        $facLoc = FacilityLocation::findOrFail($id);
+        $usageCount = SafetyFacility::where('facility_location_id', $facLoc->id)->count();
+
+        if ($usageCount > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "Lokasi \"{$facLoc->name}\" masih dipakai oleh {$usageCount} unit fasilitas K3. Pindahkan unit terlebih dahulu atau ubah status menjadi Nonaktif.",
+            ], 422);
+        }
+
+        $facLoc->delete();
+        return response()->json([
+            'success' => true,
+            'message' => "Lokasi fasilitas K3 \"{$facLoc->name}\" berhasil dihapus.",
+        ]);
     }
 
     // --- AREA ZONES (ZONA KAWASAN) ---

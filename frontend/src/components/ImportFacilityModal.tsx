@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { downloadFacilityExcelTemplate } from "@/utils/excelTemplate";
 import { fetchActiveZoneNames } from "@/utils/areaZones";
+import { fetchActiveFacilityLocations } from "@/utils/facilityLocations";
 
 interface ImportFacilityModalProps {
   isOpen: boolean;
@@ -80,8 +81,15 @@ export function ImportFacilityModal({ isOpen, onClose, onSuccess }: ImportFacili
     try {
       setLoading(true);
       setErrorMessage(null);
-      const zoneNames = await fetchActiveZoneNames();
-      await downloadFacilityExcelTemplate("Template_Monitoring_Fasilitas_K3_Widatra.xlsx", zoneNames);
+      const [zoneNames, facilityLocations] = await Promise.all([
+        fetchActiveZoneNames(),
+        fetchActiveFacilityLocations(),
+      ]);
+      await downloadFacilityExcelTemplate(
+        "Template_Monitoring_Fasilitas_K3_Widatra.xlsx",
+        zoneNames,
+        facilityLocations.map((l) => l.name)
+      );
     } catch (err: any) {
       console.error("Gagal men-generate template Excel:", err);
       setErrorMessage(err.message || "Gagal mengunduh template Excel fasilitas K3");

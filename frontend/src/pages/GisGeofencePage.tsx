@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { FacilityGeofenceMap, FacilityCheckpoint } from "@/components/FacilityGeofenceMap";
 import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModal";
+import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 import { QrScanFieldModal } from "@/components/QrScanFieldModal";
 import { 
   PLANT_CENTER, 
@@ -121,7 +122,8 @@ export default function GisGeofencePage() {
   const checkpoints: FacilityCheckpoint[] = useMemo(() => {
     return facilities.map((f: any) => {
       const coords = getFacilityCoordinates(f);
-      const locName = typeof f.location === "object" ? f.location?.name : (f.location || f.area_zone || "-");
+      const detailLoc = getFacilityDetailLocation(f);
+      const locName = detailLoc !== "-" ? detailLoc : (f.area_zone || "-");
       return {
         id: f.id,
         name: `${f.code} - ${f.name || f.nama_item || "Unit"}`,

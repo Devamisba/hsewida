@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
+import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 import { 
   X, 
   ExternalLink, 
@@ -436,9 +437,16 @@ export function FacilityDetailActionModal({
             <h2 className="text-base font-bold text-slate-900 leading-tight">
               {facility.nama_item || facility.name || facility.code}
             </h2>
-            <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-              <MapPin size={12} className="text-slate-400" />
-              <span>{facility.location?.name || "Area Pabrik PT Widatra Bhakti"}</span>
+            <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <MapPin size={12} className="text-slate-400 shrink-0" />
+              <span>
+                {(() => {
+                  const detailLoc = getFacilityDetailLocation(facility);
+                  const areaLoc = typeof facility.location === "object" ? facility.location?.name : null;
+                  if (detailLoc === "-") return "Area Pabrik PT Widatra Bhakti";
+                  return areaLoc && areaLoc !== detailLoc ? `${detailLoc} (${areaLoc})` : detailLoc;
+                })()}
+              </span>
             </p>
           </div>
 
