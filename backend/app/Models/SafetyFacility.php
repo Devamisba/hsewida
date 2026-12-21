@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
 
@@ -72,6 +73,13 @@ class SafetyFacility extends Model
     public function refillHistories()
     {
         return $this->hasMany(FacilityRefillHistory::class, 'facility_id')->latest();
+    }
+
+    public function relocationHistories(): HasMany
+    {
+        return $this->hasMany(FacilityRelocationHistory::class, 'facility_id')
+            ->orderByDesc('moved_at')
+            ->orderByDesc('id');
     }
 
     public function alerts()

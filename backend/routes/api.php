@@ -188,6 +188,8 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:monitoring.capa.approve|monitoring.capa.manage');
         Route::get('/monitoring/spi-metrics', [MonitoringController::class, 'getSpiMetrics'])
             ->middleware('permission:monitoring.facilities.view|monitoring.facilities.manage|monitoring.capa.view');
+        Route::get('/monitoring/relocation-histories', [MonitoringController::class, 'getRelocationHistories'])
+            ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.gis.view');
 
         // 8. Dashboards
         Route::get('/dashboard/contractor', [DashboardController::class, 'contractorDashboard']);

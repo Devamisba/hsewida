@@ -586,11 +586,21 @@ export const api = {
     latitude: number;
     longitude: number;
     area_zone?: string;
+    relocation_reason?: string;
   }) => {
     return apiRequest(`/monitoring/facilities/${id}/coordinates`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
+  },
+
+  getRelocationHistories: async (params?: { facility_id?: number | string; category?: string; search?: string }) => {
+    const queryParams = new URLSearchParams();
+    if (params?.facility_id !== undefined) queryParams.append('facility_id', String(params.facility_id));
+    if (params?.category && params.category !== 'all') queryParams.append('category', params.category);
+    if (params?.search) queryParams.append('search', params.search);
+    const qs = queryParams.toString();
+    return apiRequest(`/monitoring/relocation-histories${qs ? `?${qs}` : ''}`);
   },
 
   submitInspection: async (payload: any) => {
@@ -676,6 +686,25 @@ export interface SafetyFacility {
   condition_schedule?: ConditionSchedule;
   refill_histories?: any[];
   inspections?: any[];
+}
+
+export interface FacilityRelocationHistory {
+  id: number;
+  facility_id: number;
+  user_id?: number | null;
+  moved_by_name?: string | null;
+  from_location_name?: string | null;
+  to_location_name?: string | null;
+  from_area_zone?: string | null;
+  to_area_zone?: string | null;
+  from_latitude?: number | null;
+  from_longitude?: number | null;
+  to_latitude?: number | null;
+  to_longitude?: number | null;
+  reason?: string | null;
+  moved_at: string;
+  facility?: SafetyFacility | null;
+  user?: { id: number; name: string } | null;
 }
 
 export interface AlertsSummary {

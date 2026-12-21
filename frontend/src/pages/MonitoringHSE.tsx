@@ -28,7 +28,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  MoreVertical
+  MoreVertical,
+  ArrowLeftRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
@@ -41,10 +42,11 @@ import { QrScanFieldModal } from "@/components/QrScanFieldModal";
 import { RefillQueueModal } from "@/components/RefillQueueModal";
 import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModal";
 import { ImportFacilityModal } from "@/components/ImportFacilityModal";
+import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimeline";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
-import { api, SafetyFacility, AlertsSummary } from "@/services/api";
+import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 
@@ -76,6 +78,7 @@ const TABS = [
   { id: "mirror", label: "Safety Mirror", icon: MirrorIcon },
   { id: "assembly", label: "Assembly Point", icon: MapPin },
   { id: "spi", label: "SPI", icon: LineChart },
+  { id: "relocations", label: "Riwayat Perpindahan", icon: ArrowLeftRight },
 ];
 
 const TAB_TO_CATEGORY: Record<string, string | undefined> = {
@@ -131,6 +134,7 @@ export default function MonitoringHSEPage() {
   const [alertsSummary, setAlertsSummary] = useState<AlertsSummary | null>(null);
   const [refillCount, setRefillCount] = useState<number>(0);
   const [spiData, setSpiData] = useState<any>(null);
+  const [relocationHistories, setRelocationHistories] = useState<FacilityRelocationHistory[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   const getCategoryTitle = (cat?: string) => {
@@ -182,6 +186,13 @@ export default function MonitoringHSEPage() {
         const res = await api.getSpiMetrics();
         if (res.success) {
           setSpiData(res.data);
+        }
+      } else if (activeTab === "relocations") {
+        const res = await api.getRelocationHistories();
+        if (res?.success && Array.isArray(res.data)) {
+          setRelocationHistories(res.data);
+        } else {
+          setRelocationHistories([]);
         }
       } else {
         const category = TAB_TO_CATEGORY[activeTab];
@@ -375,7 +386,7 @@ export default function MonitoringHSEPage() {
                 </button>
               )}
 
-              {activeTab !== "spi" && activeTab !== "inspeksi" && auth.hasPermission("monitoring.facilities.create") && (
+              {activeTab !== "spi" && activeTab !== "inspeksi" && activeTab !== "relocations" && auth.hasPermission("monitoring.facilities.create") && (
                 <>
                   <button 
                     type="button"
@@ -633,6 +644,8 @@ export default function MonitoringHSEPage() {
                 activeClass = catTheme.tabActiveClass;
               } else if (tab.id === "spi") {
                 activeClass = "bg-amber-50 text-amber-700 border-amber-200 shadow-sm font-bold";
+              } else if (tab.id === "relocations") {
+                activeClass = "bg-blue-50 text-blue-700 border-blue-200 shadow-sm font-bold";
               } else if (tab.id === "inspeksi") {
                 activeClass = "bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm font-bold";
               }
@@ -655,7 +668,7 @@ export default function MonitoringHSEPage() {
 
           {/* Tab Contents: Facilities Table or SPI Monitoring */}
           <div id="facilities-table-section" className="flex-1 flex flex-col bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden min-h-[420px]">
-            {loading && facilities.length === 0 ? (
+            {loading && ((activeTab === "relocations" && relocationHistories.length === 0) || (activeTab !== "relocations" && facilities.length === 0)) ? (
               <div className="flex-1 flex flex-col items-center justify-center py-24 text-gray-400">
                 <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
                 <p className="text-sm font-medium">Memuat data fasilitas K3...</p>
@@ -664,6 +677,11 @@ export default function MonitoringHSEPage() {
               <>
                 {activeTab === "spi" ? (
                   <SPIMonitoring spiData={spiData} />
+                ) : activeTab === "relocations" ? (
+                  <FacilityRelocationMonitoringPanel
+                    histories={relocationHistories}
+                    onOpenFacility={handleOpenDetail}
+                  />
                 ) : (
                   <FacilityDataTable 
                     category={activeTab}
@@ -1999,4 +2017,187 @@ export function MonitoringStatusBadge({ status }: { status: string }) {
 
 export function StatusBadge(props: { status: string }) {
   return <MonitoringStatusBadge {...props} />;
+}
+
+function FacilityRelocationMonitoringPanel({
+  histories,
+  onOpenFacility,
+}: {
+  histories: FacilityRelocationHistory[];
+  onOpenFacility: (facility: SafetyFacility) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  // Kelompokkan log berdasarkan fasilitas agar riwayat perpindahan >1x tersusun rapi urut ke bawah per unit
+  const groupedFacilities = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const map = new Map<
+      number,
+      {
+        facilityId: number;
+        facility: SafetyFacility | null;
+        items: FacilityRelocationHistory[];
+      }
+    >();
+
+    histories.forEach((h) => {
+      const fac = h.facility || null;
+      const cat = String(fac?.category || "").toLowerCase();
+      if (categoryFilter !== "all" && cat !== categoryFilter) {
+        return;
+      }
+
+      if (q) {
+        const haystack = [
+          fac?.code,
+          fac?.nama_item,
+          fac?.name,
+          h.from_location_name,
+          h.to_location_name,
+          h.from_area_zone,
+          h.to_area_zone,
+          h.reason,
+          h.moved_by_name,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return;
+      }
+
+      const existing = map.get(h.facility_id);
+      if (existing) {
+        existing.items.push(h);
+      } else {
+        map.set(h.facility_id, {
+          facilityId: h.facility_id,
+          facility: fac,
+          items: [h],
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [histories, search, categoryFilter]);
+
+  return (
+    <div className="p-4 sm:p-6 space-y-4">
+      {/* Header & Filter Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+        <div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <ArrowLeftRight size={17} className="text-blue-600" />
+            <span>Riwayat Perpindahan Lokasi Fasilitas K3</span>
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Daftar unit K3 yang pernah dipindahkan (dikelompokkan per fasilitas dengan urutan perpindahan ke bawah).
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari kode, unit, asal / tujuan..."
+              className="w-full sm:w-64 pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+          >
+            <option value="all">Semua Kategori</option>
+            <option value="apar">APAR</option>
+            <option value="hydrant">Hydrant</option>
+            <option value="emergency_door">Pintu Emergency</option>
+            <option value="p3k">P3K</option>
+            <option value="safety_mirror">Safety Mirror</option>
+            <option value="assembly_point">Assembly Point</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Content */}
+      {groupedFacilities.length === 0 ? (
+        <div className="py-16 text-center space-y-2 text-slate-400">
+          <ArrowLeftRight size={32} className="mx-auto text-slate-300" />
+          <p className="text-sm font-semibold text-slate-600">
+            {histories.length === 0
+              ? "Belum ada catatan perpindahan fasilitas K3"
+              : "Tidak ada riwayat perpindahan yang cocok dengan pencarian"}
+          </p>
+          <p className="text-xs text-slate-400">
+            Setiap perubahan lokasi, zona kawasan, atau koordinat GPS unit akan tercatat otomatis di sini.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {groupedFacilities.map((group) => {
+            const fac = group.facility;
+            const catTheme = getFacilityCategoryTheme(fac?.category);
+            const latestMove = group.items[0];
+            const currentLocation =
+              (typeof fac?.location === "object" ? fac?.location?.name : fac?.location) ||
+              latestMove?.to_location_name ||
+              "-";
+            const currentZone = fac?.area_zone || latestMove?.to_area_zone || "-";
+
+            return (
+              <div
+                key={group.facilityId}
+                className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden"
+              >
+                {/* Facility Card Header */}
+                <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-900 text-white">
+                        {fac?.code || `UNIT-${group.facilityId}`}
+                      </span>
+                      {catTheme && (
+                        <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full", catTheme.badgeClass)}>
+                          {catTheme.label}
+                        </span>
+                      )}
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                        {group.items.length}x Pindah
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 mt-1 break-words">
+                      {fac?.nama_item || fac?.name || `Fasilitas #${group.facilityId}`}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Posisi saat ini: <strong className="text-slate-700">{currentLocation}</strong> ({currentZone})
+                    </p>
+                  </div>
+
+                  {fac && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenFacility(fac)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer shrink-0 self-start sm:self-center"
+                    >
+                      <Eye size={13} />
+                      <span>Detail Unit</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Vertical Timeline urut ke bawah */}
+                <div className="p-4">
+                  <FacilityRelocationTimeline items={group.items} initialVisibleCount={3} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }

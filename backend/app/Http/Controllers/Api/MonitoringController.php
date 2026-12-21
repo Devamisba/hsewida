@@ -8,6 +8,7 @@ use App\Models\SafetyFacility;
 use App\Models\FacilityConsumableCycle;
 use App\Models\FacilityConditionSchedule;
 use App\Models\FacilityRefillHistory;
+use App\Models\FacilityRelocationHistory;
 use App\Models\FacilityInspection;
 use App\Models\FacilityAlert;
 use App\Models\InspectionCapa;
@@ -886,7 +887,7 @@ class MonitoringController extends Controller
      */
     public function updateFacility(Request $request, $id)
     {
-        $facility = SafetyFacility::findOrFail($id);
+        $facility = SafetyFacility::with('location')->findOrFail($id);
 
         $validated = $request->validate([
             'code' => 'sometimes|required|string|max:50|unique:safety_facilities,code,' . $facility->id,
@@ -900,6 +901,7 @@ class MonitoringController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
             'specifications' => 'nullable|array',
             'status' => 'nullable|in:Good,Needs Attention,Critical',
+            'relocation_reason' => 'nullable|string|max:255',
             // Consumable specific
             'expired_at' => 'nullable|date',
             'threshold_warning_hari' => 'nullable|integer|min:1',
@@ -907,85 +909,97 @@ class MonitoringController extends Controller
             'interval_pemeriksaan_hari' => 'nullable|integer|min:1',
         ]);
 
-        if (array_key_exists('location', $validated) && !empty($validated['location'])) {
-            if (is_numeric($validated['location'])) {
-                $facility->location_id = $validated['location'];
+        $beforeSnapshot = $this->captureFacilityLocationSnapshot($facility);
+
+        DB::transaction(function () use ($request, $facility, $validated, $beforeSnapshot) {
+            if (array_key_exists('location', $validated) && !empty($validated['location'])) {
+                if (is_numeric($validated['location'])) {
+                    $facility->location_id = $validated['location'];
+                } else {
+                    $loc = Location::firstOrCreate(['name' => trim($validated['location'])]);
+                    $facility->location_id = $loc->id;
+                }
+            }
+
+            if (isset($validated['code'])) {
+                $facility->code = trim($validated['code']);
+            }
+            if (isset($validated['nama_item'])) {
+                $facility->nama_item = trim($validated['nama_item']);
+            } elseif (isset($validated['name'])) {
+                $facility->nama_item = trim($validated['name']);
+            }
+            if (isset($validated['category'])) {
+                $facility->category = $validated['category'];
+            }
+            if (isset($validated['tipe_item'])) {
+                $facility->tipe_item = $validated['tipe_item'];
+            }
+            if (isset($validated['area_zone'])) {
+                $facility->area_zone = $validated['area_zone'];
+            }
+            if (isset($validated['latitude'])) {
+                $facility->latitude = (float)$validated['latitude'];
+            }
+            if (isset($validated['longitude'])) {
+                $facility->longitude = (float)$validated['longitude'];
+            }
+            if (isset($validated['status'])) {
+                $facility->status = $validated['status'];
+            }
+
+            $specs = $facility->specifications ?? [];
+            if (isset($validated['specifications']) && is_array($validated['specifications'])) {
+                $specs = array_merge($specs, $validated['specifications']);
+            }
+            if (isset($validated['latitude'])) {
+                $specs['latitude'] = (float)$validated['latitude'];
+            }
+            if (isset($validated['longitude'])) {
+                $specs['longitude'] = (float)$validated['longitude'];
+            }
+            if (isset($validated['area_zone'])) {
+                $specs['area_zone'] = $validated['area_zone'];
+            }
+            $facility->specifications = $specs;
+            $facility->save();
+            $facility->load('location');
+
+            $this->recordRelocationIfChanged(
+                $facility,
+                $beforeSnapshot,
+                $request,
+                $validated['relocation_reason'] ?? null
+            );
+
+            if ($facility->tipe_item === 'CONSUMABLE') {
+                $cycle = FacilityConsumableCycle::firstOrNew(['facility_id' => $facility->id]);
+                if (isset($validated['expired_at'])) {
+                    $cycle->expired_at = $validated['expired_at'];
+                }
+                if (isset($validated['threshold_warning_hari'])) {
+                    $cycle->threshold_warning_hari = (int)$validated['threshold_warning_hari'];
+                }
+                if (!$cycle->last_refilled_at) {
+                    $cycle->last_refilled_at = now()->toDateString();
+                }
+                if ($cycle->exists || !empty($cycle->expired_at)) {
+                    $cycle->save();
+                }
             } else {
-                $loc = Location::firstOrCreate(['name' => trim($validated['location'])]);
-                $facility->location_id = $loc->id;
+                $sched = FacilityConditionSchedule::firstOrNew(['facility_id' => $facility->id]);
+                if (isset($validated['interval_pemeriksaan_hari'])) {
+                    $sched->interval_pemeriksaan_hari = (int)$validated['interval_pemeriksaan_hari'];
+                }
+                if (!$sched->terakhir_diperiksa) {
+                    $sched->terakhir_diperiksa = now()->toDateString();
+                }
+                if (!$sched->status_kondisi_terakhir) {
+                    $sched->status_kondisi_terakhir = 'BAIK';
+                }
+                $sched->save();
             }
-        }
-
-        if (isset($validated['code'])) {
-            $facility->code = trim($validated['code']);
-        }
-        if (isset($validated['nama_item'])) {
-            $facility->nama_item = trim($validated['nama_item']);
-        } elseif (isset($validated['name'])) {
-            $facility->nama_item = trim($validated['name']);
-        }
-        if (isset($validated['category'])) {
-            $facility->category = $validated['category'];
-        }
-        if (isset($validated['tipe_item'])) {
-            $facility->tipe_item = $validated['tipe_item'];
-        }
-        if (isset($validated['area_zone'])) {
-            $facility->area_zone = $validated['area_zone'];
-        }
-        if (isset($validated['latitude'])) {
-            $facility->latitude = (float)$validated['latitude'];
-        }
-        if (isset($validated['longitude'])) {
-            $facility->longitude = (float)$validated['longitude'];
-        }
-        if (isset($validated['status'])) {
-            $facility->status = $validated['status'];
-        }
-
-        // Merge specifications
-        $specs = $facility->specifications ?? [];
-        if (isset($validated['specifications']) && is_array($validated['specifications'])) {
-            $specs = array_merge($specs, $validated['specifications']);
-        }
-        if (isset($validated['latitude'])) {
-            $specs['latitude'] = (float)$validated['latitude'];
-        }
-        if (isset($validated['longitude'])) {
-            $specs['longitude'] = (float)$validated['longitude'];
-        }
-        if (isset($validated['area_zone'])) {
-            $specs['area_zone'] = $validated['area_zone'];
-        }
-        $facility->specifications = $specs;
-        $facility->save();
-
-        // Branching logic update
-        if ($facility->tipe_item === 'CONSUMABLE') {
-            $cycle = FacilityConsumableCycle::firstOrNew(['facility_id' => $facility->id]);
-            if (isset($validated['expired_at'])) {
-                $cycle->expired_at = $validated['expired_at'];
-            }
-            if (isset($validated['threshold_warning_hari'])) {
-                $cycle->threshold_warning_hari = (int)$validated['threshold_warning_hari'];
-            }
-            if (!$cycle->last_refilled_at) {
-                $cycle->last_refilled_at = now()->toDateString();
-            }
-            $cycle->save();
-        } else {
-            $sched = FacilityConditionSchedule::firstOrNew(['facility_id' => $facility->id]);
-            if (isset($validated['interval_pemeriksaan_hari'])) {
-                $sched->interval_pemeriksaan_hari = (int)$validated['interval_pemeriksaan_hari'];
-            }
-            if (!$sched->terakhir_diperiksa) {
-                $sched->terakhir_diperiksa = now()->toDateString();
-            }
-            if (!$sched->status_kondisi_terakhir) {
-                $sched->status_kondisi_terakhir = 'BAIK';
-            }
-            $sched->save();
-        }
+        });
 
         return response()->json([
             'success' => true,
@@ -1018,36 +1032,152 @@ class MonitoringController extends Controller
      */
     public function updateFacilityCoordinates(Request $request, $id)
     {
-        $facility = SafetyFacility::findOrFail($id);
+        $facility = SafetyFacility::with('location')->findOrFail($id);
 
         $validated = $request->validate([
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'area_zone' => 'nullable|string|max:100',
+            'relocation_reason' => 'nullable|string|max:255',
         ]);
 
-        $lat = (float)$validated['latitude'];
-        $lng = (float)$validated['longitude'];
+        $beforeSnapshot = $this->captureFacilityLocationSnapshot($facility);
 
-        $specs = $facility->specifications ?? [];
-        $specs['latitude'] = $lat;
-        $specs['longitude'] = $lng;
+        DB::transaction(function () use ($request, $facility, $validated, $beforeSnapshot) {
+            $lat = (float)$validated['latitude'];
+            $lng = (float)$validated['longitude'];
 
-        $facility->latitude = $lat;
-        $facility->longitude = $lng;
+            $specs = $facility->specifications ?? [];
+            $specs['latitude'] = $lat;
+            $specs['longitude'] = $lng;
 
-        if (!empty($validated['area_zone'])) {
-            $facility->area_zone = $validated['area_zone'];
-            $specs['area_zone'] = $validated['area_zone'];
-        }
+            $facility->latitude = $lat;
+            $facility->longitude = $lng;
 
-        $facility->specifications = $specs;
-        $facility->save();
+            if (!empty($validated['area_zone'])) {
+                $facility->area_zone = $validated['area_zone'];
+                $specs['area_zone'] = $validated['area_zone'];
+            }
+
+            $facility->specifications = $specs;
+            $facility->save();
+
+            $this->recordRelocationIfChanged(
+                $facility,
+                $beforeSnapshot,
+                $request,
+                $validated['relocation_reason'] ?? null
+            );
+        });
 
         return response()->json([
             'success' => true,
             'message' => "Titik koordinat GPS fasilitas {$facility->code} berhasil disimpan.",
-            'data' => $facility->load(['location', 'consumableCycle', 'conditionSchedule']),
+            'data' => $facility->fresh(['location', 'consumableCycle', 'conditionSchedule']),
+        ]);
+    }
+
+    /**
+     * Get relocation histories across all safety facilities (or for a specific facility_id).
+     */
+    public function getRelocationHistories(Request $request)
+    {
+        $query = FacilityRelocationHistory::with([
+            'facility' => function ($q) {
+                $q->withTrashed()->with('location:id,name');
+            },
+            'user:id,name',
+        ]);
+
+        if ($request->filled('facility_id')) {
+            $query->where('facility_id', (int)$request->input('facility_id'));
+        }
+
+        if ($request->filled('category') && $request->input('category') !== 'all') {
+            $cat = strtolower(trim((string)$request->input('category')));
+            $query->whereHas('facility', function ($fq) use ($cat) {
+                $fq->withTrashed()->where('category', $cat);
+            });
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string)$request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('from_location_name', 'like', "%{$search}%")
+                  ->orWhere('to_location_name', 'like', "%{$search}%")
+                  ->orWhere('from_area_zone', 'like', "%{$search}%")
+                  ->orWhere('to_area_zone', 'like', "%{$search}%")
+                  ->orWhere('reason', 'like', "%{$search}%")
+                  ->orWhere('moved_by_name', 'like', "%{$search}%")
+                  ->orWhereHas('facility', function ($fq) use ($search) {
+                      $fq->withTrashed()
+                         ->where('code', 'like', "%{$search}%")
+                         ->orWhere('nama_item', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $histories = $query->orderByDesc('moved_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $histories,
+        ]);
+    }
+
+    private function captureFacilityLocationSnapshot(SafetyFacility $facility): array
+    {
+        $specs = is_array($facility->specifications) ? $facility->specifications : [];
+        return [
+            'location_name' => $facility->location?->name,
+            'area_zone' => $facility->area_zone ?: ($specs['area_zone'] ?? null),
+            'latitude' => $facility->latitude ?? (isset($specs['latitude']) ? (float)$specs['latitude'] : null),
+            'longitude' => $facility->longitude ?? (isset($specs['longitude']) ? (float)$specs['longitude'] : null),
+        ];
+    }
+
+    private function recordRelocationIfChanged(
+        SafetyFacility $facility,
+        array $before,
+        Request $request,
+        ?string $reason = null
+    ): void {
+        $afterLoc = $facility->location?->name;
+        $afterZone = $facility->area_zone;
+        $afterLat = $facility->latitude;
+        $afterLng = $facility->longitude;
+
+        $locChanged = trim((string)($before['location_name'] ?? '')) !== trim((string)($afterLoc ?? ''));
+        $zoneChanged = strtoupper(trim((string)($before['area_zone'] ?? ''))) !== strtoupper(trim((string)($afterZone ?? '')));
+
+        $latChanged = ($before['latitude'] !== null && $afterLat !== null)
+            ? abs((float)$before['latitude'] - (float)$afterLat) > 0.00001
+            : $before['latitude'] !== $afterLat;
+        $lngChanged = ($before['longitude'] !== null && $afterLng !== null)
+            ? abs((float)$before['longitude'] - (float)$afterLng) > 0.00001
+            : $before['longitude'] !== $afterLng;
+
+        if (!$locChanged && !$zoneChanged && !$latChanged && !$lngChanged) {
+            return;
+        }
+
+        $user = $request->user();
+        FacilityRelocationHistory::create([
+            'facility_id' => $facility->id,
+            'user_id' => $user?->id,
+            'moved_by_name' => $user?->name ?? 'System',
+            'from_location_name' => $before['location_name'],
+            'to_location_name' => $afterLoc,
+            'from_area_zone' => $before['area_zone'],
+            'to_area_zone' => $afterZone,
+            'from_latitude' => $before['latitude'],
+            'from_longitude' => $before['longitude'],
+            'to_latitude' => $afterLat,
+            'to_longitude' => $afterLng,
+            'reason' => filled($reason) ? trim($reason) : null,
+            'moved_at' => now(),
         ]);
     }
 

@@ -24,11 +24,13 @@ import {
   ChevronDown,
   ChevronLeft,
   History,
-  Inbox
+  Inbox,
+  ArrowLeftRight
 } from "lucide-react";
-import { SafetyFacility, api } from "@/services/api";
+import { SafetyFacility, FacilityRelocationHistory, api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
+import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimeline";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { QRCodeSVG } from "./QRCodeSVG";
 import { getFacilityCoordinates } from "@/utils/facilityCoordinates";
@@ -218,6 +220,7 @@ export function FacilityDetailActionModal({
   useEffect(() => {
     if (!isOpen || !facility) {
       setInspections([]);
+      setRelocations([]);
       setActivePhoto(null);
       setSelectedMonthIndex(null);
       setIsFilterOpen(false);
@@ -229,16 +232,21 @@ export function FacilityDetailActionModal({
       setInspections(facility.inspections);
     }
 
-    // Fetch full live inspection history from API
+    // Fetch full live inspection history + relocation history from API
     setLoadingHistory(true);
-    api.getFacilityInspections(facility.id)
-      .then((res) => {
-        if (res.success && res.data?.inspections) {
-          setInspections(res.data.inspections);
+    Promise.all([
+      api.getFacilityInspections(facility.id).catch(() => null),
+      api.getRelocationHistories({ facility_id: facility.id }).catch(() => null),
+    ])
+      .then(([inspRes, relocRes]) => {
+        if (inspRes?.success && inspRes.data?.inspections) {
+          setInspections(inspRes.data.inspections);
         }
-      })
-      .catch((err) => {
-        console.warn("Could not fetch full inspection history:", err.message);
+        if (relocRes?.success && Array.isArray(relocRes.data)) {
+          setRelocations(relocRes.data);
+        } else {
+          setRelocations([]);
+        }
       })
       .finally(() => {
         setLoadingHistory(false);
@@ -246,6 +254,8 @@ export function FacilityDetailActionModal({
   }, [isOpen, facility]);
 
   // Coordinate editing state
+  const [relocations, setRelocations] = useState<FacilityRelocationHistory[]>([]);
+  const [relocationReason, setRelocationReason] = useState<string>("");
   const [editLat, setEditLat] = useState<string>("");
   const [editLng, setEditLng] = useState<string>("");
   const [editZone, setEditZone] = useState<string>("UMUM");
@@ -261,6 +271,7 @@ export function FacilityDetailActionModal({
       setEditLat(String(facility.latitude || facility.specifications?.latitude || coords.lat));
       setEditLng(String(facility.longitude || facility.specifications?.longitude || coords.lng));
       setEditZone(facility.area_zone || "FACTORY 1");
+      setRelocationReason("");
       setCoordSuccessMsg("");
       setCoordErrorMsg("");
       fetchActiveZoneNames().then(setZoneOptions);
@@ -312,9 +323,11 @@ export function FacilityDetailActionModal({
         latitude: latNum,
         longitude: lngNum,
         area_zone: editZone,
+        relocation_reason: relocationReason.trim() || undefined,
       });
       if (res?.success) {
         setCoordSuccessMsg("Titik koordinat GPS berhasil disimpan.");
+        setRelocationReason("");
         if (facility) {
           facility.latitude = latNum;
           facility.longitude = lngNum;
@@ -325,6 +338,13 @@ export function FacilityDetailActionModal({
             facility.specifications.area_zone = editZone;
           }
         }
+        api.getRelocationHistories({ facility_id: facility.id })
+          .then((r) => {
+            if (r?.success && Array.isArray(r.data)) {
+              setRelocations(r.data);
+            }
+          })
+          .catch(() => {});
         if (onFacilityUpdated && res.data) {
           onFacilityUpdated(res.data);
         }
@@ -627,6 +647,19 @@ export function FacilityDetailActionModal({
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">
+                    Alasan Pindah Zona / Lokasi (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={relocationReason}
+                    onChange={(e) => setRelocationReason(e.target.value)}
+                    placeholder="Contoh: Dipindah ke gudang karena sudah tidak terpakai"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-800 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                  />
                 </div>
 
                 {coordSuccessMsg && (
@@ -1270,6 +1303,32 @@ export function FacilityDetailActionModal({
                   </div>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* SECTION 4: RIWAYAT PERPINDAHAN LOKASI / ZONA */}
+          <div className="space-y-3 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                  <ArrowLeftRight size={14} className="text-blue-600" />
+                  <span>Riwayat Perpindahan Tempat</span>
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Jejak histori relokasi lokasi, zona kawasan, dan koordinat unit ini (terbaru di atas)
+                </p>
+              </div>
+              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 shrink-0">
+                {relocations.length}x Pindah
+              </span>
+            </div>
+
+            {relocations.length === 0 ? (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500">
+                Unit ini belum pernah berpindah lokasi atau zona kawasan.
+              </div>
+            ) : (
+              <FacilityRelocationTimeline items={relocations} initialVisibleCount={3} compact />
             )}
           </div>
 

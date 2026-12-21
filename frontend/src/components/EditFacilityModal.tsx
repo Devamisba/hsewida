@@ -43,6 +43,7 @@ export function EditFacilityModal({
   const [category, setCategory] = useState("apar");
   const [locationName, setLocationName] = useState("");
   const [areaZone, setAreaZone] = useState("UMUM");
+  const [relocationReason, setRelocationReason] = useState("");
   const [tipeItem, setTipeItem] = useState<"CONSUMABLE" | "KONDISI">("CONSUMABLE");
 
   // GPS Coordinates
@@ -89,6 +90,7 @@ export function EditFacilityModal({
         setCategory(facility.category || "apar");
         setLocationName(facility.location?.name || "");
         setAreaZone(facility.area_zone || "UMUM");
+        setRelocationReason("");
         setTipeItem((facility.tipe_item as any) || "CONSUMABLE");
 
         const lat = facility.latitude ?? facility.specifications?.latitude;
@@ -200,6 +202,7 @@ export function EditFacilityModal({
         tipe_item: tipeItem,
         location: locationName.trim(),
         area_zone: areaZone,
+        relocation_reason: relocationReason.trim() || undefined,
         latitude: latNum,
         longitude: lngNum,
         specifications: updatedSpecs,
@@ -381,6 +384,22 @@ export function EditFacilityModal({
               </select>
             </div>
           </div>
+
+          {(locationName.trim() !== (facility?.location?.name || "") || areaZone !== (facility?.area_zone || "UMUM")) && (
+            <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl">
+              <label className="block text-xs font-bold text-blue-900 mb-1">
+                Catatan / Alasan Perpindahan Lokasi (Opsional)
+              </label>
+              <input
+                type="text"
+                value={relocationReason}
+                onChange={(e) => setRelocationReason(e.target.value)}
+                placeholder="Contoh: Dipindah ke gudang karena sudah tidak terpakai"
+                className="w-full px-3 py-2 text-xs font-medium border border-blue-200 rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 outline-none bg-white"
+              />
+            </div>
+          )}
+
 
           {/* Section: Tipe Karakteristik (Branching) */}
           <div className="pt-2 border-t border-slate-100">
