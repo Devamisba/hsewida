@@ -689,26 +689,18 @@ export function InspectionDataTable({
                       {/* 2. Status Pengecekan */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         {hasInspection ? (
-                          <div className="space-y-1">
+                          <div>
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                               <CheckCircle2 size={11} />
                               Sudah Dicek
                             </span>
-                            <div>
-                              {isVerified ? (
-                                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/50 px-1.5 py-0.5 rounded inline-block">
-                                  Terverifikasi PIC
-                                </span>
-                              ) : isPending ? (
-                                <span className="text-[10px] font-semibold text-amber-700 bg-amber-100/50 px-1.5 py-0.5 rounded inline-block">
-                                  Menunggu PIC
-                                </span>
-                              ) : (
+                            {!isVerified && !isPending && row.check_status_label && (
+                              <div className="mt-1">
                                 <span className="text-[10px] font-semibold text-rose-700 bg-rose-100/50 px-1.5 py-0.5 rounded inline-block">
                                   {row.check_status_label}
                                 </span>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div>
