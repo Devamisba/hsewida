@@ -181,6 +181,7 @@ export function FacilityGeofenceMap({
   const [isLegendOpen, setIsLegendOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [focusedCheckpointId, setFocusedCheckpointId] = useState<string | null>(null);
 
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -215,14 +216,21 @@ export function FacilityGeofenceMap({
 
   const handleSelectSearchResult = useCallback((cp: FacilityCheckpoint) => {
     const targetCategory = normalizeFacilityCategoryKey(cp.category) || "apar";
+    const targetId = String(cp.id);
     setSearchQuery(cp.name || String(cp.qr_code || cp.id));
     setIsSearchOpen(false);
-    pendingFocusTargetRef.current = String(cp.id);
+    pendingFocusTargetRef.current = targetId;
 
-    if (targetCategory !== activeFilterCategory.toLowerCase()) {
+    const categoryChanged = targetCategory !== activeFilterCategory.toLowerCase();
+    const focusChanged = focusedCheckpointId !== targetId;
+
+    if (focusChanged) {
+      setFocusedCheckpointId(targetId);
+    }
+    if (categoryChanged) {
       setActiveFilterCategory(targetCategory);
-    } else {
-      const existing = markersByIdRef.current.get(String(cp.id));
+    } else if (!focusChanged) {
+      const existing = markersByIdRef.current.get(targetId);
       if (existing) {
         existing.openPopup();
         pendingFocusTargetRef.current = null;
@@ -232,7 +240,7 @@ export function FacilityGeofenceMap({
     if (mapInstanceRef.current) {
       mapInstanceRef.current.flyTo([cp.latitude, cp.longitude], 19, { duration: 0.9 });
     }
-  }, [activeFilterCategory]);
+  }, [activeFilterCategory, focusedCheckpointId]);
 
   // -----------------------------------------------------------------------
   // INITIALIZE MAP (Vanilla Leaflet on Mount)
@@ -472,8 +480,11 @@ export function FacilityGeofenceMap({
     layer.clearLayers();
     markersByIdRef.current.clear();
 
-    // Filter checkpoints sesuai tab aktif jika ada
+    // Filter checkpoints: isolasi ke 1 unit bila mode fokus aktif, selainnya filter per kategori
     const filtered = checkpoints.filter((cp) => {
+      if (focusedCheckpointId) {
+        return String(cp.id) === focusedCheckpointId;
+      }
       if (activeFilterCategory === "ALL") return true;
       return (cp.category || "").toLowerCase() === activeFilterCategory.toLowerCase();
     });
@@ -581,7 +592,7 @@ export function FacilityGeofenceMap({
         pendingFocusTargetRef.current = null;
       }
     }
-  }, [checkpoints, activeFilterCategory, userLocation, childRadius, onCheckpointSelect, isMapReady]);
+  }, [checkpoints, activeFilterCategory, focusedCheckpointId, userLocation, childRadius, onCheckpointSelect, isMapReady]);
 
   // -----------------------------------------------------------------------
   // FOCUS ACTIONS (flyTo)
@@ -671,8 +682,12 @@ export function FacilityGeofenceMap({
                 value={searchQuery}
                 onFocus={() => setIsSearchOpen(true)}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
+                  const val = e.target.value;
+                  setSearchQuery(val);
                   setIsSearchOpen(true);
+                  if (!val.trim()) {
+                    setFocusedCheckpointId(null);
+                  }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && searchMatches.length > 0) {
@@ -691,7 +706,9 @@ export function FacilityGeofenceMap({
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
+                    setFocusedCheckpointId(null);
                     setIsSearchOpen(false);
+                    mapInstanceRef.current?.closePopup();
                   }}
                   aria-label="Hapus pencarian"
                   className="p-0.5 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
@@ -759,7 +776,10 @@ export function FacilityGeofenceMap({
                 <select
                   id="gis-category-filter"
                   value={activeFilterCategory}
-                  onChange={(e) => setActiveFilterCategory(e.target.value)}
+                  onChange={(e) => {
+                    setFocusedCheckpointId(null);
+                    setActiveFilterCategory(e.target.value);
+                  }}
                   className="bg-transparent text-xs font-bold text-slate-800 pr-2 py-1 focus:outline-none cursor-pointer"
                   title="Pilih kategori fasilitas K3 di peta"
                 >
