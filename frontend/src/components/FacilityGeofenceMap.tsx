@@ -164,11 +164,13 @@ export function FacilityGeofenceMap({
   const checkpointsLayerRef = useRef<L.LayerGroup | null>(null);
   const markersByIdRef = useRef<Map<string, L.Marker>>(new Map());
   const pendingFocusTargetRef = useRef<string | null>(null);
+  const lastAutoFocusedIdRef = useRef<string | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const watchIdRef = useRef<number | null>(null);
 
   // Component State
+  const [isMapReady, setIsMapReady] = useState<boolean>(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [distanceMeters, setDistanceMeters] = useState<number>(0);
   const [isInside, setIsInside] = useState<boolean>(true);
@@ -232,28 +234,20 @@ export function FacilityGeofenceMap({
     }
   }, [activeFilterCategory]);
 
-  // Focus on selected checkpoint if provided
-  useEffect(() => {
-    if (!selectedCheckpointId || !mapInstanceRef.current || !checkpoints.length) return;
-    const target = checkpoints.find((c) => String(c.id) === String(selectedCheckpointId));
-    if (target) {
-      if (target.category) {
-        setActiveFilterCategory(target.category.toLowerCase());
-      }
-      mapInstanceRef.current.flyTo([target.latitude, target.longitude], 19, { animate: true });
-    }
-  }, [selectedCheckpointId, checkpoints]);
-
   // -----------------------------------------------------------------------
   // INITIALIZE MAP (Vanilla Leaflet on Mount)
   // -----------------------------------------------------------------------
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    // 1. Buat instance Leaflet Map
+    const initialTarget = selectedCheckpointId
+      ? checkpoints.find((c) => String(c.id) === String(selectedCheckpointId))
+      : null;
+
+    // 1. Buat instance Leaflet Map (arahkan langsung bila membuka URL ?focus=<id>)
     const map = L.map(mapContainerRef.current, {
-      center: [centerLat, centerLng],
-      zoom: 17,
+      center: initialTarget ? [initialTarget.latitude, initialTarget.longitude] : [centerLat, centerLng],
+      zoom: initialTarget ? 19 : 17,
       zoomControl: false,
     });
 
@@ -288,6 +282,7 @@ export function FacilityGeofenceMap({
     checkpointsLayerRef.current = checkpointsLayer;
 
     mapInstanceRef.current = map;
+    setIsMapReady(true);
 
     // Fix map sizing on render and responsive resize
     setTimeout(() => {
@@ -313,8 +308,26 @@ export function FacilityGeofenceMap({
       }
       map.remove();
       mapInstanceRef.current = null;
+      lastAutoFocusedIdRef.current = null;
+      setIsMapReady(false);
     };
   }, [centerLat, centerLng, radius, locationName]);
+
+  // Fokus ke unit target (?focus=<id>) setelah peta siap & layer marker tersedia
+  useEffect(() => {
+    if (!selectedCheckpointId) {
+      lastAutoFocusedIdRef.current = null;
+      return;
+    }
+    if (!isMapReady || !mapInstanceRef.current || !checkpoints.length) return;
+    if (lastAutoFocusedIdRef.current === String(selectedCheckpointId)) return;
+
+    const target = checkpoints.find((c) => String(c.id) === String(selectedCheckpointId));
+    if (target) {
+      lastAutoFocusedIdRef.current = String(selectedCheckpointId);
+      handleSelectSearchResult(target);
+    }
+  }, [selectedCheckpointId, checkpoints, isMapReady, handleSelectSearchResult]);
 
   // -----------------------------------------------------------------------
   // REAL-TIME GPS TRACKING (navigator.geolocation.watchPosition)
@@ -568,7 +581,7 @@ export function FacilityGeofenceMap({
         pendingFocusTargetRef.current = null;
       }
     }
-  }, [checkpoints, activeFilterCategory, userLocation, childRadius, onCheckpointSelect]);
+  }, [checkpoints, activeFilterCategory, userLocation, childRadius, onCheckpointSelect, isMapReady]);
 
   // -----------------------------------------------------------------------
   // FOCUS ACTIONS (flyTo)
