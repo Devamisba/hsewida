@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { X, Save, ShieldAlert, AlertCircle, Clock, Calendar, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 
 interface AddInspectionModalProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
+  const [areaZone, setAreaZone] = useState("UMUM");
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [tipeItem, setTipeItem] = useState<"CONSUMABLE" | "KONDISI">("CONSUMABLE");
   
   // Specifications
@@ -64,6 +67,10 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
       const d = new Date();
       d.setFullYear(d.getFullYear() + 1);
       setExpiredAt(d.toISOString().slice(0, 10));
+      fetchActiveZoneNames().then((names) => {
+        setZoneOptions(names);
+        setAreaZone((prev) => (prev && names.includes(prev) ? prev : (names[0] || "UMUM")));
+      });
     }
   }, [isOpen, activeTab]);
 
@@ -109,6 +116,7 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
         name: name.trim() || undefined,
         category,
         location: location.trim(),
+        area_zone: areaZone,
         specifications,
         status: "Good",
         tipe_item: tipeItem,
@@ -270,16 +278,30 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
             </div>
           </div>
           
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Lokasi Penempatan Spesifik <span className="text-red-500">*</span></label>
-            <input 
-              required 
-              type="text" 
-              placeholder="Contoh: Area Produksi Gedung B Lt. 2 Koridor Timur" 
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none" 
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Lokasi Penempatan Spesifik <span className="text-red-500">*</span></label>
+              <input 
+                required 
+                type="text" 
+                placeholder="Contoh: Area Produksi Gedung B Lt. 2 Koridor Timur" 
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full p-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none" 
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Zona Kawasan</label>
+              <select
+                value={areaZone}
+                onChange={(e) => setAreaZone(e.target.value)}
+                className="w-full p-2.5 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary/20 outline-none"
+              >
+                {zoneOptions.map((z) => (
+                  <option key={z} value={z}>{z}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Specifications based on category */}

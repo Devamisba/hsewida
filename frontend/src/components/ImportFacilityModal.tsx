@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import { downloadFacilityExcelTemplate } from "@/utils/excelTemplate";
+import { fetchActiveZoneNames } from "@/utils/areaZones";
 
 interface ImportFacilityModalProps {
   isOpen: boolean;
@@ -79,7 +80,8 @@ export function ImportFacilityModal({ isOpen, onClose, onSuccess }: ImportFacili
     try {
       setLoading(true);
       setErrorMessage(null);
-      await downloadFacilityExcelTemplate();
+      const zoneNames = await fetchActiveZoneNames();
+      await downloadFacilityExcelTemplate("Template_Monitoring_Fasilitas_K3_Widatra.xlsx", zoneNames);
     } catch (err: any) {
       console.error("Gagal men-generate template Excel:", err);
       setErrorMessage(err.message || "Gagal mengunduh template Excel fasilitas K3");
@@ -153,6 +155,7 @@ export function ImportFacilityModal({ isOpen, onClose, onSuccess }: ImportFacili
       const merkIdx = findColIdx(["merk", "brand"]);
       const intIdx = findColIdx(["interval", "siklus", "jadwal"]);
 
+      const masterZones = await fetchActiveZoneNames();
       const parsed: ParsedFacilityRow[] = [];
 
       for (let i = headerRowIdx + 1; i < rows.length; i++) {
@@ -186,11 +189,19 @@ export function ImportFacilityModal({ isOpen, onClose, onSuccess }: ImportFacili
           normTipe = rawTipe;
         }
 
-        // Normalize Zone
+        // Normalize Zone (cocokkan ke Master Data Zona Kawasan terlebih dahulu)
         let normZone = "UMUM";
-        if (rawZone.includes("FACTORY 1") || rawZone === "F1") normZone = "FACTORY 1";
-        else if (rawZone.includes("FACTORY 2") || rawZone.includes("WORKSHOP") || rawZone === "F2") normZone = "FACTORY 2 & WORKSHOP";
-        else if (rawZone.includes("WARE") || rawZone.includes("GUDANG")) normZone = "WARE HOUSE";
+        if (masterZones.includes(rawZone)) {
+          normZone = rawZone;
+        } else if (rawZone.includes("FACTORY 1") || rawZone === "F1") {
+          normZone = "FACTORY 1";
+        } else if (rawZone.includes("FACTORY 2") || rawZone.includes("WORKSHOP") || rawZone === "F2") {
+          normZone = "FACTORY 2 & WORKSHOP";
+        } else if (rawZone === "GUDANG" || rawZone.includes("WARE")) {
+          normZone = "WARE HOUSE";
+        } else if (rawZone.includes("LAB")) {
+          normZone = "LAB QC";
+        }
 
         // Normalize Expired Date
         let expDateStr: string | undefined = undefined;

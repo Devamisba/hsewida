@@ -338,6 +338,32 @@ export const api = {
     });
   },
 
+  // 7b. Area Zones (Zona Kawasan)
+  getAreaZones: async (params?: { active_only?: boolean }) => {
+    const query = params?.active_only ? '?active_only=1' : '';
+    return apiRequest(`/master/area-zones${query}`);
+  },
+
+  createAreaZone: async (payload: { name: string; description?: string; is_active?: boolean }) => {
+    return apiRequest('/master/area-zones', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAreaZone: async (id: number | string, payload: { name?: string; description?: string; is_active?: boolean }) => {
+    return apiRequest(`/master/area-zones/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteAreaZone: async (id: number | string) => {
+    return apiRequest(`/master/area-zones/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   // 8. Vendors
   getVendors: async () => {
     return apiRequest('/vendors');

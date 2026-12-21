@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 
 interface RefillQueueModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
   } | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedZone, setSelectedZone] = useState<string>("ALL");
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
 
   const fetchRefillData = async () => {
     setLoading(true);
@@ -44,6 +46,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
   useEffect(() => {
     if (isOpen) {
       fetchRefillData();
+      fetchActiveZoneNames().then(setZoneOptions);
     }
   }, [isOpen]);
 
@@ -159,7 +162,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                   <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
                     <Filter size={12} /> Zona:
                   </span>
-                  {["ALL", "UMUM", "FACTORY 1", "FACTORY 2 & WORKSHOP", "WARE HOUSE"].map((z) => (
+                  {["ALL", ...zoneOptions].map((z) => (
                     <button
                       key={z}
                       type="button"

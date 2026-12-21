@@ -43,6 +43,7 @@ import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModa
 import { ImportFacilityModal } from "@/components/ImportFacilityModal";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { api, SafetyFacility, AlertsSummary } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -126,6 +127,7 @@ export default function MonitoringHSEPage() {
 
   // Data state
   const [facilities, setFacilities] = useState<SafetyFacility[]>([]);
+  const [areaZones, setAreaZones] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [alertsSummary, setAlertsSummary] = useState<AlertsSummary | null>(null);
   const [refillCount, setRefillCount] = useState<number>(0);
   const [spiData, setSpiData] = useState<any>(null);
@@ -173,6 +175,8 @@ export default function MonitoringHSEPage() {
           }
         })
         .catch(err => console.error("Failed to sync geofence settings:", err));
+
+      fetchActiveZoneNames().then(setAreaZones);
 
       if (activeTab === "spi") {
         const res = await api.getSpiMetrics();
@@ -664,6 +668,7 @@ export default function MonitoringHSEPage() {
                   <FacilityDataTable 
                     category={activeTab}
                     facilities={facilities}
+                    areaZones={areaZones}
                     statusFilter={statusFilter}
                     onStatusFilterChange={setStatusFilter}
                     zoneFilter={zoneFilter}
@@ -847,6 +852,7 @@ export default function MonitoringHSEPage() {
 interface FacilityDataTableProps {
   category: string;
   facilities: SafetyFacility[];
+  areaZones?: string[];
   statusFilter: string | null;
   onStatusFilterChange: (s: string | null) => void;
   zoneFilter?: string;
@@ -862,6 +868,7 @@ interface FacilityDataTableProps {
 function FacilityDataTable({
   category,
   facilities,
+  areaZones = DEFAULT_AREA_ZONES,
   statusFilter,
   onStatusFilterChange,
   zoneFilter = "ALL",
@@ -892,19 +899,25 @@ function FacilityDataTable({
   const uncheckedThisMonth = Math.max(0, totalUnits - checkedThisMonth);
   const monthlyProgress = totalUnits > 0 ? Math.round((checkedThisMonth / totalUnits) * 100) : 0;
 
-  // Zone Breakdown for APAR
-  const zoneCounts = useMemo(() => {
-    let all = 0, umum = 0, f1 = 0, f2 = 0, wh = 0;
+  // Zone Breakdown across Master Data Zona Kawasan
+  const zoneOptions = useMemo(() => {
+    const keys = [...areaZones];
     facilities.forEach((f) => {
-      all++;
-      const z = (f.area_zone || "").toUpperCase();
-      if (z.includes("UMUM")) umum++;
-      else if (z.includes("FACTORY 1")) f1++;
-      else if (z.includes("FACTORY 2")) f2++;
-      else if (z.includes("WARE HOUSE") || z.includes("WAREHOUSE")) wh++;
+      const z = String(f.area_zone || "").trim().toUpperCase();
+      if (z && !keys.includes(z)) keys.push(z);
     });
-    return { all, umum, f1, f2, wh };
-  }, [facilities]);
+    return keys;
+  }, [areaZones, facilities]);
+
+  const zoneCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: facilities.length };
+    zoneOptions.forEach((z) => { counts[z] = 0; });
+    facilities.forEach((f) => {
+      const z = String(f.area_zone || "").trim().toUpperCase();
+      if (z) counts[z] = (counts[z] || 0) + 1;
+    });
+    return counts;
+  }, [facilities, zoneOptions]);
 
   const getStatusLabel = (status: string) => {
     switch (status) {
@@ -934,13 +947,10 @@ function FacilityDataTable({
       return false;
     }
 
-    // Zone filter for APAR
-    if (category === "apar" && zoneFilter && zoneFilter !== "ALL") {
-      const z = (f.area_zone || "").toUpperCase();
-      if (zoneFilter === "UMUM" && !z.includes("UMUM")) return false;
-      if (zoneFilter === "FACTORY 1" && !z.includes("FACTORY 1")) return false;
-      if (zoneFilter === "FACTORY 2 & WORKSHOP" && !z.includes("FACTORY 2")) return false;
-      if (zoneFilter === "WARE HOUSE" && !z.includes("WARE HOUSE") && !z.includes("WAREHOUSE")) return false;
+    // Zone filter for Semua Unit & APAR
+    if ((category === "apar" || category === "all") && zoneFilter && zoneFilter !== "ALL") {
+      const z = String(f.area_zone || "").trim().toUpperCase();
+      if (z !== zoneFilter.toUpperCase()) return false;
     }
 
     // Status filter from summary cards
@@ -1227,11 +1237,11 @@ function FacilityDataTable({
               {category === "all" ? "Zona:" : "Zona APAR:"}
             </span>
             {[
-              { id: "ALL", label: `Semua Area (${zoneCounts.all})` },
-              { id: "UMUM", label: `Umum (${zoneCounts.umum})` },
-              { id: "FACTORY 1", label: `Factory 1 (${zoneCounts.f1})` },
-              { id: "FACTORY 2 & WORKSHOP", label: `Factory 2 & Workshop (${zoneCounts.f2})` },
-              { id: "WARE HOUSE", label: `Warehouse (${zoneCounts.wh})` },
+              { id: "ALL", label: `Semua Area (${zoneCounts.ALL || 0})` },
+              ...zoneOptions.map((zName) => ({
+                id: zName,
+                label: `${zName} (${zoneCounts[zName] || 0})`,
+              })),
             ].map((z) => (
               <button
                 key={z.id}

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, Printer, ShieldCheck, MapPin, QrCode, AlertCircle, Layers } from "lucide-react";
 import { QRCodeSVG } from "./QRCodeSVG";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 
 interface FacilityQrStickerModalProps {
   isOpen: boolean;
@@ -24,6 +25,13 @@ const formatStickerDate = (dateStr?: string | null) => {
 export function FacilityQrStickerModal({ isOpen, onClose, facility, allFacilities }: FacilityQrStickerModalProps) {
   const [printMode, setPrintMode] = useState<"single" | "bulk">("single");
   const [bulkZone, setBulkZone] = useState<string>("ALL");
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchActiveZoneNames().then(setZoneOptions);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -225,9 +233,9 @@ export function FacilityQrStickerModal({ isOpen, onClose, facility, allFacilitie
             </div>
 
             {printMode === "bulk" && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="font-semibold text-slate-500">Pilih Zona:</span>
-                {["ALL", "UMUM", "FACTORY 1", "FACTORY 2 & WORKSHOP", "WARE HOUSE"].map((z) => (
+                {["ALL", ...zoneOptions].map((z) => (
                   <button
                     key={z}
                     type="button"

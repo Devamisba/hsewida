@@ -23,6 +23,7 @@ import {
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { exportInspectionsToExcel } from "@/utils/exportInspectionExcel";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { parseLocalDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -130,11 +131,8 @@ export function InspectionDataTable({
   });
   const [zoneCounts, setZoneCounts] = useState<Record<string, number>>({
     ALL: 0,
-    UMUM: 0,
-    "FACTORY 1": 0,
-    "FACTORY 2 & WORKSHOP": 0,
-    "WARE HOUSE": 0,
   });
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
 
   // Filters
   const defaultMonth = getCurrentLocalMonth();
@@ -239,6 +237,10 @@ export function InspectionDataTable({
   useEffect(() => {
     fetchInspections();
   }, [fetchInspections]);
+
+  useEffect(() => {
+    fetchActiveZoneNames().then(setZoneOptions);
+  }, []);
 
   const handleToggleFacilityActive = async (row: any) => {
     const facilityId = row.facility_id || row.facility?.id;
@@ -355,12 +357,18 @@ export function InspectionDataTable({
     }
   };
 
+  const dynamicZoneKeys = Array.from(
+    new Set([
+      ...zoneOptions,
+      ...Object.keys(zoneCounts).filter((k) => k !== "ALL" && (zoneCounts[k] || 0) > 0),
+    ])
+  );
   const zones = [
     { id: "ALL", label: `Semua Zona (${zoneCounts.ALL || 0})` },
-    { id: "UMUM", label: `Umum (${zoneCounts.UMUM || 0})` },
-    { id: "FACTORY 1", label: `Factory 1 (${zoneCounts["FACTORY 1"] || 0})` },
-    { id: "FACTORY 2 & WORKSHOP", label: `Factory 2 (${zoneCounts["FACTORY 2 & WORKSHOP"] || 0})` },
-    { id: "WARE HOUSE", label: `Warehouse (${zoneCounts["WARE HOUSE"] || 0})` },
+    ...dynamicZoneKeys.map((zName) => ({
+      id: zName,
+      label: `${zName} (${zoneCounts[zName] || 0})`,
+    })),
   ];
 
   // Export to Excel Handler

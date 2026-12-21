@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\AreaZone;
 use App\Models\Location;
 use App\Models\PermitTypeOption;
 use App\Models\PpeOption;
+use App\Models\SafetyFacility;
 use App\Models\Vendor;
 use App\Models\SafetyOfficer;
 use App\Models\SystemSetting;
+use Illuminate\Support\Facades\DB;
 
 class MasterDataController extends Controller
 {
@@ -50,6 +53,111 @@ class MasterDataController extends Controller
         $loc = Location::findOrFail($id);
         $loc->delete();
         return response()->json(['success' => true, 'message' => 'Lokasi berhasil dihapus.']);
+    }
+
+    // --- AREA ZONES (ZONA KAWASAN) ---
+    public function getAreaZones(Request $request)
+    {
+        $query = AreaZone::query();
+        if ($request->boolean('active_only', false)) {
+            $query->where('is_active', true);
+        }
+        return response()->json([
+            'success' => true,
+            'data' => $query->orderBy('id')->get(),
+        ]);
+    }
+
+    public function storeAreaZone(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:255',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $normalizedName = strtoupper(trim($validated['name']));
+        if (AreaZone::whereRaw('UPPER(name) = ?', [$normalizedName])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Zona kawasan \"{$normalizedName}\" sudah terdaftar.",
+            ], 422);
+        }
+
+        $zone = AreaZone::create([
+            'name' => $normalizedName,
+            'description' => isset($validated['description']) && trim($validated['description']) !== ''
+                ? trim($validated['description'])
+                : null,
+            'is_active' => $validated['is_active'] ?? true,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Zona kawasan \"{$zone->name}\" berhasil ditambahkan.",
+            'data' => $zone,
+        ], 201);
+    }
+
+    public function updateAreaZone(Request $request, $id)
+    {
+        $zone = AreaZone::findOrFail($id);
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:100',
+            'description' => 'nullable|string|max:255',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $oldName = $zone->name;
+        $newName = isset($validated['name']) ? strtoupper(trim($validated['name'])) : $oldName;
+
+        if ($newName !== $oldName && AreaZone::where('id', '!=', $zone->id)->whereRaw('UPPER(name) = ?', [$newName])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Zona kawasan \"{$newName}\" sudah terdaftar.",
+            ], 422);
+        }
+
+        DB::transaction(function () use ($zone, $validated, $oldName, $newName) {
+            $zone->name = $newName;
+            if (array_key_exists('description', $validated)) {
+                $zone->description = filled($validated['description']) ? trim($validated['description']) : null;
+            }
+            if (array_key_exists('is_active', $validated)) {
+                $zone->is_active = (bool) $validated['is_active'];
+            }
+            $zone->save();
+
+            // Sinkronkan nama zona pada fasilitas K3 yang sudah terdaftar
+            if ($newName !== $oldName) {
+                SafetyFacility::where('area_zone', $oldName)->update(['area_zone' => $newName]);
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Zona kawasan \"{$zone->name}\" berhasil diperbarui.",
+            'data' => $zone,
+        ]);
+    }
+
+    public function deleteAreaZone($id)
+    {
+        $zone = AreaZone::findOrFail($id);
+        $usageCount = SafetyFacility::where('area_zone', $zone->name)->count();
+
+        if ($usageCount > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "Zona \"{$zone->name}\" masih digunakan oleh {$usageCount} unit fasilitas K3. Pindahkan unit terlebih dahulu atau ubah status zona menjadi Non-aktif.",
+            ], 422);
+        }
+
+        $zone->delete();
+        return response()->json([
+            'success' => true,
+            'message' => "Zona kawasan \"{$zone->name}\" berhasil dihapus.",
+        ]);
     }
 
     // --- PERMIT TYPES ---

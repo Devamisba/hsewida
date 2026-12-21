@@ -5,7 +5,7 @@ import ExcelJS from "exceljs";
  * dengan desain profesional, corporate color palette, header banner, zebra striping,
  * auto cell formatting, dan Excel Dropdown Validation (Kategori, Tipe, Zona).
  */
-export async function generateFacilityExcelTemplate(): Promise<Blob> {
+export async function generateFacilityExcelTemplate(zoneNames?: string[]): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "PT Widatra Bhakti - Tim K3 / HSE";
   wb.lastModifiedBy = "PT Widatra Bhakti - Tim K3 / HSE";
@@ -311,13 +311,17 @@ export async function generateFacilityExcelTemplate(): Promise<Blob> {
     };
 
     // Dropdown Zona Area (Kolom F)
+    const activeZones = zoneNames && zoneNames.length > 0
+      ? zoneNames
+      : ["UMUM", "FACTORY 1", "FACTORY 2 & WORKSHOP", "WARE HOUSE", "LAB QC"];
+    const zoneListStr = activeZones.join(",");
     wsData.getCell(`F${r}`).dataValidation = {
       type: "list",
       allowBlank: true,
-      formulae: ['"UMUM,FACTORY 1,FACTORY 2 & WORKSHOP,WARE HOUSE"'],
+      formulae: [`"${zoneListStr}"`],
       showErrorMessage: true,
       errorTitle: "Zona Tidak Valid",
-      error: "Pilih salah satu: UMUM, FACTORY 1, FACTORY 2 & WORKSHOP, WARE HOUSE",
+      error: `Pilih salah satu: ${activeZones.join(", ")}`,
     };
   }
 
@@ -498,8 +502,11 @@ export async function generateFacilityExcelTemplate(): Promise<Blob> {
 /**
  * Trigger download file Template_Monitoring_Fasilitas_K3_Widatra.xlsx di browser
  */
-export async function downloadFacilityExcelTemplate(filename = "Template_Monitoring_Fasilitas_K3_Widatra.xlsx"): Promise<void> {
-  const blob = await generateFacilityExcelTemplate();
+export async function downloadFacilityExcelTemplate(
+  filename = "Template_Monitoring_Fasilitas_K3_Widatra.xlsx",
+  zoneNames?: string[]
+): Promise<void> {
+  const blob = await generateFacilityExcelTemplate(zoneNames);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

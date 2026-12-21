@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { SafetyFacility, api } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { QRCodeSVG } from "./QRCodeSVG";
 import { getFacilityCoordinates } from "@/utils/facilityCoordinates";
@@ -248,6 +249,7 @@ export function FacilityDetailActionModal({
   const [editLat, setEditLat] = useState<string>("");
   const [editLng, setEditLng] = useState<string>("");
   const [editZone, setEditZone] = useState<string>("UMUM");
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [isSavingCoords, setIsSavingCoords] = useState<boolean>(false);
   const [coordSuccessMsg, setCoordSuccessMsg] = useState<string>("");
   const [coordErrorMsg, setCoordErrorMsg] = useState<string>("");
@@ -261,6 +263,7 @@ export function FacilityDetailActionModal({
       setEditZone(facility.area_zone || "FACTORY 1");
       setCoordSuccessMsg("");
       setCoordErrorMsg("");
+      fetchActiveZoneNames().then(setZoneOptions);
     }
   }, [facility, isOpen]);
 
@@ -619,11 +622,9 @@ export function FacilityDetailActionModal({
                       onChange={(e) => setEditZone(e.target.value)}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:ring-1 focus:ring-emerald-500 outline-none"
                     >
-                      <option value="UMUM">UMUM</option>
-                      <option value="FACTORY 1">FACTORY 1</option>
-                      <option value="FACTORY 2 & WORKSHOP">FACTORY 2 & WORKSHOP</option>
-                      <option value="WARE HOUSE">WARE HOUSE</option>
-                      <option value="LAB QC">LAB QC</option>
+                      {mergeZoneOptions(zoneOptions, editZone).map((z) => (
+                        <option key={z} value={z}>{z}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

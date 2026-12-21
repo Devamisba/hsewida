@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SafetyFacility, api } from "@/services/api";
+import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
 
 interface EditFacilityModalProps {
   isOpen: boolean;
@@ -63,6 +64,7 @@ export function EditFacilityModal({
 
   // Locations list for autocomplete / select
   const [availableLocations, setAvailableLocations] = useState<any[]>([]);
+  const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
 
   useEffect(() => {
     if (isOpen) {
@@ -71,6 +73,7 @@ export function EditFacilityModal({
           setAvailableLocations(res.data);
         }
       }).catch(() => {});
+      fetchActiveZoneNames().then(setZoneOptions);
     }
   }, [isOpen]);
 
@@ -372,11 +375,13 @@ export function EditFacilityModal({
                 onChange={(e) => setAreaZone(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none bg-white"
               >
-                <option value="UMUM">UMUM</option>
-                <option value="FACTORY 1">FACTORY 1</option>
-                <option value="FACTORY 2 & WORKSHOP">FACTORY 2 & WORKSHOP</option>
-                <option value="WARE HOUSE">WARE HOUSE</option>
-                <option value="LAB QC">LAB QC</option>
+                {mergeZoneOptions(zoneOptions, areaZone).map((z) => (
+                  <option key={z} value={z}>{z}</option>
+                ))}
+
+
+
+
               </select>
             </div>
           </div>

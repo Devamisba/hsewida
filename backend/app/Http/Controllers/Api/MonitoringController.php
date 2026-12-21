@@ -12,6 +12,7 @@ use App\Models\FacilityInspection;
 use App\Models\FacilityAlert;
 use App\Models\InspectionCapa;
 use App\Models\WorkPermit;
+use App\Models\AreaZone;
 use App\Models\Location;
 use App\Services\WorkPermitService;
 use Carbon\Carbon;
@@ -429,11 +430,16 @@ class MonitoringController extends Controller
 
         $zoneCounts = [
             'ALL' => (clone $zoneBase)->count(),
-            'UMUM' => (clone $zoneBase)->where('area_zone', 'UMUM')->count(),
-            'FACTORY 1' => (clone $zoneBase)->where('area_zone', 'FACTORY 1')->count(),
-            'FACTORY 2 & WORKSHOP' => (clone $zoneBase)->where('area_zone', 'FACTORY 2 & WORKSHOP')->count(),
-            'WARE HOUSE' => (clone $zoneBase)->where('area_zone', 'WARE HOUSE')->count(),
         ];
+        $groupedZoneCounts = (clone $zoneBase)
+            ->selectRaw('UPPER(COALESCE(area_zone, "")) as zone_key, COUNT(*) as total')
+            ->groupBy('zone_key')
+            ->pluck('total', 'zone_key');
+        foreach ($groupedZoneCounts as $zKey => $zTotal) {
+            if ($zKey !== '') {
+                $zoneCounts[$zKey] = (int) $zTotal;
+            }
+        }
 
         // Category counts (Fleet wide)
         $categoryCounts = [
@@ -609,6 +615,7 @@ class MonitoringController extends Controller
             'category' => 'required|in:apar,hydrant,emergency_door,p3k,safety_mirror,assembly_point',
             'tipe_item' => 'required|in:CONSUMABLE,KONDISI',
             'location' => 'required',
+            'area_zone' => 'nullable|string|max:100',
             'specifications' => 'nullable|array',
             // Consumable specific
             'expired_at' => 'required_if:tipe_item,CONSUMABLE|nullable|date',
@@ -634,6 +641,7 @@ class MonitoringController extends Controller
         }
 
         $namaItem = $validated['nama_item'] ?? ($validated['name'] ?? ($prefix . ' - ' . $validated['code']));
+        $areaZone = strtoupper(trim($validated['area_zone'] ?? 'UMUM')) ?: 'UMUM';
 
         $facility = SafetyFacility::create([
             'code' => $validated['code'],
@@ -643,6 +651,7 @@ class MonitoringController extends Controller
             'qr_code_id' => $qrCodeId,
             'tanggal_daftar' => now()->toDateString(),
             'location_id' => $locationId,
+            'area_zone' => $areaZone,
             'specifications' => $validated['specifications'] ?? null,
             'status' => 'Good',
             'status_aktif' => true,
@@ -684,6 +693,14 @@ class MonitoringController extends Controller
         ]);
 
         $facilitiesData = $request->input('facilities');
+        $validZones = AreaZone::pluck('name')
+            ->map(fn ($name) => strtoupper(trim((string) $name)))
+            ->filter()
+            ->values()
+            ->toArray();
+        if (empty($validZones)) {
+            $validZones = ['UMUM', 'FACTORY 1', 'FACTORY 2 & WORKSHOP', 'WARE HOUSE', 'LAB QC'];
+        }
         $importedCount = 0;
         $updatedCount = 0;
         $errors = [];
@@ -734,10 +751,9 @@ class MonitoringController extends Controller
                     $locationId = $loc->id;
                 }
 
-                // Area Zone
+                // Area Zone (mengacu pada Master Data Zona Kawasan)
                 $rawZone = strtoupper(trim($row['area_zone'] ?? ($row['zone'] ?? 'UMUM')));
-                $validZones = ['UMUM', 'FACTORY 1', 'FACTORY 2 & WORKSHOP', 'WARE HOUSE'];
-                $areaZone = in_array($rawZone, $validZones) ? $rawZone : 'UMUM';
+                $areaZone = in_array($rawZone, $validZones, true) ? $rawZone : 'UMUM';
 
                 // Name / Nama Item
                 $namaItem = trim($row['nama_item'] ?? ($row['name'] ?? ''));
