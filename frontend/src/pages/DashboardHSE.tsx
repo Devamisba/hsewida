@@ -509,7 +509,7 @@ export default function DashboardHSEPage() {
                           className="w-full flex items-center justify-between p-2.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold text-xs transition-colors cursor-pointer"
                         >
                           <span className="flex items-center gap-1.5">
-                            <Flame size={14} className="text-amber-600" /> Antrean Refill APAR
+                            <Flame size={14} className="text-red-600" /> Antrean Refill APAR
                           </span>
                           <ArrowRight size={14} />
                         </button>

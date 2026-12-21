@@ -403,7 +403,7 @@ export default function MonitoringHSEPage() {
               <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
+                    <div className="p-2 rounded-lg bg-red-50 text-red-600">
                       <Flame size={20} />
                     </div>
                     <div>
