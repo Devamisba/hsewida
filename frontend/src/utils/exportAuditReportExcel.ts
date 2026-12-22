@@ -293,11 +293,17 @@ async function loadPublicImageBuffer(path: string): Promise<ArrayBuffer | null> 
   }
 }
 
-const THIN_BORDER: Partial<ExcelJS.Borders> = {
-  top: { style: "thin", color: { argb: "FF334155" } },
-  left: { style: "thin", color: { argb: "FF334155" } },
-  bottom: { style: "thin", color: { argb: "FF334155" } },
-  right: { style: "thin", color: { argb: "FF334155" } },
+const BLACK_THIN: Partial<ExcelJS.Borders> = {
+  top: { style: "thin", color: { argb: "FF000000" } },
+  left: { style: "thin", color: { argb: "FF000000" } },
+  bottom: { style: "thin", color: { argb: "FF000000" } },
+  right: { style: "thin", color: { argb: "FF000000" } },
+};
+
+const WHITE_FILL: ExcelJS.Fill = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFFFFFFF" },
 };
 
 function styleCellRange(
@@ -316,6 +322,28 @@ function styleCellRange(
       if (style.fill) cell.fill = style.fill;
       if (style.border) cell.border = style.border;
     }
+  }
+}
+
+function applyOuterBoxBorder(
+  ws: ExcelJS.Worksheet,
+  startCol: number,
+  endCol: number,
+  startRow: number,
+  endRow: number
+) {
+  const thickBlack: ExcelJS.Border = { style: "medium", color: { argb: "FF000000" } };
+  for (let c = startCol; c <= endCol; c++) {
+    const topCell = ws.getRow(startRow).getCell(c);
+    topCell.border = { ...topCell.border, top: thickBlack };
+    const bottomCell = ws.getRow(endRow).getCell(c);
+    bottomCell.border = { ...bottomCell.border, bottom: thickBlack };
+  }
+  for (let r = startRow; r <= endRow; r++) {
+    const leftCell = ws.getRow(r).getCell(startCol);
+    leftCell.border = { ...leftCell.border, left: thickBlack };
+    const rightCell = ws.getRow(r).getCell(endCol);
+    rightCell.border = { ...rightCell.border, right: thickBlack };
   }
 }
 
@@ -348,7 +376,7 @@ export async function buildAuditReportWorkbook(
   if (!options.skipImages && typeof fetch === "function") {
     const [widatraBuf, k3Buf] = await Promise.all([
       loadPublicImageBuffer("/logo-widatra.png"),
-      loadPublicImageBuffer("/k3-logo.png"),
+      loadPublicImageBuffer("/k3-logo-symbol.png"),
     ]);
     if (widatraBuf) {
       widatraImgId = wb.addImage({ buffer: widatraBuf, extension: "png" });
@@ -371,71 +399,92 @@ export async function buildAuditReportWorkbook(
       },
     });
 
-    // 9-column form layout inside B..J (with col A left padding)
+    // 9-column framed form layout inside B..J (with col A left margin)
     ws.columns = [
-      { width: 3 },  // A: margin
-      { width: 4 },  // B: title overhang left
-      { width: 22 }, // C: checkbox label 1 / summary label / sig 1 left
-      { width: 8 },  // D: checkbox box 1 / summary label / sig 1 right
-      { width: 22 }, // E: checkbox label 2 / summary label / sig 2 left
-      { width: 8 },  // F: checkbox box 2 / summary label / sig 2 right
-      { width: 4 },  // G: separator ':'
-      { width: 12 }, // H: Tahun/Periode/Tanggal label / sig 3 left
-      { width: 16 }, // I: Tahun/Periode/Tanggal value / sig 3 right
-      { width: 4 },  // J: title overhang right
+      { width: 3 },  // A: outside left margin
+      { width: 3 },  // B: inner left padding inside outer frame
+      { width: 15 }, // C: logo left / category label 1 / summary label / sig 1 left
+      { width: 8 },  // D: checkbox box 1 / PT Widatra text / sig 1 right
+      { width: 18 }, // E: category label 2 / PT Widatra text / sig 2 left
+      { width: 7 },  // F: checkbox box 2 / PT Widatra text / sig 2 right
+      { width: 4 },  // G: separator ':' / K3 logo left
+      { width: 12 }, // H: Tahun/Periode/Tanggal label / HSE text
+      { width: 16 }, // I: Tahun/Periode/Tanggal value / HSE text / sig 3 right
+      { width: 3 },  // J: inner right padding inside outer frame
     ];
 
-    // Rows 2..6: Corporate & K3 Logos
-    for (let r = 2; r <= 6; r++) {
-      ws.getRow(r).height = 18;
+    ws.getRow(1).height = 10;
+
+    // Row 2: Top padding inside thick outer border
+    ws.getRow(2).height = 10;
+
+    // Rows 3..6: Corporate Logo (left) & HSE Logo (right)
+    for (let r = 3; r <= 6; r++) {
+      ws.getRow(r).height = 17;
     }
+
     if (widatraImgId !== null) {
       ws.addImage(widatraImgId, {
-        tl: { col: 2.15, row: 1.2 }, // Inside C2:F6
-        ext: { width: 92, height: 82 },
+        tl: { col: 2.1, row: 2.1 }, // Inside C3:C6
+        ext: { width: 68, height: 61 },
         editAs: "oneCell",
       });
-    } else {
-      ws.mergeCells("C2:F6");
-      const c = ws.getCell("C2");
-      c.value = "PT WIDATRA BHAKTI";
-      c.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FF1E3A8A" } };
-      c.alignment = { vertical: "middle", horizontal: "left" };
     }
+    ws.mergeCells("D3:F6");
+    const cWidatraText = ws.getCell("D3");
+    cWidatraText.value = {
+      richText: [
+        {
+          text: "PT WIDATRA BHAKTI\n",
+          font: { name: "Calibri", size: 12.5, bold: true, color: { argb: "FF1D4ED8" } },
+        },
+        {
+          text: "Partner in Health And Hope",
+          font: { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF1E293B" } },
+        },
+      ],
+    };
+    cWidatraText.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
 
     if (k3ImgId !== null) {
       ws.addImage(k3ImgId, {
-        tl: { col: 7.3, row: 1.2 }, // Inside H2:J6
-        ext: { width: 82, height: 82 },
+        tl: { col: 6.15, row: 2.15 }, // Inside G3:H6
+        ext: { width: 58, height: 55 },
         editAs: "oneCell",
       });
-    } else {
-      ws.mergeCells("G2:I6");
-      const c = ws.getCell("G2");
-      c.value = "K3 / SAFETY FIRST";
-      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF047857" } };
-      c.alignment = { vertical: "middle", horizontal: "right" };
     }
+    ws.mergeCells("H3:I6");
+    const cK3Text = ws.getCell("H3");
+    cK3Text.value = {
+      richText: [
+        {
+          text: "HSE\n",
+          font: { name: "Calibri", size: 16, bold: true, color: { argb: "FF047857" } },
+        },
+        {
+          text: "Health Safety\nEnvironment",
+          font: { name: "Calibri", size: 8.5, bold: true, color: { argb: "FF0F172A" } },
+        },
+      ],
+    };
+    cK3Text.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
 
-    // Row 7: Main Document Title
-    ws.mergeCells("B7:J7");
-    const titleCell = ws.getCell("B7");
+    // Row 7: Main Document Title (C7:I7 keeps B and J unmerged for crisp outer box borders)
+    ws.mergeCells("C7:I7");
+    const titleCell = ws.getCell("C7");
     titleCell.value = "LAPORAN MONITORING ALAT KESELAMATAN KERJA";
-    titleCell.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FF0F172A" } };
+    titleCell.font = { name: "Times New Roman", size: 13.5, bold: true, color: { argb: "FF000000" } };
     titleCell.alignment = { vertical: "middle", horizontal: "center" };
-    ws.getRow(7).height = 26;
-    styleCellRange(ws, 2, 10, 7, 7, {
-      border: { bottom: { style: "medium", color: { argb: "FF0F172A" } } },
-    });
+    ws.getRow(7).height = 24;
 
-    // Row 8: Zona Scope note
-    ws.mergeCells("B8:J8");
-    const zoneSubCell = ws.getCell("B8");
-    zoneSubCell.value = `PT Widatra Bhakti  •  Zona Kawasan: ${zoneDisplay}`;
-    zoneSubCell.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF475569" } };
+    // Row 8: Zona scope note (clean small subtitle inside box)
+    ws.mergeCells("C8:I8");
+    const zoneSubCell = ws.getCell("C8");
+    zoneSubCell.value = `Zona Kawasan: ${zoneDisplay}`;
+    zoneSubCell.font = { name: "Calibri", size: 9, italic: true, color: { argb: "FF475569" } };
     zoneSubCell.alignment = { vertical: "middle", horizontal: "center" };
-    ws.getRow(8).height = 18;
-    ws.getRow(9).height = 10;
+    ws.getRow(8).height = 15;
+    ws.getRow(9).height = 8;
 
     // Rows 10..12: Checkbox Grid (6 categories) + Tahun/Periode/Tanggal
     const leftChecks: [AuditCategoryKey, string][] = [
@@ -463,84 +512,80 @@ export async function buildAuditReportWorkbook(
 
       const cLeftLabel = ws.getCell(`C${rNum}`);
       cLeftLabel.value = lLabel;
-      cLeftLabel.font = { name: "Calibri", size: 10.5, bold: lKey === cfg.key };
-      cLeftLabel.alignment = { vertical: "middle", horizontal: "left" };
+      cLeftLabel.font = { name: "Calibri", size: 10, bold: lKey === cfg.key, color: { argb: "FF000000" } };
+      cLeftLabel.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
 
       const cLeftBox = ws.getCell(`D${rNum}`);
       cLeftBox.value = lKey === cfg.key ? "☑" : "☐";
-      cLeftBox.font = { name: "Segoe UI Symbol", size: 12, bold: lKey === cfg.key };
+      cLeftBox.font = { name: "Segoe UI Symbol", size: 11, color: { argb: "FF000000" } };
       cLeftBox.alignment = { vertical: "middle", horizontal: "center" };
 
       const cRightLabel = ws.getCell(`E${rNum}`);
       cRightLabel.value = rLabel;
-      cRightLabel.font = { name: "Calibri", size: 10.5, bold: rKey === cfg.key };
-      cRightLabel.alignment = { vertical: "middle", horizontal: "left" };
+      cRightLabel.font = { name: "Calibri", size: 10, bold: rKey === cfg.key, color: { argb: "FF000000" } };
+      cRightLabel.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
 
       const cRightBox = ws.getCell(`F${rNum}`);
       cRightBox.value = rKey === cfg.key ? "☑" : "☐";
-      cRightBox.font = { name: "Segoe UI Symbol", size: 12, bold: rKey === cfg.key };
+      cRightBox.font = { name: "Segoe UI Symbol", size: 11, color: { argb: "FF000000" } };
       cRightBox.alignment = { vertical: "middle", horizontal: "center" };
 
       const cMetaLabel = ws.getCell(`H${rNum}`);
       cMetaLabel.value = pLabel;
-      cMetaLabel.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
-      cMetaLabel.alignment = { vertical: "middle", horizontal: "left" };
-      cMetaLabel.border = THIN_BORDER;
-      cMetaLabel.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+      cMetaLabel.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
+      cMetaLabel.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+      cMetaLabel.border = BLACK_THIN;
 
       const cMetaVal = ws.getCell(`I${rNum}`);
       cMetaVal.value = pVal;
-      cMetaVal.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
+      cMetaVal.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
       cMetaVal.alignment = { vertical: "middle", horizontal: "center" };
-      cMetaVal.border = THIN_BORDER;
+      cMetaVal.border = BLACK_THIN;
     }
 
-    styleCellRange(ws, 3, 6, 10, 12, { border: THIN_BORDER });
+    styleCellRange(ws, 3, 6, 10, 12, { border: BLACK_THIN });
     ws.getRow(13).height = 10;
 
     // Calculate stats
     const stats = buildCategoryAuditStats(items, cfg);
 
-    // Helper for summary rows (Label C:F | ':' G | Value H:I)
-    const writeSummaryRow = (rowNum: number, label: string, value: number, highlightFill?: string) => {
-      ws.getRow(rowNum).height = 21;
+    // Helper for clean white-background bordered summary rows (Label C:F | ':' G | Value H:I)
+    const writeSummaryRow = (rowNum: number, label: string, value: number) => {
+      ws.getRow(rowNum).height = 20;
       ws.mergeCells(`C${rowNum}:F${rowNum}`);
       ws.mergeCells(`H${rowNum}:I${rowNum}`);
 
       const cLbl = ws.getCell(`C${rowNum}`);
       cLbl.value = label;
-      cLbl.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF1E293B" } };
+      cLbl.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
       cLbl.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
 
       const cColon = ws.getCell(`G${rowNum}`);
       cColon.value = ":";
-      cColon.font = { name: "Calibri", size: 10.5, bold: true };
+      cColon.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
       cColon.alignment = { vertical: "middle", horizontal: "center" };
 
       const cVal = ws.getCell(`H${rowNum}`);
       cVal.value = value;
-      cVal.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      cVal.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF000000" } };
       cVal.alignment = { vertical: "middle", horizontal: "center" };
 
-      const fillObj = highlightFill
-        ? { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: highlightFill } }
-        : undefined;
-      styleCellRange(ws, 3, 9, rowNum, rowNum, { border: THIN_BORDER, fill: fillObj });
+      styleCellRange(ws, 3, 9, rowNum, rowNum, { border: BLACK_THIN });
     };
 
     // Rows 14..15: Inspection progress
-    writeSummaryRow(14, "Sudah diperiksa", stats.checked, "FFF0FDF4");
-    writeSummaryRow(15, "Belum diperiksa", stats.unchecked, stats.unchecked > 0 ? "FFFFFBEB" : "FFFFFFFF");
+    writeSummaryRow(14, "Sudah diperiksa", stats.checked);
+    writeSummaryRow(15, "Belum diperiksa", stats.unchecked);
 
     ws.getRow(16).height = 10;
 
     // Rows 17..19/20: Condition metrics
     let curRow = 17;
-    writeSummaryRow(curRow++, cfg.totalLabel, stats.total, "FFF8FAFC");
-    writeSummaryRow(curRow++, cfg.goodLabel, stats.good, "FFF0FDF4");
-    writeSummaryRow(curRow++, cfg.badLabel, stats.bad, stats.bad > 0 ? "FFFEF2F2" : "FFFFFFFF");
+    writeSummaryRow(curRow++, cfg.totalLabel, stats.total);
+    writeSummaryRow(curRow++, cfg.goodLabel, stats.good);
+    writeSummaryRow(curRow++, cfg.badLabel, stats.bad);
     if (cfg.extraLabel && stats.extraValue !== null) {
-      writeSummaryRow(curRow++, cfg.extraLabel, stats.extraValue, stats.extraValue > 0 ? "FFFEF3C7" : "FFFFFFFF");
+      writeSummaryRow(curRow++, cfg.extraLabel, stats.extraValue);
     }
 
     // Spacer
@@ -552,12 +597,9 @@ export async function buildAuditReportWorkbook(
     ws.mergeCells(`C${detailHeaderRow}:I${detailHeaderRow}`);
     const cDetHead = ws.getCell(`C${detailHeaderRow}`);
     cDetHead.value = "Detail :";
-    cDetHead.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
+    cDetHead.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
     cDetHead.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
-    styleCellRange(ws, 3, 9, detailHeaderRow, detailHeaderRow, {
-      border: THIN_BORDER,
-      fill: { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } },
-    });
+    styleCellRange(ws, 3, 9, detailHeaderRow, detailHeaderRow, { border: BLACK_THIN });
 
     // Detail Content Box (3 merged rows with dynamic total height based on line count)
     const detStart = curRow;
@@ -565,13 +607,13 @@ export async function buildAuditReportWorkbook(
     ws.mergeCells(`C${detStart}:I${detEnd}`);
     const cDetBody = ws.getCell(`C${detStart}`);
     cDetBody.value = stats.detailText;
-    cDetBody.font = { name: "Calibri", size: 10, color: { argb: "FF1E293B" } };
+    cDetBody.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
     cDetBody.alignment = { vertical: "top", horizontal: "left", wrapText: true, indent: 1 };
-    styleCellRange(ws, 3, 9, detStart, detEnd, { border: THIN_BORDER });
+    styleCellRange(ws, 3, 9, detStart, detEnd, { border: BLACK_THIN });
 
     const estimatedLines = stats.detailText
       .split("\n")
-      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 78)), 0);
+      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 72)), 0);
     const totalBoxHeight = Math.max(66, estimatedLines * 15 + 12);
     const rowH = Math.ceil(totalBoxHeight / 3);
     for (let r = detStart; r <= detEnd; r++) {
@@ -580,7 +622,7 @@ export async function buildAuditReportWorkbook(
     curRow = detEnd + 1;
 
     // Spacer before signature
-    ws.getRow(curRow++).height = 14;
+    ws.getRow(curRow++).height = 12;
 
     // Signature Header Row
     const sigHeadRow = curRow++;
@@ -593,10 +635,9 @@ export async function buildAuditReportWorkbook(
     ws.getCell(`E${sigHeadRow}`).value = "Diketahui Oleh";
     ws.getCell(`G${sigHeadRow}`).value = "Disetujui Oleh";
     styleCellRange(ws, 3, 9, sigHeadRow, sigHeadRow, {
-      font: { name: "Calibri", size: 10, bold: true, color: { argb: "FF1E293B" } },
+      font: { name: "Calibri", size: 10, color: { argb: "FF000000" } },
       alignment: { vertical: "middle", horizontal: "center" },
-      border: THIN_BORDER,
-      fill: { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } },
+      border: BLACK_THIN,
     });
 
     // Signature Space (3 rows)
@@ -608,7 +649,7 @@ export async function buildAuditReportWorkbook(
     for (let r = sigBoxStart; r <= sigBoxEnd; r++) {
       ws.getRow(r).height = 18;
     }
-    styleCellRange(ws, 3, 9, sigBoxStart, sigBoxEnd, { border: THIN_BORDER });
+    styleCellRange(ws, 3, 9, sigBoxStart, sigBoxEnd, { border: BLACK_THIN });
     curRow = sigBoxEnd + 1;
 
     // Signature Role Titles Row
@@ -622,11 +663,24 @@ export async function buildAuditReportWorkbook(
     ws.getCell(`E${sigFootRow}`).value = "Safety Officer";
     ws.getCell(`G${sigFootRow}`).value = "HSE Section Head";
     styleCellRange(ws, 3, 9, sigFootRow, sigFootRow, {
-      font: { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } },
+      font: { name: "Calibri", size: 10, color: { argb: "FF000000" } },
       alignment: { vertical: "middle", horizontal: "center" },
-      border: THIN_BORDER,
-      fill: { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } },
+      border: BLACK_THIN,
     });
+
+    // Bottom padding row inside outer thick frame
+    const outerEndRow = curRow;
+    ws.getRow(outerEndRow).height = 12;
+
+    // Fill entire framed area B2:J{outerEndRow} with clean white paper fill (hiding inner gridlines)
+    for (let r = 2; r <= outerEndRow; r++) {
+      for (let c = 2; c <= 10; c++) {
+        ws.getRow(r).getCell(c).fill = WHITE_FILL;
+      }
+    }
+
+    // Apply outer thick black box border around B2:J{outerEndRow}
+    applyOuterBoxBorder(ws, 2, 10, 2, outerEndRow);
   }
 
   return wb;
