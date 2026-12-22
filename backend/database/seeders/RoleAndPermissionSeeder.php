@@ -25,7 +25,17 @@ class RoleAndPermissionSeeder extends Seeder
             [
                 'code' => 'hse',
                 'name' => 'Safety Officer',
-                'description' => 'Melakukan review keselamatan tahap 2, validasi JSA, mitigasi risiko, inspeksi fasilitas K3, dan CAPA.',
+                'description' => 'Melakukan review keselamatan tahap 2, validasi JSA, mitigasi risiko, verifikasi hasil inspeksi unit, dan approval laporan K3.',
+            ],
+            [
+                'code' => 'inspektor',
+                'name' => 'Inspektor K3 (Safety Unit Head)',
+                'description' => 'Melakukan pemeriksaan fisik fasilitas K3 di lapangan lalu mengirim ke Safety Officer, serta membuat dan mengajukan Laporan Audit K3.',
+            ],
+            [
+                'code' => 'hse_section_head',
+                'name' => 'HSE Section Head',
+                'description' => 'Melakukan persetujuan akhir (Final Approval) pada Laporan Monitoring & Audit K3 sebelum laporan resmi dicetak.',
             ],
             [
                 'code' => 'pic_k3',

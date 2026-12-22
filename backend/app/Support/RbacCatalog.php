@@ -67,6 +67,10 @@ class RbacCatalog
             ['code' => 'monitoring.gis.view', 'name' => 'Peta GIS & Geofence (Lihat Peta)', 'group' => 'Monitoring K3'],
             ['code' => 'monitoring.gis.edit', 'name' => 'Peta GIS & Geofence (Atur Koordinat Unit)', 'group' => 'Monitoring K3'],
             ['code' => 'monitoring.gis.manage', 'name' => 'Peta GIS & Geofence (Atur Radius & Pusat Pabrik)', 'group' => 'Monitoring K3'],
+            ['code' => 'monitoring.reports.view', 'name' => 'Laporan Audit K3 (Lihat & Download PDF)', 'group' => 'Monitoring K3'],
+            ['code' => 'monitoring.reports.create', 'name' => 'Laporan Audit K3 (Buat & Ajukan — Inspektor / Safety Unit Head)', 'group' => 'Monitoring K3'],
+            ['code' => 'monitoring.reports.approve_safety_officer', 'name' => 'Laporan Audit K3 (Approval Tahap 1 — Safety Officer)', 'group' => 'Monitoring K3'],
+            ['code' => 'monitoring.reports.approve_section_head', 'name' => 'Laporan Audit K3 (Approval Final Tahap 2 — HSE Section Head)', 'group' => 'Monitoring K3'],
 
             // Modul 5: Master Data (Operasional Pabrik + Pengguna & RBAC)
             ['code' => 'rbac.users.view', 'name' => 'Hak Akses & Pengguna - Daftar Pengguna (Lihat)', 'group' => 'Master Data'],
@@ -115,6 +119,11 @@ class RbacCatalog
         $allMonitoring = array_values(array_filter(
             $allCodes,
             fn (string $code) => str_starts_with($code, 'monitoring.')
+                && !in_array($code, [
+                    'monitoring.reports.create',
+                    'monitoring.reports.approve_safety_officer',
+                    'monitoring.reports.approve_section_head',
+                ], true)
         ));
 
         $allOperationalMaster = array_values(array_filter(
@@ -170,7 +179,37 @@ class RbacCatalog
                 'workers.data.edit',
                 'workers.data.delete',
                 'workers.docs.view',
+                'monitoring.reports.approve_safety_officer',
             ], $allMonitoring, $allOperationalMaster))),
+            'inspektor' => [
+                'dashboard.monitoring.view',
+                'dashboard.k3_summary.view',
+                'permits.qr.view',
+                'monitoring.facilities.view',
+                'monitoring.facilities.manage',
+                'monitoring.inspections.view',
+                'monitoring.inspections.create',
+                'monitoring.capa.view',
+                'monitoring.capa.create',
+                'monitoring.gis.view',
+                'monitoring.reports.view',
+                'monitoring.reports.create',
+            ],
+            'hse_section_head' => [
+                'dashboard.permits.view',
+                'dashboard.monitoring.view',
+                'dashboard.k3_summary.view',
+                'permits.history.view',
+                'permits.history.manage',
+                'permits.qr.view',
+                'monitoring.facilities.view',
+                'monitoring.inspections.view',
+                'monitoring.inspections.manage',
+                'monitoring.capa.view',
+                'monitoring.gis.view',
+                'monitoring.reports.view',
+                'monitoring.reports.approve_section_head',
+            ],
             'pic_k3' => array_values(array_unique(array_merge([
                 'dashboard.permits.view',
                 'dashboard.monitoring.view',

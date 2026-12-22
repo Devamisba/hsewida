@@ -215,12 +215,23 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       {
         id: "mon_inspections",
         name: "Inspeksi K3 & Scan QR Lapangan",
-        description: "Menu Inspeksi K3 (/inspeksi) & Scan QR: CREATE = Tier 1 Petugas, APPROVE = Tier 2 PIC K3",
+        description: "Menu Inspeksi K3 (/inspeksi) & Scan QR: CREATE = Input Cek Unit (Inspektor), APPROVE = Verifikasi Safety Officer",
         actions: {
           view: "monitoring.inspections.view",
           create: "monitoring.inspections.create",
           approve: "monitoring.inspections.approve",
           manage: "monitoring.inspections.manage",
+        },
+      },
+      {
+        id: "mon_reports",
+        name: "Laporan Audit K3 & Approval",
+        description: "CREATE = Buat & Ajukan (Inspektor/Safety Unit Head), APPROVE = Approval Safety Officer, MANAGE = Approval Final HSE Section Head",
+        actions: {
+          view: "monitoring.reports.view",
+          create: "monitoring.reports.create",
+          approve: "monitoring.reports.approve_safety_officer",
+          manage: "monitoring.reports.approve_section_head",
         },
       },
       {

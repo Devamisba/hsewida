@@ -128,7 +128,7 @@ function RootDashboard() {
   }, []);
 
   const role = auth.getRole();
-  if (role === 'hse' || role === 'pic_k3') return <DashboardHSEPage />;
+  if (role === 'hse' || role === 'pic_k3' || role === 'inspektor' || role === 'hse_section_head') return <DashboardHSEPage />;
   if (role === 'ga_dept_head' || role === 'ga_div_head') return <DashboardGAPage />;
   if (auth.hasAnyPermission(['review.ga_dept.view', 'review.ga_div.view'])) return <DashboardGAPage />;
   return <DashboardPage />;
@@ -196,6 +196,8 @@ export default function App() {
                     'monitoring.facilities.manage', 'monitoring.capa.view',
                     'monitoring.capa.create', 'monitoring.capa.approve',
                     'monitoring.capa.manage',
+                    'monitoring.reports.view', 'monitoring.reports.create',
+                    'monitoring.reports.approve_safety_officer', 'monitoring.reports.approve_section_head',
                   ]}
                 >
                   <MonitoringHSEPage />
@@ -209,6 +211,8 @@ export default function App() {
                   permissions={[
                     'monitoring.inspections.view', 'monitoring.inspections.create',
                     'monitoring.inspections.approve', 'monitoring.inspections.manage',
+                    'monitoring.reports.view', 'monitoring.reports.create',
+                    'monitoring.reports.approve_safety_officer', 'monitoring.reports.approve_section_head',
                   ]}
                 >
                   <InspectionPage />
@@ -222,6 +226,8 @@ export default function App() {
                   permissions={[
                     'monitoring.inspections.view', 'monitoring.inspections.create',
                     'monitoring.inspections.approve', 'monitoring.inspections.manage',
+                    'monitoring.reports.view', 'monitoring.reports.create',
+                    'monitoring.reports.approve_safety_officer', 'monitoring.reports.approve_section_head',
                   ]}
                 >
                   <InspectionPage />

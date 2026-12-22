@@ -525,7 +525,7 @@ class MonitoringController extends Controller
             if ($hasInspection) {
                 if ($latest->verification_status === 'VERIFIED' || $latest->inspection_stage === 'PIC_VERIFIED') {
                     $checkStatus = 'VERIFIED';
-                    $checkStatusLabel = 'Terverifikasi PIC';
+                    $checkStatusLabel = 'Terverifikasi Safety Officer';
                 } elseif ($latest->verification_status === 'REVISE') {
                     $checkStatus = 'REVISE';
                     $checkStatusLabel = 'Perlu Revisi';
@@ -534,7 +534,7 @@ class MonitoringController extends Controller
                     $checkStatusLabel = 'Perlu Refill';
                 } else {
                     $checkStatus = 'PENDING';
-                    $checkStatusLabel = 'Menunggu Verifikasi PIC';
+                    $checkStatusLabel = 'Menunggu Safety Officer';
                 }
             }
 
@@ -1870,7 +1870,7 @@ class MonitoringController extends Controller
             $specs = $facility->specifications ?? [];
             $specs['last_inspector_name'] = $validated['inspector_name'];
             $specs['inspection_stage'] = 'PETUGAS_SUBMITTED';
-            $specs['inspection_status_label'] = "Diinspeksi oleh {$validated['inspector_name']} — Menunggu Verifikasi PIC";
+            $specs['inspection_status_label'] = "Diinspeksi oleh {$validated['inspector_name']} — Menunggu Verifikasi Safety Officer";
             $specs['last_inspection_id'] = $inspection->id;
             $specs['is_plant_geofence_valid'] = $request->boolean('is_plant_geofence_valid', true);
             $specs['is_facility_geofence_valid'] = $request->boolean('is_facility_geofence_valid', true);
@@ -1899,7 +1899,7 @@ class MonitoringController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Inspeksi oleh Petugas {$validated['inspector_name']} berhasil disimpan. Menunggu verifikasi PIC.",
+                'message' => "Inspeksi oleh {$validated['inspector_name']} berhasil disimpan. Menunggu verifikasi Safety Officer.",
                 'data' => [
                     'facility' => $facility,
                     'inspection' => $inspection,
@@ -1919,15 +1919,15 @@ class MonitoringController extends Controller
     }
 
     /**
-     * FORM 2: Submit PIC HSE Verification.
+     * FORM 2: Submit Safety Officer Verification on field inspection.
      */
     public function submitPicVerification(Request $request, $code)
     {
-        $authUser = $request->user('sanctum');
-        if ($authUser && !$authUser->hasPermission('monitoring.inspections.approve')) {
+        $authUser = $request->user('sanctum') ?? $request->user();
+        if (!$authUser || !$authUser->hasPermission('monitoring.inspections.approve')) {
             return response()->json([
                 'success' => false,
-                'message' => 'Akses ditolak: Role Anda tidak memiliki izin melakukan verifikasi PIC K3.',
+                'message' => 'Akses ditolak: Verifikasi hasil inspeksi hanya dapat dilakukan oleh Safety Officer.',
             ], 403);
         }
 
@@ -1982,7 +1982,7 @@ class MonitoringController extends Controller
             $specs = $facility->specifications ?? [];
             $specs['last_pic_name'] = $validated['pic_name'];
             $specs['inspection_stage'] = 'PIC_VERIFIED';
-            $specs['inspection_status_label'] = "Terverifikasi Penuh oleh PIC {$validated['pic_name']} (Pemeriksa: {$inspectorName})";
+            $specs['inspection_status_label'] = "Diverifikasi oleh Safety Officer {$validated['pic_name']} (Inspektor: {$inspectorName})";
             $specs['pic_plant_geofence_valid'] = $request->boolean('pic_plant_geofence_valid', true);
 
             if ($validated['verification_status'] === 'REFILL_REQUESTED') {
@@ -2001,7 +2001,7 @@ class MonitoringController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Verifikasi oleh PIC {$validated['pic_name']} atas pemeriksaan {$inspectorName} berhasil disimpan.",
+                'message' => "Verifikasi oleh Safety Officer {$validated['pic_name']} atas pemeriksaan {$inspectorName} berhasil disimpan.",
                 'data' => [
                     'facility' => $facility,
                     'status_label' => $specs['inspection_status_label'],

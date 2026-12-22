@@ -1,5 +1,4 @@
 import jsPDF from "jspdf";
-import { api } from "@/services/api";
 
 export type AuditCategoryKey =
   | "apar"
@@ -9,12 +8,22 @@ export type AuditCategoryKey =
   | "emergency_door"
   | "assembly_point";
 
+export interface AuditReportSignatures {
+  submittedByName?: string | null;
+  submittedAt?: string | null;
+  safetyOfficerName?: string | null;
+  safetyOfficerApprovedAt?: string | null;
+  sectionHeadName?: string | null;
+  sectionHeadApprovedAt?: string | null;
+}
+
 export interface AuditReportExportOptions {
   category?: string; // "all" or one of AuditCategoryKey / tab alias
   zoneLabel?: string; // "ALL" or specific zone name
   month: string; // "YYYY-MM"
   generatedDate?: Date;
   skipImages?: boolean; // Useful for headless verification tests
+  signatures?: AuditReportSignatures;
 }
 
 interface CategoryConfig {
@@ -134,6 +143,18 @@ function parseMonthYear(monthStr: string): { year: string; monthName: string; sl
 function formatDateSlash(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function formatSignatureDate(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return String(dateStr);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch {
+    return "";
+  }
 }
 
 function isRowFailed(row: any): boolean {
@@ -319,6 +340,7 @@ function renderCategoryPage(
     zoneDisplay: string;
     widatraBytes: Uint8Array | null;
     k3Bytes: Uint8Array | null;
+    signatures?: AuditReportSignatures;
   }
 ) {
   // A4 portrait: 210 x 297 mm
@@ -586,6 +608,60 @@ function renderCategoryPage(
   pdf.rect(innerX, y, sigW1, sigSignH);
   pdf.rect(innerX + sigW1, y, sigW2, sigSignH);
   pdf.rect(innerX + sigW1 + sigW2, y, sigW3, sigSignH);
+
+  const drawSignStamp = (
+    boxStartX: number,
+    boxWidth: number,
+    actionLabel: string,
+    signerName?: string | null,
+    signedAt?: string | null
+  ) => {
+    if (!signerName) return;
+    const centerX = boxStartX + boxWidth / 2;
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(7.2);
+    pdf.setTextColor(4, 120, 87);
+    pdf.text(actionLabel, centerX, y + 5.2, { align: "center" });
+
+    const ts = formatSignatureDate(signedAt);
+    if (ts) {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(6.6);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(ts, centerX, y + 9.2, { align: "center" });
+    }
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.2);
+    pdf.setTextColor(0, 0, 0);
+    const shortName = signerName.length > 26 ? signerName.slice(0, 24) + "…" : signerName;
+    pdf.text(`( ${shortName} )`, centerX, y + 15.2, { align: "center" });
+  };
+
+  if (meta.signatures) {
+    drawSignStamp(
+      innerX,
+      sigW1,
+      "Diajukan Digital",
+      meta.signatures.submittedByName,
+      meta.signatures.submittedAt
+    );
+    drawSignStamp(
+      innerX + sigW1,
+      sigW2,
+      "Diketahui Digital",
+      meta.signatures.safetyOfficerName,
+      meta.signatures.safetyOfficerApprovedAt
+    );
+    drawSignStamp(
+      innerX + sigW1 + sigW2,
+      sigW3,
+      "Disetujui Digital",
+      meta.signatures.sectionHeadName,
+      meta.signatures.sectionHeadApprovedAt
+    );
+  }
+  pdf.setTextColor(0, 0, 0);
   y += sigSignH;
 
   // Footer role titles
@@ -651,6 +727,7 @@ export async function buildAuditReportPdf(
       zoneDisplay,
       widatraBytes,
       k3Bytes,
+      signatures: options.signatures,
     });
   });
 
@@ -677,46 +754,4 @@ export async function exportAuditReportToPdf(
   const filename = `Laporan_Audit_K3_${catSlug}${zoneSlug}_${periodSlug}.pdf`;
   pdf.save(filename);
   return true;
-}
-
-export async function downloadFacilityAuditPdf(params: {
-  category: string;
-  zoneLabel: string;
-  month: string;
-}): Promise<{ exported: boolean; count: number; message?: string }> {
-  const res = await api.getAllInspections({
-    category: params.category || "all",
-    area_zone: params.zoneLabel || "ALL",
-    month: params.month,
-    per_page: 0,
-    active_only: true,
-  });
-
-  if (!res?.success) {
-    return { exported: false, count: 0, message: res?.message || "Gagal mengambil data audit K3." };
-  }
-
-  const rows: any[] = res.data?.items || res.data?.inspections || [];
-  const normCat = normalizeAuditCategoryKey(params.category);
-  const relevantRows = rows.filter(
-    (r) =>
-      r?.status_aktif !== false &&
-      (normCat === "all" || normalizeAuditCategoryKey(r?.category || r?.facility?.category) === normCat)
-  );
-
-  if (relevantRows.length === 0) {
-    return {
-      exported: false,
-      count: 0,
-      message: "Tidak ada fasilitas aktif pada filter yang dipilih untuk diekspor.",
-    };
-  }
-
-  await exportAuditReportToPdf(relevantRows, {
-    category: params.category,
-    zoneLabel: params.zoneLabel,
-    month: params.month,
-  });
-
-  return { exported: true, count: relevantRows.length };
 }

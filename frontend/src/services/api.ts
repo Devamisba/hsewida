@@ -644,6 +644,51 @@ export const api = {
     });
   },
 
+  // Audit Report Approval Workflow
+  getAuditReports: async (params?: { month?: string; category?: string; area_zone?: string; status?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.month) q.append('month', params.month);
+    if (params?.category && params.category !== 'all') q.append('category', params.category);
+    if (params?.area_zone && params.area_zone !== 'ALL') q.append('area_zone', params.area_zone);
+    if (params?.status && params.status !== 'ALL') q.append('status', params.status);
+    const qs = q.toString();
+    return apiRequest(`/monitoring/audit-reports${qs ? `?${qs}` : ''}`);
+  },
+
+  lookupAuditReport: async (params: { month: string; category: string; area_zone: string }) => {
+    const q = new URLSearchParams({
+      month: params.month,
+      category: params.category || 'all',
+      area_zone: params.area_zone || 'ALL',
+    });
+    return apiRequest(`/monitoring/audit-reports/lookup?${q.toString()}`);
+  },
+
+  getAuditReportDetail: async (id: number | string) => {
+    return apiRequest(`/monitoring/audit-reports/${id}`);
+  },
+
+  submitAuditReport: async (payload: { report_month: string; category: string; area_zone: string; notes?: string }) => {
+    return apiRequest('/monitoring/audit-reports/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  approveAuditReport: async (id: number | string, notes?: string) => {
+    return apiRequest(`/monitoring/audit-reports/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ notes: notes || undefined }),
+    });
+  },
+
+  rejectAuditReport: async (id: number | string, reject_reason: string) => {
+    return apiRequest(`/monitoring/audit-reports/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reject_reason }),
+    });
+  },
+
   closeCapa: async (id: number | string, notes?: string) => {
     return apiRequest(`/monitoring/capa/${id}/close`, {
       method: 'PUT',
@@ -715,6 +760,41 @@ export interface SafetyFacility {
   condition_schedule?: ConditionSchedule;
   refill_histories?: any[];
   inspections?: any[];
+}
+
+export interface FacilityAuditReport {
+  id: number;
+  report_month: string;
+  category: string;
+  category_label?: string;
+  area_zone: string;
+  status: 'PENDING_SAFETY_OFFICER' | 'PENDING_HSE_HEAD' | 'APPROVED' | 'REJECTED';
+  snapshot_data?: any[];
+  summary_stats?: {
+    total_units: number;
+    checked: number;
+    unchecked: number;
+    passed: number;
+    findings: number;
+  };
+  submitted_by?: number | null;
+  submitted_by_name?: string | null;
+  submitted_at?: string | null;
+  submit_notes?: string | null;
+  safety_officer_id?: number | null;
+  safety_officer_name?: string | null;
+  safety_officer_approved_at?: string | null;
+  safety_officer_notes?: string | null;
+  section_head_id?: number | null;
+  section_head_name?: string | null;
+  section_head_approved_at?: string | null;
+  section_head_notes?: string | null;
+  rejected_by?: number | null;
+  rejected_by_name?: string | null;
+  rejected_stage?: string | null;
+  rejected_at?: string | null;
+  reject_reason?: string | null;
+  created_at?: string;
 }
 
 export interface FacilityRelocationHistory {

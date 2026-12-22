@@ -323,8 +323,8 @@ export default function AparScanPage() {
     if (!isVerified) {
       return {
         type: "PENDING" as const,
-        label: "Menunggu Verifikasi PIC",
-        shortLabel: "Verif PIC",
+        label: "Menunggu Verifikasi Safety Officer",
+        shortLabel: "Verif Safety Officer",
         badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
         cellBg: "bg-amber-50/50 border-amber-200 text-amber-800 hover:bg-amber-100/50",
         activeRing: "ring-2 ring-amber-500 border-amber-400",
@@ -1159,7 +1159,7 @@ export default function AparScanPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                        <span>Menunggu PIC</span>
+                        <span>Menunggu Safety Officer</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
@@ -1240,12 +1240,12 @@ export default function AparScanPage() {
                                 {isVerified ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     <CheckCircle2 size={11} />
-                                    Terverifikasi PIC
+                                    Terverifikasi Safety Officer
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                     <Clock size={11} />
-                                    Menunggu Verifikasi PIC
+                                    Menunggu Verifikasi Safety Officer
                                   </span>
                                 )}
                               </div>

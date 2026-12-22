@@ -17,13 +17,11 @@ import {
   ArrowUpDown,
   QrCode,
   FileText,
-  Navigation,
-  Loader2
+  Navigation
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
-import { downloadFacilityAuditPdf } from "@/utils/exportAuditReportPdf";
-import { showSystemAlert } from "@/components/SystemAlertModal";
+import { AuditReportApprovalModal } from "@/components/AuditReportApprovalModal";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { parseLocalDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -86,7 +84,9 @@ export function InspectionDataTable({
   const [resultFilter, setResultFilter] = useState("ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportModalTab, setReportModalTab] = useState<"current" | "queue">("current");
+  const [pendingReportCount, setPendingReportCount] = useState(0);
   const fetchSeqRef = useRef(0);
 
   // Pagination
@@ -115,8 +115,40 @@ export function InspectionDataTable({
   const currentUser = auth.getUser();
   const canInspect = auth.hasPermission("monitoring.inspections.create");
   const canVerify = auth.hasPermission("monitoring.inspections.approve");
-  const canExport = auth.hasPermission("monitoring.inspections.manage");
+  const canExport = auth.hasAnyPermission([
+    "monitoring.reports.view",
+    "monitoring.reports.create",
+    "monitoring.reports.approve_safety_officer",
+    "monitoring.reports.approve_section_head",
+    "monitoring.inspections.manage",
+  ]);
   const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
+
+  const refreshReportCounts = useCallback(async () => {
+    try {
+      const res = await api.getAuditReports();
+      if (res?.success && res.data?.counts) {
+        const c = res.data.counts;
+        let mine = 0;
+        if (auth.hasPermission("monitoring.reports.approve_safety_officer")) {
+          mine += Number(c.pending_safety_officer || 0);
+        }
+        if (auth.hasPermission("monitoring.reports.approve_section_head")) {
+          mine += Number(c.pending_hse_head || 0);
+        }
+        if (auth.getRole() === "admin") {
+          mine = Number(c.pending_safety_officer || 0) + Number(c.pending_hse_head || 0);
+        }
+        setPendingReportCount(mine);
+      }
+    } catch {
+      // Abaikan jika user tidak memiliki akses
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshReportCounts();
+  }, [refreshReportCounts]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -205,7 +237,7 @@ export function InspectionDataTable({
   // Open Quick Verify Modal
   const handleOpenQuickVerify = (item: any) => {
     setVerifyingItem(item);
-    setPicName(currentUser?.name || "PIC K3 Widatra");
+    setPicName(currentUser?.name || "Safety Officer");
     setVerifyStatus("VERIFIED");
     setVerifyNotes("");
     setVerifyError(null);
@@ -282,23 +314,10 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Export Laporan Audit K3 Resmi ke PDF (6 halaman jika Semua Unit, 1 halaman jika kategori spesifik)
-  const handleExportPdf = async () => {
-    setExportingPdf(true);
-    try {
-      const result = await downloadFacilityAuditPdf({
-        category: facilityCategory,
-        zoneLabel: selectedZone,
-        month: selectedMonth,
-      });
-      if (!result.exported && result.message) {
-        showSystemAlert(result.message);
-      }
-    } catch (err: any) {
-      showSystemAlert(err?.message || "Gagal mengekspor laporan audit PDF.");
-    } finally {
-      setExportingPdf(false);
-    }
+  // Buka Modal Pengajuan, Approval & Export Laporan Audit K3 (PDF)
+  const handleOpenAuditReport = (tab: "current" | "queue" = "current") => {
+    setReportModalTab(tab);
+    setReportModalOpen(true);
   };
 
   return (
@@ -337,7 +356,7 @@ export function InspectionDataTable({
             <span className="text-xs text-emerald-600">Unit ({summary.percentage_this_month || 0}%)</span>
           </div>
           <p className="text-[11px] text-emerald-600 mt-1">
-            {summary.verified || 0} Terverifikasi, {summary.pending_verification || 0} Menunggu PIC
+            {summary.verified || 0} Terverifikasi, {summary.pending_verification || 0} Menunggu Safety Officer
           </p>
         </div>
 
@@ -395,7 +414,7 @@ export function InspectionDataTable({
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Cari kode (A-01), lokasi, pemeriksa, PIC..."
+              placeholder="Cari kode (A-01), lokasi, inspektor, Safety Officer..."
               className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-slate-600 bg-slate-50/50"
             />
           </div>
@@ -436,8 +455,8 @@ export function InspectionDataTable({
               <option value="ALL">Semua Status Cek</option>
               <option value="UNCHECKED">Belum Dicek ({summary.unchecked || 0})</option>
               <option value="CHECKED">Sudah Dicek ({summary.checked || 0})</option>
-              <option value="PENDING">Menunggu PIC ({summary.pending_verification || 0})</option>
-              <option value="VERIFIED">Terverifikasi PIC ({summary.verified || 0})</option>
+              <option value="PENDING">Menunggu Safety Officer ({summary.pending_verification || 0})</option>
+              <option value="VERIFIED">Terverifikasi Safety Officer ({summary.verified || 0})</option>
             </select>
           </div>
 
@@ -539,16 +558,30 @@ export function InspectionDataTable({
             </div>
 
             {canExport && (
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                disabled={exportingPdf || (summary.total_facilities || 0) === 0}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Download Laporan Monitoring Alat Keselamatan Kerja (.pdf)"
-              >
-                {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
-                <span>{exportingPdf ? "Menyiapkan PDF..." : "Export Laporan PDF"}</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {pendingReportCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAuditReport("queue")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition cursor-pointer whitespace-nowrap"
+                    title="Lihat pengajuan laporan audit yang menunggu persetujuan Anda"
+                  >
+                    <span>Antrean Approval</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-mono">
+                      {pendingReportCount}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleOpenAuditReport("current")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                  title="Ajukan, Setujui & Download Laporan Audit Resmi (.pdf)"
+                >
+                  <FileText size={14} />
+                  <span>Export Laporan PDF</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -569,8 +602,8 @@ export function InspectionDataTable({
                 <th className="py-3 px-4 min-w-[200px]">Lokasi</th>
                 <th className="py-3 px-4 w-36">Status Cek</th>
                 <th className="py-3 px-4 w-40">Waktu Cek</th>
-                <th className="py-3 px-4 w-48">Pemeriksa Lapangan</th>
-                <th className="py-3 px-4 w-44">Verifikasi PIC</th>
+                <th className="py-3 px-4 w-48">Inspektor Lapangan</th>
+                <th className="py-3 px-4 w-44">Verifikasi Safety Officer</th>
                 <th className="py-3 px-4 text-right w-36">Aksi</th>
               </tr>
             </thead>
@@ -759,7 +792,7 @@ export function InspectionDataTable({
                         )}
                       </td>
 
-                      {/* 5. Verifikasi PIC */}
+                      {/* 5. Verifikasi Safety Officer */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         {hasInspection ? (
                           isVerified ? (
@@ -768,8 +801,8 @@ export function InspectionDataTable({
                                 <CheckCircle2 size={10} />
                                 Terverifikasi
                               </span>
-                              <div className="text-[11px] text-slate-800 font-semibold truncate max-w-[150px]" title={pic || "PIC K3 Widatra"}>
-                                {pic || "PIC K3 Widatra"}
+                              <div className="text-[11px] text-slate-800 font-semibold truncate max-w-[150px]" title={pic || "Safety Officer"}>
+                                {pic || "Safety Officer"}
                               </div>
                               {row.verified_at && (
                                 <div className="text-[10px] text-slate-400">
@@ -777,14 +810,38 @@ export function InspectionDataTable({
                                 </div>
                               )}
                             </div>
+                          ) : row.check_status === "REVISE" ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
+                                <AlertTriangle size={10} />
+                                Perlu Revisi
+                              </span>
+                              {pic && (
+                                <div className="text-[11px] text-slate-800 font-semibold truncate max-w-[150px]">
+                                  {pic}
+                                </div>
+                              )}
+                            </div>
+                          ) : row.check_status === "REFILL_REQUESTED" ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded">
+                                <Clock size={10} />
+                                Perlu Refill
+                              </span>
+                              {pic && (
+                                <div className="text-[11px] text-slate-800 font-semibold truncate max-w-[150px]">
+                                  {pic}
+                                </div>
+                              )}
+                            </div>
                           ) : (
                             <div className="space-y-0.5">
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
                                 <Clock size={10} />
-                                Menunggu PIC
+                                Menunggu Safety Officer
                               </span>
                               <div className="text-[9px] text-slate-400">
-                                Di radius pabrik
+                                Menunggu approval
                               </div>
                             </div>
                           )
@@ -1001,16 +1058,26 @@ export function InspectionDataTable({
                         )}
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 block font-medium">Verifikasi PIC</span>
+                        <span className="text-[10px] text-slate-400 block font-medium">Verifikasi Safety Officer</span>
                         {isVerified ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 mt-0.5">
                             <ShieldCheck size={12} className="text-emerald-600" />
                             {pic || "Terverifikasi"}
                           </span>
+                        ) : row.check_status === "REVISE" ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 mt-0.5">
+                            <AlertTriangle size={12} className="text-rose-600" />
+                            Perlu Revisi
+                          </span>
+                        ) : row.check_status === "REFILL_REQUESTED" ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 mt-0.5">
+                            <Clock size={12} className="text-purple-600" />
+                            Perlu Refill
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 mt-0.5">
                             <Clock size={12} className="text-amber-500" />
-                            Menunggu PIC
+                            Menunggu Safety Officer
                           </span>
                         )}
                       </div>
@@ -1255,7 +1322,7 @@ export function InspectionDataTable({
             <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Verifikasi Hasil Inspeksi PIC K3
+                  Verifikasi Hasil Inspeksi Safety Officer
                 </h3>
                 <p className="text-xs text-slate-500">
                   Unit: <span className="font-mono font-bold text-slate-800">{verifyingItem.facility_code}</span> ({verifyingItem.facility_name})
@@ -1280,7 +1347,7 @@ export function InspectionDataTable({
               {/* Data Pemeriksa */}
               <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Petugas Pemeriksa:</span>
+                  <span className="text-slate-500">Inspektor Lapangan:</span>
                   <span className="font-semibold text-slate-800">{verifyingItem.inspector_name || "Petugas Lapangan"}</span>
                 </div>
                 <div className="flex justify-between">
@@ -1294,15 +1361,15 @@ export function InspectionDataTable({
                 )}
               </div>
 
-              {/* Nama PIC K3 */}
+              {/* Nama Safety Officer */}
               <div className="space-y-1">
-                <label className="block font-semibold text-slate-700">Nama PIC K3 *</label>
+                <label className="block font-semibold text-slate-700">Nama Safety Officer *</label>
                 <input
                   type="text"
                   required
                   value={picName}
                   onChange={(e) => setPicName(e.target.value)}
-                  placeholder="Ketik nama PIC K3..."
+                  placeholder="Ketik nama Safety Officer..."
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-slate-600 font-medium"
                 />
               </div>
@@ -1346,7 +1413,7 @@ export function InspectionDataTable({
 
               {/* Catatan Verifikasi */}
               <div className="space-y-1">
-                <label className="block font-semibold text-slate-700">Catatan PIC (Opsional)</label>
+                <label className="block font-semibold text-slate-700">Catatan Safety Officer (Opsional)</label>
                 <textarea
                   rows={2}
                   value={verifyNotes}
@@ -1378,6 +1445,17 @@ export function InspectionDataTable({
           </div>
         </div>
       )}
+
+      {/* 7. MODAL APPROVAL & EXPORT LAPORAN AUDIT PDF */}
+      <AuditReportApprovalModal
+        isOpen={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        initialMonth={selectedMonth}
+        initialCategory={facilityCategory}
+        initialZone={selectedZone}
+        initialTab={reportModalTab}
+        onStatusChanged={refreshReportCounts}
+      />
 
     </div>
   );

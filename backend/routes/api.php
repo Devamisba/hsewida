@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\MasterChecklistController;
 use App\Http\Controllers\Api\WorkPermitController;
 use App\Http\Controllers\Api\PermitDocumentController;
 use App\Http\Controllers\Api\MonitoringController;
+use App\Http\Controllers\Api\FacilityAuditReportController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
 
@@ -19,10 +20,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/permits/verify/{token}', [WorkPermitController::class, 'verifyQrToken']);
     Route::get('/master/settings', [MasterDataController::class, 'getSettings']);
 
-    // APAR Mobile QR Scanning & Dual-Tier HSE Inspection (Public Fast QR Access)
+    // APAR Mobile QR Scanning & Dual-Tier HSE Inspection (Public Fast QR Access for Field Check)
     Route::get('/monitoring/scan/{code}', [MonitoringController::class, 'getAparByScanCode']);
     Route::post('/monitoring/scan/{code}/petugas', [MonitoringController::class, 'submitPetugasInspection']);
-    Route::post('/monitoring/scan/{code}/pic', [MonitoringController::class, 'submitPicVerification']);
     Route::get('/monitoring/refill-summary', [MonitoringController::class, 'getRefillSummary']);
     Route::get('/monitoring/facilities/{id}/inspections', [MonitoringController::class, 'getFacilityInspections']);
     Route::get('/monitoring/inspections', [MonitoringController::class, 'getAllInspections']);
@@ -190,6 +190,20 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view');
         Route::post('/monitoring/inspections', [MonitoringController::class, 'storeInspection'])
             ->middleware('permission:monitoring.inspections.create');
+        Route::post('/monitoring/scan/{code}/pic', [MonitoringController::class, 'submitPicVerification'])
+            ->middleware('permission:monitoring.inspections.approve');
+        Route::get('/monitoring/audit-reports', [FacilityAuditReportController::class, 'index'])
+            ->middleware('permission:monitoring.reports.view|monitoring.reports.create|monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head|monitoring.inspections.view|monitoring.facilities.view');
+        Route::get('/monitoring/audit-reports/lookup', [FacilityAuditReportController::class, 'lookup'])
+            ->middleware('permission:monitoring.reports.view|monitoring.reports.create|monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head|monitoring.inspections.view|monitoring.facilities.view');
+        Route::get('/monitoring/audit-reports/{id}', [FacilityAuditReportController::class, 'show'])
+            ->middleware('permission:monitoring.reports.view|monitoring.reports.create|monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head|monitoring.inspections.view|monitoring.facilities.view');
+        Route::post('/monitoring/audit-reports/submit', [FacilityAuditReportController::class, 'submit'])
+            ->middleware('permission:monitoring.reports.create');
+        Route::post('/monitoring/audit-reports/{id}/approve', [FacilityAuditReportController::class, 'approve'])
+            ->middleware('permission:monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head');
+        Route::post('/monitoring/audit-reports/{id}/reject', [FacilityAuditReportController::class, 'reject'])
+            ->middleware('permission:monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head');
         Route::post('/monitoring/capa', [MonitoringController::class, 'storeCapa'])
             ->middleware('permission:monitoring.capa.create|monitoring.capa.manage');
         Route::put('/monitoring/capa/{id}/close', [MonitoringController::class, 'closeCapa'])

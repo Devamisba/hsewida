@@ -48,7 +48,7 @@ import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityDetailLocation } from "@/utils/facilityLocations";
-import { downloadFacilityAuditPdf } from "@/utils/exportAuditReportPdf";
+import { AuditReportApprovalModal } from "@/components/AuditReportApprovalModal";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -104,7 +104,14 @@ export default function MonitoringHSEPage() {
   const canDeleteFacilities = auth.hasPermission("monitoring.facilities.delete");
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
   const canCreateInspection = auth.hasPermission("monitoring.inspections.create");
-  const canExportAuditReport = auth.hasAnyPermission(["monitoring.inspections.manage", "monitoring.facilities.manage"]);
+  const canExportAuditReport = auth.hasAnyPermission([
+    "monitoring.reports.view",
+    "monitoring.reports.create",
+    "monitoring.reports.approve_safety_officer",
+    "monitoring.reports.approve_section_head",
+    "monitoring.inspections.manage",
+    "monitoring.facilities.manage",
+  ]);
 
   const initialTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
@@ -127,7 +134,9 @@ export default function MonitoringHSEPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [facilityToDelete, setFacilityToDelete] = useState<SafetyFacility | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportModalTab, setReportModalTab] = useState<"current" | "queue">("current");
+  const [pendingReportCount, setPendingReportCount] = useState(0);
 
   // Selected items
   const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -246,25 +255,35 @@ export default function MonitoringHSEPage() {
     setEditModalOpen(true);
   };
 
-  const handleExportAuditPdf = async () => {
-    setExportingPdf(true);
+  const refreshAuditReportCounts = useCallback(async () => {
     try {
-      const now = new Date();
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-      const targetCategory = TAB_TO_CATEGORY[activeTab] || "all";
-      const result = await downloadFacilityAuditPdf({
-        category: targetCategory,
-        zoneLabel: zoneFilter,
-        month: currentMonth,
-      });
-      if (!result.exported && result.message) {
-        showSystemAlert(result.message);
+      const res = await api.getAuditReports();
+      if (res?.success && res.data?.counts) {
+        const c = res.data.counts;
+        let mine = 0;
+        if (auth.hasPermission("monitoring.reports.approve_safety_officer")) {
+          mine += Number(c.pending_safety_officer || 0);
+        }
+        if (auth.hasPermission("monitoring.reports.approve_section_head")) {
+          mine += Number(c.pending_hse_head || 0);
+        }
+        if (auth.getRole() === "admin") {
+          mine = Number(c.pending_safety_officer || 0) + Number(c.pending_hse_head || 0);
+        }
+        setPendingReportCount(mine);
       }
-    } catch (err: any) {
-      showSystemAlert(err?.message || "Gagal mengekspor laporan audit PDF.");
-    } finally {
-      setExportingPdf(false);
+    } catch {
+      // Abaikan jika tidak ada akses
     }
+  }, []);
+
+  useEffect(() => {
+    refreshAuditReportCounts();
+  }, [refreshAuditReportCounts]);
+
+  const handleOpenAuditReportModal = (tab: "current" | "queue" = "current") => {
+    setReportModalTab(tab);
+    setReportModalOpen(true);
   };
 
   const handleRequestDelete = (facility: SafetyFacility) => {
@@ -413,16 +432,30 @@ export default function MonitoringHSEPage() {
               )}
 
               {activeTab !== "spi" && activeTab !== "inspeksi" && activeTab !== "relocations" && canExportAuditReport && (
-                <button
-                  type="button"
-                  onClick={handleExportAuditPdf}
-                  disabled={exportingPdf}
-                  className="inline-flex items-center gap-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
-                  title="Download Laporan Audit Resmi Alat Keselamatan Kerja (.pdf)"
-                >
-                  {exportingPdf ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />}
-                  <span>{exportingPdf ? "Menyiapkan PDF..." : "Export Laporan PDF"}</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingReportCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAuditReportModal("queue")}
+                      className="inline-flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap cursor-pointer shrink-0"
+                      title="Lihat pengajuan laporan audit yang menunggu persetujuan Anda"
+                    >
+                      <span>Approval Laporan</span>
+                      <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-mono">
+                        {pendingReportCount}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAuditReportModal("current")}
+                    className="inline-flex items-center gap-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer shrink-0"
+                    title="Ajukan, Setujui & Download Laporan Audit Resmi (.pdf)"
+                  >
+                    <FileText size={15} />
+                    <span>Export Laporan PDF</span>
+                  </button>
+                </div>
               )}
 
               {activeTab !== "spi" && activeTab !== "inspeksi" && activeTab !== "relocations" && auth.hasPermission("monitoring.facilities.create") && (
@@ -763,6 +796,15 @@ export default function MonitoringHSEPage() {
       />
 
       {/* 2.1 Modal Import Excel Universal Fasilitas K3 */}
+      <AuditReportApprovalModal
+        isOpen={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        initialMonth={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`}
+        initialCategory={TAB_TO_CATEGORY[activeTab] || "all"}
+        initialZone={zoneFilter}
+        initialTab={reportModalTab}
+        onStatusChanged={refreshAuditReportCounts}
+      />
       <ImportFacilityModal
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
