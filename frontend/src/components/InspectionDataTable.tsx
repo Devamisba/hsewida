@@ -16,13 +16,13 @@ import {
   Layers,
   ArrowUpDown,
   QrCode,
-  FileSpreadsheet,
+  FileText,
   Navigation,
   Loader2
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
-import { downloadFacilityAuditExcel } from "@/utils/exportAuditReportExcel";
+import { downloadFacilityAuditPdf } from "@/utils/exportAuditReportPdf";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { parseLocalDate } from "@/lib/utils";
@@ -86,7 +86,7 @@ export function InspectionDataTable({
   const [resultFilter, setResultFilter] = useState("ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const fetchSeqRef = useRef(0);
 
   // Pagination
@@ -282,11 +282,11 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Export Laporan Audit K3 Resmi (6 sheet jika Semua Unit, 1 sheet jika kategori spesifik)
-  const handleExportExcel = async () => {
-    setExportingExcel(true);
+  // Export Laporan Audit K3 Resmi ke PDF (6 halaman jika Semua Unit, 1 halaman jika kategori spesifik)
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
     try {
-      const result = await downloadFacilityAuditExcel({
+      const result = await downloadFacilityAuditPdf({
         category: facilityCategory,
         zoneLabel: selectedZone,
         month: selectedMonth,
@@ -295,9 +295,9 @@ export function InspectionDataTable({
         showSystemAlert(result.message);
       }
     } catch (err: any) {
-      showSystemAlert(err?.message || "Gagal mengekspor laporan audit Excel.");
+      showSystemAlert(err?.message || "Gagal mengekspor laporan audit PDF.");
     } finally {
-      setExportingExcel(false);
+      setExportingPdf(false);
     }
   };
 
@@ -541,13 +541,13 @@ export function InspectionDataTable({
             {canExport && (
               <button
                 type="button"
-                onClick={handleExportExcel}
-                disabled={exportingExcel || (summary.total_facilities || 0) === 0}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Download Laporan Monitoring Alat Keselamatan Kerja (.xlsx)"
+                onClick={handleExportPdf}
+                disabled={exportingPdf || (summary.total_facilities || 0) === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Download Laporan Monitoring Alat Keselamatan Kerja (.pdf)"
               >
-                {exportingExcel ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />}
-                <span>{exportingExcel ? "Menyiapkan..." : "Export Laporan Excel"}</span>
+                {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+                <span>{exportingPdf ? "Menyiapkan PDF..." : "Export Laporan PDF"}</span>
               </button>
             )}
           </div>

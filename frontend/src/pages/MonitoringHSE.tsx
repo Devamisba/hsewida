@@ -24,6 +24,7 @@ import {
   Edit3,
   Trash2,
   FileSpreadsheet,
+  FileText,
   CalendarCheck,
   CheckCircle2,
   ChevronLeft,
@@ -47,7 +48,7 @@ import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityDetailLocation } from "@/utils/facilityLocations";
-import { downloadFacilityAuditExcel } from "@/utils/exportAuditReportExcel";
+import { downloadFacilityAuditPdf } from "@/utils/exportAuditReportPdf";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -126,7 +127,7 @@ export default function MonitoringHSEPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [facilityToDelete, setFacilityToDelete] = useState<SafetyFacility | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   // Selected items
   const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -245,13 +246,13 @@ export default function MonitoringHSEPage() {
     setEditModalOpen(true);
   };
 
-  const handleExportAuditExcel = async () => {
-    setExportingExcel(true);
+  const handleExportAuditPdf = async () => {
+    setExportingPdf(true);
     try {
       const now = new Date();
       const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
       const targetCategory = TAB_TO_CATEGORY[activeTab] || "all";
-      const result = await downloadFacilityAuditExcel({
+      const result = await downloadFacilityAuditPdf({
         category: targetCategory,
         zoneLabel: zoneFilter,
         month: currentMonth,
@@ -260,9 +261,9 @@ export default function MonitoringHSEPage() {
         showSystemAlert(result.message);
       }
     } catch (err: any) {
-      showSystemAlert(err?.message || "Gagal mengekspor laporan audit Excel.");
+      showSystemAlert(err?.message || "Gagal mengekspor laporan audit PDF.");
     } finally {
-      setExportingExcel(false);
+      setExportingPdf(false);
     }
   };
 
@@ -414,13 +415,13 @@ export default function MonitoringHSEPage() {
               {activeTab !== "spi" && activeTab !== "inspeksi" && activeTab !== "relocations" && canExportAuditReport && (
                 <button
                   type="button"
-                  onClick={handleExportAuditExcel}
-                  disabled={exportingExcel}
-                  className="inline-flex items-center gap-1.5 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
-                  title="Download Laporan Audit Resmi Alat Keselamatan Kerja (.xlsx)"
+                  onClick={handleExportAuditPdf}
+                  disabled={exportingPdf}
+                  className="inline-flex items-center gap-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                  title="Download Laporan Audit Resmi Alat Keselamatan Kerja (.pdf)"
                 >
-                  {exportingExcel ? <Loader2 size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />}
-                  <span>{exportingExcel ? "Menyiapkan..." : "Export Laporan Excel"}</span>
+                  {exportingPdf ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />}
+                  <span>{exportingPdf ? "Menyiapkan PDF..." : "Export Laporan PDF"}</span>
                 </button>
               )}
 
