@@ -196,7 +196,6 @@ class RbacCatalog
                 'monitoring.reports.create',
             ],
             'hse_section_head' => [
-                'dashboard.permits.view',
                 'dashboard.monitoring.view',
                 'dashboard.k3_summary.view',
                 'permits.history.view',

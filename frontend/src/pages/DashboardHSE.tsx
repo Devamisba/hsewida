@@ -197,6 +197,11 @@ export default function DashboardHSEPage() {
     "monitoring.inspections.manage",
   ]);
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canViewPermitDashboard = auth.hasAnyPermission([
+    "dashboard.permits.view",
+    "review.hse.view",
+    "review.hse.approve",
+  ]);
   const canViewReview = auth.hasAnyPermission([
     "review.pic.view",
     "review.pic.approve",
@@ -208,6 +213,7 @@ export default function DashboardHSEPage() {
     "review.ga_div.approve",
     "review.close.manage",
   ]);
+  const hasPermitSection = canViewReview || canViewPermitDashboard;
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
@@ -220,7 +226,11 @@ export default function DashboardHSEPage() {
           <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Portal Keselamatan Kerja (HSE)</h2>
-              <p className="text-sm text-gray-500 mt-1">Pantau kepatuhan izin kerja, JSA, dan kesiapan fasilitas keselamatan kerja hari ini.</p>
+              <p className="text-sm text-gray-500 mt-1">
+                {canViewPermitDashboard
+                  ? "Pantau kepatuhan izin kerja, JSA, dan kesiapan fasilitas keselamatan kerja hari ini."
+                  : "Pantau kesiapan fasilitas keselamatan kerja, inspeksi lapangan, dan pelaporan K3 hari ini."}
+              </p>
             </div>
             
             <div className="flex flex-wrap gap-2 w-full lg:w-auto">
@@ -251,8 +261,9 @@ export default function DashboardHSEPage() {
             </div>
           </div>
 
-          {/* Section 1: Work Permit Metrics - 4 Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {/* Section 1: Work Permit Metrics - 4 Cards (Khusus role berizin Ringkasan Izin Kerja) */}
+          {canViewPermitDashboard && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <MetricCard 
               title="Menunggu Approval" 
               value={dashboardData.pendingReviewCount || 0} 
@@ -277,7 +288,8 @@ export default function DashboardHSEPage() {
               icon={Users} 
               color="info"
             />
-          </div>
+            </div>
+          )}
 
           {/* Section 2: MONITORING & INSPEKSI FASILITAS K3 */}
           <K3MonitoringSummarySection monitoring={monitoring} />
@@ -285,9 +297,11 @@ export default function DashboardHSEPage() {
           {/* Section 3: Tables & Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
-            <div className="lg:col-span-2 space-y-6">
-              {/* Table: Butuh Persetujuan Segera */}
-              <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
+            {hasPermitSection && (
+              <div className="lg:col-span-2 space-y-6">
+                {/* Table: Butuh Persetujuan Segera */}
+                {canViewReview && (
+                  <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <FileCheck size={18} className="text-warning" />
@@ -346,10 +360,12 @@ export default function DashboardHSEPage() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+                  </div>
+                )}
 
-              {/* Table: Pekerjaan Risiko Tinggi Aktif Hari Ini (HSE Patrol Focus) */}
-              <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
+                {/* Table: Pekerjaan Risiko Tinggi Aktif Hari Ini (HSE Patrol Focus) */}
+                {canViewPermitDashboard && (
+                  <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <AlertTriangle size={18} className="text-error" />
@@ -396,14 +412,17 @@ export default function DashboardHSEPage() {
                       <p className="text-xs text-gray-400 mt-0.5">Seluruh pekerjaan saat ini berada pada klasifikasi aman / risiko umum.</p>
                     </div>
                   )}
-                </div>
+                  </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
-            {/* Kanan: Grafik Profil Risiko & Fasilitas Widget */}
-            <div className="space-y-6">
+            {/* Kanan (atau Full-Width jika hanya Monitoring Fasilitas K3): Grafik Profil Risiko & Fasilitas Widget */}
+            <div className={cn("space-y-6", !hasPermitSection && "lg:col-span-3")}>
               {/* Card 1: Grafik Profil Risiko */}
-              <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 flex flex-col">
+              {canViewPermitDashboard && (
+                <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 flex flex-col">
                 <div className="mb-4">
                   <h3 className="text-base font-bold text-gray-900">Profil Risiko Izin Aktif</h3>
                   <p className="text-xs text-gray-500 mt-1">Distribusi izin berdasarkan klasifikasi bahaya</p>
@@ -441,6 +460,7 @@ export default function DashboardHSEPage() {
                   )}
                 </div>
               </div>
+              )}
 
               {/* Card 2: 6 Kategori Fasilitas K3 Quick Overview */}
               {canViewMonitoring && dashboardData.monitoring && (
@@ -453,7 +473,7 @@ export default function DashboardHSEPage() {
                     <span className="text-xs font-semibold text-gray-400">6 Kategori</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className={cn("grid gap-2 text-xs", !hasPermitSection ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : "grid-cols-2")}>
                     {[
                       { key: "apar", count: monitoring.aparCount || 0, Icon: Flame },
                       { key: "hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
@@ -491,7 +511,7 @@ export default function DashboardHSEPage() {
                   </div>
 
                   {(canViewGis || canViewMonitoringPage) && (
-                    <div className="pt-2 border-t border-gray-100 flex flex-col gap-2">
+                    <div className={cn("pt-2 border-t border-gray-100 flex gap-2", !hasPermitSection ? "flex-col sm:flex-row" : "flex-col")}>
                       {canViewGis && (
                         <button 
                           onClick={() => navigate('/gis-map')}
