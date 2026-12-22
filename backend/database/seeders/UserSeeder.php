@@ -117,10 +117,14 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($users as $userData) {
-            User::updateOrCreate(
-                ['email' => $userData['email']],
-                $userData
-            );
+            $exists = User::withTrashed()
+                ->where('email', $userData['email'])
+                ->orWhere('nik', $userData['nik'])
+                ->exists();
+
+            if (!$exists) {
+                User::create($userData);
+            }
         }
     }
 }
