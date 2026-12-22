@@ -11,6 +11,8 @@ const DEMO_ACCOUNTS = [
   { role: "pemohon", label: "Vendor (Pemohon)", nip: "VN01", name: "PT Yokohama" },
   { role: "pic_vendor", label: "PIC Widatra (Internal)", nip: "K302", name: "PIC Widatra" },
   { role: "hse", label: "Ahli K3 Umum (Safety Officer)", nip: "K301", name: "Ahli K3 Umum" },
+  { role: "inspektor", label: "Inspektor K3", nip: "INSP01", name: "Inspektor K3 (Safety Unit Head)" },
+  { role: "hse_section_head", label: "HSE Section Head", nip: "HSE001", name: "HSE Section Head" },
   { role: "pic_k3", label: "PIC K3 (Monitoring)", nip: "PK10006", name: "PIC K3 Widatra" },
   { role: "ga_dept_head", label: "HRD & GA Dept Head", nip: "GA10004", name: "P. Andaru" },
   { role: "ga_div_head", label: "HRD & GA Division Head", nip: "GA10005", name: "P. Effendy" },
