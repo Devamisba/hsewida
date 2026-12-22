@@ -50,6 +50,7 @@ const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: 
 );
 
 export default function DashboardHSEPage() {
+  const [, setAuthSyncTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedPermit, setSelectedPermit] = useState<any | null>(null);
   const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
@@ -159,6 +160,12 @@ export default function DashboardHSEPage() {
   }, []);
 
   useEffect(() => {
+    const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
+    window.addEventListener("auth:user-updated", onAuthUpdate);
+    return () => window.removeEventListener("auth:user-updated", onAuthUpdate);
+  }, []);
+
+  useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
 
@@ -197,11 +204,8 @@ export default function DashboardHSEPage() {
     "monitoring.inspections.manage",
   ]);
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
-  const canViewPermitDashboard = auth.hasAnyPermission([
-    "dashboard.permits.view",
-    "review.hse.view",
-    "review.hse.approve",
-  ]);
+  const canViewPermitDashboard = auth.hasPermission("dashboard.permits.view");
+  const canViewPatrolFocus = auth.hasPermission("dashboard.monitoring.view");
   const canViewReview = auth.hasAnyPermission([
     "review.pic.view",
     "review.pic.approve",
@@ -213,7 +217,9 @@ export default function DashboardHSEPage() {
     "review.ga_div.approve",
     "review.close.manage",
   ]);
-  const hasPermitSection = canViewReview || canViewPermitDashboard;
+  const canViewButuhPersetujuan = canViewPermitDashboard && canViewReview;
+  const hasLeftPermitColumn = canViewButuhPersetujuan || canViewPatrolFocus;
+  const hasRightPermitChart = canViewPermitDashboard;
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
@@ -297,10 +303,10 @@ export default function DashboardHSEPage() {
           {/* Section 3: Tables & Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
-            {hasPermitSection && (
-              <div className="lg:col-span-2 space-y-6">
+            {hasLeftPermitColumn && (
+              <div className={cn("space-y-6", hasRightPermitChart || canViewMonitoring ? "lg:col-span-2" : "lg:col-span-3")}>
                 {/* Table: Butuh Persetujuan Segera */}
-                {canViewReview && (
+                {canViewButuhPersetujuan && (
                   <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
@@ -364,7 +370,7 @@ export default function DashboardHSEPage() {
                 )}
 
                 {/* Table: Pekerjaan Risiko Tinggi Aktif Hari Ini (HSE Patrol Focus) */}
-                {canViewPermitDashboard && (
+                {canViewPatrolFocus && (
                   <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-error-container bg-error-container/10 flex justify-between items-center">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
@@ -419,10 +425,11 @@ export default function DashboardHSEPage() {
             )}
 
             {/* Kanan (atau Full-Width jika hanya Monitoring Fasilitas K3): Grafik Profil Risiko & Fasilitas Widget */}
-            <div className={cn("space-y-6", !hasPermitSection && "lg:col-span-3")}>
-              {/* Card 1: Grafik Profil Risiko */}
-              {canViewPermitDashboard && (
-                <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 flex flex-col">
+            {(hasRightPermitChart || (canViewMonitoring && dashboardData.monitoring)) && (
+              <div className={cn("space-y-6", !hasLeftPermitColumn && "lg:col-span-3")}>
+                {/* Card 1: Grafik Profil Risiko */}
+                {hasRightPermitChart && (
+                  <div className="bg-white p-5 rounded-xl shadow-xs border border-gray-200 flex flex-col">
                 <div className="mb-4">
                   <h3 className="text-base font-bold text-gray-900">Profil Risiko Izin Aktif</h3>
                   <p className="text-xs text-gray-500 mt-1">Distribusi izin berdasarkan klasifikasi bahaya</p>
@@ -473,7 +480,7 @@ export default function DashboardHSEPage() {
                     <span className="text-xs font-semibold text-gray-400">6 Kategori</span>
                   </div>
 
-                  <div className={cn("grid gap-2 text-xs", !hasPermitSection ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : "grid-cols-2")}>
+                  <div className={cn("grid gap-2 text-xs", !hasLeftPermitColumn ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : "grid-cols-2")}>
                     {[
                       { key: "apar", count: monitoring.aparCount || 0, Icon: Flame },
                       { key: "hydrant", count: monitoring.hydrantCount || 0, Icon: Droplet },
@@ -511,7 +518,7 @@ export default function DashboardHSEPage() {
                   </div>
 
                   {(canViewGis || canViewMonitoringPage) && (
-                    <div className={cn("pt-2 border-t border-gray-100 flex gap-2", !hasPermitSection ? "flex-col sm:flex-row" : "flex-col")}>
+                    <div className={cn("pt-2 border-t border-gray-100 flex gap-2", !hasLeftPermitColumn ? "flex-col sm:flex-row" : "flex-col")}>
                       {canViewGis && (
                         <button 
                           onClick={() => navigate('/gis-map')}
@@ -538,7 +545,8 @@ export default function DashboardHSEPage() {
                   )}
                 </div>
               )}
-            </div>
+              </div>
+            )}
 
           </div>
         </div>

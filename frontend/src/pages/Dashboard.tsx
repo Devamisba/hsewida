@@ -24,6 +24,7 @@ import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPe
 import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function DashboardPage() {
+  const [, setAuthSyncTick] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
   const [chartLoading, setChartLoading] = useState(false);
   const [chartPeriod, setChartPeriod] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('monthly');
@@ -62,6 +63,7 @@ export default function DashboardPage() {
   const userName = user?.name || "Mitra Rekanan PT Widatra Bhakti";
   const userRole = (auth.getRole() || user?.role?.code || "").toLowerCase().trim();
   const isVendorRole = ["pemohon", "vendor", "kontraktor", "contractor"].includes(userRole);
+  const canViewPermitDashboard = auth.hasPermission("dashboard.permits.view");
   const canCreatePermit = auth.hasAnyPermission(["permits.request.create", "permits.request.view"]);
   const canReviewPermits =
     userRole === "admin" ||
@@ -75,7 +77,14 @@ export default function DashboardPage() {
       "review.ga_div.view",
       "review.ga_div.approve",
     ]);
+  const canViewButuhPersetujuan = canViewPermitDashboard && canReviewPermits;
   const canViewMonitoring = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
+
+  useEffect(() => {
+    const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
+    window.addEventListener("auth:user-updated", onAuthUpdate);
+    return () => window.removeEventListener("auth:user-updated", onAuthUpdate);
+  }, []);
 
   useEffect(() => {
     api.getSettings().then(sRes => {
@@ -199,7 +208,7 @@ export default function DashboardPage() {
             </div>
           </div>
 {/* Alert K3 (Khusus Vendor / Pemohon) */}
-{isVendorRole && dashboardData.expiringSoonCount > 0 && (
+{isVendorRole && canViewPermitDashboard && dashboardData.expiringSoonCount > 0 && (
   <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-600 p-3 rounded-md mb-4">
     <AlertTriangle size={20} />
     <span className="font-medium">Ada izin yang akan berakhir dalam 3 hari ke depan.</span>
@@ -210,40 +219,44 @@ export default function DashboardPage() {
 )}
 
           {/* Section 1: Summary Cards - 2x2 Grid on Mobile, 4-Cols on Desktop */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <MetricCard 
-              title="Menunggu Approval" 
-              value={dashboardData.pendingCount || 0} 
-              icon={Clock} 
-              color="warning"
-            />
-            <MetricCard 
-              title="Aktif Hari Ini" 
-              value={dashboardData.activeCount || 0} 
-              icon={Activity} 
-              color="info"
-            />
-            <MetricCard 
-              title="Segera Berakhir (H-3)" 
-              value={dashboardData.expiringSoonCount || 0} 
-              icon={AlertTriangle} 
-              color="error"
-            />
-            <MetricCard 
-              title="Safe Man-Hours" 
-              value={(dashboardData.safeManHours || 0).toLocaleString()} 
-              icon={ShieldCheck} 
-              color="success"
-            />
-          </div>
+          {canViewPermitDashboard && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <MetricCard 
+                title="Menunggu Approval" 
+                value={dashboardData.pendingCount || 0} 
+                icon={Clock} 
+                color="warning"
+              />
+              <MetricCard 
+                title="Aktif Hari Ini" 
+                value={dashboardData.activeCount || 0} 
+                icon={Activity} 
+                color="info"
+              />
+              <MetricCard 
+                title="Segera Berakhir (H-3)" 
+                value={dashboardData.expiringSoonCount || 0} 
+                icon={AlertTriangle} 
+                color="error"
+              />
+              <MetricCard 
+                title="Safe Man-Hours" 
+                value={(dashboardData.safeManHours || 0).toLocaleString()} 
+                icon={ShieldCheck} 
+                color="success"
+              />
+            </div>
+          )}
 
           {/* Section 2: MONITORING & INSPEKSI FASILITAS K3 */}
           <K3MonitoringSummarySection monitoring={dashboardData.monitoring} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
-            {/* Kiri: Quick Actions & Pekerjaan Aktif */}
-            <div className="lg:col-span-2 space-y-6">
+          {(canCreatePermit || canViewPermitDashboard) && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Kiri: Quick Actions & Pekerjaan Aktif */}
+              {(canCreatePermit || canViewButuhPersetujuan || canViewPermitDashboard) && (
+                <div className={cn("space-y-6", canViewPermitDashboard ? "lg:col-span-2" : "lg:col-span-3")}>
               
               {/* Section 2: Quick Actions (Khusus Role Pemohon / Pembuat Permit) */}
               {canCreatePermit && (
@@ -283,7 +296,7 @@ export default function DashboardPage() {
               )}
 
               {/* Section 3: Pending Approval Table (Reviewer roles e.g. PIC Widatra) */}
-              {canReviewPermits && (
+              {canViewButuhPersetujuan && (
                 <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col">
                   <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                     <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
@@ -347,7 +360,8 @@ export default function DashboardPage() {
               )}
 
               {/* Section 4: Today's Active Permits Mini-table */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+              {canViewPermitDashboard && (
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
                 <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <CheckCircle2 size={18} className="text-success" />
@@ -395,10 +409,13 @@ export default function DashboardPage() {
                   )}
                 </div>
               </div>
-            </div>
+              )}
+                </div>
+              )}
 
             {/* Kanan: Grafik Aktivitas */}
-            <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
+            {canViewPermitDashboard && (
+              <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
               <div className="mb-6">
                 <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
                 <p className="text-xs text-gray-500 mt-1">
@@ -448,8 +465,10 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </div>
             </div>
+            )}
 
           </div>
+          )}
         </div>
       </main>
 

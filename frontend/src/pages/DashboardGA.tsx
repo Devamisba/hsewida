@@ -11,8 +11,20 @@ import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPe
 import { showSystemAlert } from "@/components/SystemAlertModal";
 
 export default function DashboardGAPage() {
+  const [, setAuthSyncTick] = useState(0);
   const userRole = (auth.getRole() || "").toLowerCase().trim();
   const isAdminRole = userRole === "admin";
+  const canViewPermitDashboard = auth.hasPermission("dashboard.permits.view");
+  const canViewMonitorVendor = auth.hasPermission("dashboard.monitoring.view");
+  const canViewReviewPermits = auth.hasAnyPermission([
+    "review.ga_dept.view",
+    "review.ga_dept.approve",
+    "review.ga_div.view",
+    "review.ga_div.approve",
+    "review.pic.view",
+    "review.hse.view",
+  ]);
+  const canViewButuhPersetujuan = canViewPermitDashboard && (isAdminRole || canViewReviewPermits);
   const canViewHistory = auth.hasAnyPermission(["permits.history.view", "permits.history.manage", "permits.own.view"]);
   const canCreatePermit = auth.hasAnyPermission(["permits.request.create", "permits.request.view"]);
   const headerTitle = isAdminRole ? "Dashboard Administrator" : "Dashboard HRD & GA";
@@ -163,6 +175,12 @@ export default function DashboardGAPage() {
   }, [chartPeriod]);
 
   useEffect(() => {
+    const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
+    window.addEventListener("auth:user-updated", onAuthUpdate);
+    return () => window.removeEventListener("auth:user-updated", onAuthUpdate);
+  }, []);
+
+  useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
 
@@ -196,7 +214,8 @@ export default function DashboardGAPage() {
           </div>
 
           {/* Section 1: GA Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {canViewPermitDashboard && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <MetricCard 
               title="Menunggu Validasi" 
               value={dashboardData.pendingValidationCount || 0} 
@@ -215,14 +234,17 @@ export default function DashboardGAPage() {
               icon={Building} 
               color="success"
             />
-          </div>
+            </div>
+          )}
 
           <K3MonitoringSummarySection monitoring={dashboardData.monitoring} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            
-            {/* Kiri: Izin Menunggu Validasi */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+          {(canViewButuhPersetujuan || canViewMonitorVendor) && (
+            <div className={cn("grid grid-cols-1 gap-6", canViewButuhPersetujuan && canViewMonitorVendor && "lg:grid-cols-2")}>
+              
+              {/* Kiri: Izin Menunggu Validasi */}
+              {canViewButuhPersetujuan && (
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <FileCheck size={18} className="text-warning" />
@@ -284,9 +306,11 @@ export default function DashboardGAPage() {
                 </table>
               </div>
             </div>
+              )}
 
             {/* Kanan: Monitor Vendor (Hari Ini) */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+            {canViewMonitorVendor && (
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               <div className="p-4 md:p-5 border-b border-info-container bg-info-container/10 flex justify-between items-center">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <Building2 size={18} className="text-info" />
@@ -367,11 +391,14 @@ export default function DashboardGAPage() {
                 )}
               </div>
             </div>
+            )}
 
           </div>
+          )}
 
           {/* Pekerjaan Aktif Hari Ini & Aktivitas Pengajuan Izin */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {canViewPermitDashboard && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             {/* Kiri: Pekerjaan Aktif Hari Ini */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
@@ -483,7 +510,8 @@ export default function DashboardGAPage() {
                 </ResponsiveContainer>
               </div>
             </div>
-          </div>
+            </div>
+          )}
         </div>
       </main>
 
