@@ -314,6 +314,10 @@ class MonitoringController extends Controller
             'conditionSchedule',
         ]);
 
+        if ($request->boolean('active_only', false)) {
+            $query->where('status_aktif', true);
+        }
+
         // 1. Filter Category (apar, hydrant, emergency_door, p3k, safety_mirror, assembly_point, all)
         if ($category && $category !== 'all' && $category !== 'ALL') {
             $query->where('category', strtolower($category));

@@ -515,6 +515,7 @@ export const api = {
     page?: number;
     per_page?: number;
     month?: string;
+    active_only?: boolean;
   }) => {
     const q = new URLSearchParams();
     if (params) {

@@ -47,6 +47,7 @@ import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityDetailLocation } from "@/utils/facilityLocations";
+import { downloadFacilityAuditExcel } from "@/utils/exportAuditReportExcel";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -102,6 +103,7 @@ export default function MonitoringHSEPage() {
   const canDeleteFacilities = auth.hasPermission("monitoring.facilities.delete");
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
   const canCreateInspection = auth.hasPermission("monitoring.inspections.create");
+  const canExportAuditReport = auth.hasAnyPermission(["monitoring.inspections.manage", "monitoring.facilities.manage"]);
 
   const initialTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
@@ -124,6 +126,7 @@ export default function MonitoringHSEPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [facilityToDelete, setFacilityToDelete] = useState<SafetyFacility | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   // Selected items
   const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -240,6 +243,27 @@ export default function MonitoringHSEPage() {
   const handleOpenEdit = (facility: SafetyFacility) => {
     setFacilityToEdit(facility);
     setEditModalOpen(true);
+  };
+
+  const handleExportAuditExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const targetCategory = TAB_TO_CATEGORY[activeTab] || "all";
+      const result = await downloadFacilityAuditExcel({
+        category: targetCategory,
+        zoneLabel: zoneFilter,
+        month: currentMonth,
+      });
+      if (!result.exported && result.message) {
+        showSystemAlert(result.message);
+      }
+    } catch (err: any) {
+      showSystemAlert(err?.message || "Gagal mengekspor laporan audit Excel.");
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const handleRequestDelete = (facility: SafetyFacility) => {
@@ -384,6 +408,19 @@ export default function MonitoringHSEPage() {
                 >
                   <QrCode size={15} />
                   <span>Scan QR</span>
+                </button>
+              )}
+
+              {activeTab !== "spi" && activeTab !== "inspeksi" && activeTab !== "relocations" && canExportAuditReport && (
+                <button
+                  type="button"
+                  onClick={handleExportAuditExcel}
+                  disabled={exportingExcel}
+                  className="inline-flex items-center gap-1.5 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                  title="Download Laporan Audit Resmi Alat Keselamatan Kerja (.xlsx)"
+                >
+                  {exportingExcel ? <Loader2 size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />}
+                  <span>{exportingExcel ? "Menyiapkan..." : "Export Laporan Excel"}</span>
                 </button>
               )}
 

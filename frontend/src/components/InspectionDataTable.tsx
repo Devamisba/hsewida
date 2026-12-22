@@ -17,11 +17,13 @@ import {
   ArrowUpDown,
   QrCode,
   FileSpreadsheet,
-  Navigation
+  Navigation,
+  Loader2
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
-import { exportInspectionsToExcel } from "@/utils/exportInspectionExcel";
+import { downloadFacilityAuditExcel } from "@/utils/exportAuditReportExcel";
+import { showSystemAlert } from "@/components/SystemAlertModal";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { parseLocalDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -84,6 +86,7 @@ export function InspectionDataTable({
   const [resultFilter, setResultFilter] = useState("ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const fetchSeqRef = useRef(0);
 
   // Pagination
@@ -279,34 +282,23 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Export to Excel Handler
-  const handleExportExcel = () => {
-    let catLabel = "Semua Unit";
-    if (facilityCategory === "apar") catLabel = "APAR";
-    else if (facilityCategory === "hydrant") catLabel = "Hydrant";
-    else if (facilityCategory === "emergency_door") catLabel = "Pintu Emergency";
-    else if (facilityCategory === "p3k") catLabel = "P3K";
-    else if (facilityCategory === "safety_mirror") catLabel = "Safety Mirror";
-    else if (facilityCategory === "assembly_point") catLabel = "Assembly Point";
-
-    let checkLabel = "Semua Status";
-    if (checkStatusFilter === "UNCHECKED") checkLabel = "Belum Dicek";
-    else if (checkStatusFilter === "CHECKED") checkLabel = "Sudah Dicek";
-    else if (checkStatusFilter === "PENDING") checkLabel = "Menunggu PIC";
-    else if (checkStatusFilter === "VERIFIED") checkLabel = "Terverifikasi PIC";
-
-    let dateLabel = "Semua Waktu";
-    if (dateRangeFilter === "today") dateLabel = "Hari Ini";
-    else if (dateRangeFilter === "last_7_days") dateLabel = "7 Hari Terakhir";
-    else if (dateRangeFilter === "this_month") dateLabel = "Bulan Ini";
-
-    exportInspectionsToExcel(items, {
-      categoryLabel: catLabel,
-      zoneLabel: selectedZone,
-      checkStatusLabel: checkLabel,
-      dateRangeLabel: dateLabel,
-      searchKeyword: searchTerm.trim() || undefined,
-    });
+  // Export Laporan Audit K3 Resmi (6 sheet jika Semua Unit, 1 sheet jika kategori spesifik)
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const result = await downloadFacilityAuditExcel({
+        category: facilityCategory,
+        zoneLabel: selectedZone,
+        month: selectedMonth,
+      });
+      if (!result.exported && result.message) {
+        showSystemAlert(result.message);
+      }
+    } catch (err: any) {
+      showSystemAlert(err?.message || "Gagal mengekspor laporan audit Excel.");
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   return (
@@ -550,12 +542,12 @@ export function InspectionDataTable({
               <button
                 type="button"
                 onClick={handleExportExcel}
-                disabled={items.length === 0}
+                disabled={exportingExcel || (summary.total_facilities || 0) === 0}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Download Laporan Resmi Kesiapan K3 PT Widatra Bhakti ke Format Excel (.xlsx)"
+                title="Download Laporan Monitoring Alat Keselamatan Kerja (.xlsx)"
               >
-                <FileSpreadsheet size={14} />
-                <span>Export Laporan Excel ({items.length})</span>
+                {exportingExcel ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />}
+                <span>{exportingExcel ? "Menyiapkan..." : "Export Laporan Excel"}</span>
               </button>
             )}
           </div>
