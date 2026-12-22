@@ -23,8 +23,7 @@ import {
   ShieldCheck,
   FileSpreadsheet,
   Search,
-  RotateCcw,
-  Clock
+  RotateCcw
 } from "lucide-react";
 import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
@@ -330,7 +329,7 @@ export default function HistoryPage() {
 
   // Filter States sesuai Foto Referensi
   const [timePeriod, setTimePeriod] = useState<"all" | "today" | "this_week" | "this_month" | "last_month" | "custom">("all");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "Selesai" | "Disetujui" | "Ditolak" | "Menunggu">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "Selesai" | "Disetujui" | "Ditolak">("ALL");
   const [customStartDate, setCustomStartDate] = useState<string>("");
   const [customEndDate, setCustomEndDate] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -343,7 +342,6 @@ export default function HistoryPage() {
       all: list.length,
       disetujui: requests.filter((r) => r.status === "Disetujui").length,
       selesai: requests.filter((r) => r.status === "Selesai").length,
-      pending: requests.filter((r) => r.status && r.status.startsWith("Menunggu")).length,
       ditolak: requests.filter((r) => r.status === "Ditolak").length,
     };
   }, [requests, isVendorRole]);
@@ -362,12 +360,8 @@ export default function HistoryPage() {
       }
 
       // 2. Filter Status Izin Kerja
-      if (statusFilter !== "ALL") {
-        if (statusFilter === "Menunggu") {
-          if (!req.status || !req.status.startsWith("Menunggu")) return false;
-        } else if (req.status !== statusFilter) {
-          return false;
-        }
+      if (statusFilter !== "ALL" && req.status !== statusFilter) {
+        return false;
       }
 
       // 3. Filter Periode Waktu
@@ -691,27 +685,6 @@ export default function HistoryPage() {
                     statusFilter === "ALL" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   )}>
                     {statusCounts.all}
-                  </span>
-                </button>
-
-                {/* Sedang Berjalan / Proses Approval */}
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("Menunggu")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer",
-                    statusFilter === "Menunggu"
-                      ? "bg-[#162f65] text-white shadow-xs"
-                      : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-                  )}
-                >
-                  <Clock size={13} className={statusFilter === "Menunggu" ? "text-white" : "text-amber-600"} />
-                  <span>Sedang Berjalan</span>
-                  <span className={cn(
-                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
-                    statusFilter === "Menunggu" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                  )}>
-                    {statusCounts.pending}
                   </span>
                 </button>
 

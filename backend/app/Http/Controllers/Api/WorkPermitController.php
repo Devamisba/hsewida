@@ -329,26 +329,11 @@ class WorkPermitController extends Controller
             $this->applyVendorOwnershipFilter($query, $user);
             $query->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak']);
         } elseif ($roleCode === 'pic_vendor') {
-            // PIC Widatra: Menangani Tahap 1. Melihat izin final (Disetujui, Selesai, Ditolak)
-            // PLUS izin yang sedang berjalan (Menunggu HSE, Menunggu Dept Head, dll) yang sudah disetujui PIC Widatra
-            $query->where(function ($q) use ($user, $roleCode) {
-                $q->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak'])
-                  ->orWhere(function ($inProgQ) use ($user, $roleCode) {
-                      $inProgQ->where('status', 'like', 'Menunggu%')
-                              ->whereHas('approvals', function ($aq) use ($user, $roleCode) {
-                                  $aq->where('action', 'Approve')
-                                     ->where(function ($sub) use ($user, $roleCode) {
-                                         $sub->where('user_id', $user->id)
-                                             ->orWhere('role_at_action', $roleCode)
-                                             ->orWhere('role_at_action', 'pic_vendor')
-                                             ->orWhere('role_at_action', 'pic_widatra');
-                                     });
-                              });
-                  });
-            });
+            // PIC Widatra: Menampilkan izin berstatus final (izin yang masih Menunggu sudah ada di Review Izin)
+            $query->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak']);
         } elseif (in_array($roleCode, ['hse', 'pic_k3'])) {
             // Tim K3 / HSE Officer: Menangani Tahap 2.
-            $query->where(function ($q) use ($user) {
+            $query->where(function ($q) {
                 $q->whereIn('status', ['Disetujui', 'Selesai'])
                   ->orWhere(function ($rejectQ) {
                       $rejectQ->where('status', 'Ditolak')
@@ -359,21 +344,11 @@ class WorkPermitController extends Controller
                                   $subAq->whereIn('role_at_action', ['hse', 'pic_k3']);
                               });
                           });
-                  })
-                  ->orWhere(function ($inProgQ) use ($user) {
-                      $inProgQ->where('status', 'like', 'Menunggu%')
-                              ->whereHas('approvals', function ($aq) use ($user) {
-                                  $aq->where('action', 'Approve')
-                                     ->where(function ($sub) use ($user) {
-                                         $sub->where('user_id', $user->id)
-                                             ->orWhereIn('role_at_action', ['hse', 'pic_k3']);
-                                     });
-                              });
                   });
             });
         } elseif ($roleCode === 'ga_dept_head') {
             // Head Dept HRD&GA: Menangani Tahap 3.
-            $query->where(function ($q) use ($user) {
+            $query->where(function ($q) {
                 $q->whereIn('status', ['Disetujui', 'Selesai'])
                   ->orWhere(function ($rejectQ) {
                       $rejectQ->where('status', 'Ditolak')
@@ -384,21 +359,11 @@ class WorkPermitController extends Controller
                                   $subAq->where('role_at_action', 'ga_dept_head');
                               });
                           });
-                  })
-                  ->orWhere(function ($inProgQ) use ($user) {
-                      $inProgQ->where('status', 'like', 'Menunggu%')
-                              ->whereHas('approvals', function ($aq) use ($user) {
-                                  $aq->where('action', 'Approve')
-                                     ->where(function ($sub) use ($user) {
-                                         $sub->where('user_id', $user->id)
-                                             ->orWhere('role_at_action', 'ga_dept_head');
-                                     });
-                              });
                   });
             });
         } elseif ($roleCode === 'ga_div_head') {
             // Head Division HRD&GA: Menangani Tahap 4.
-            $query->where(function ($q) use ($user) {
+            $query->where(function ($q) {
                 $q->whereIn('status', ['Disetujui', 'Selesai'])
                   ->orWhere(function ($rejectQ) {
                       $rejectQ->where('status', 'Ditolak')
@@ -409,32 +374,17 @@ class WorkPermitController extends Controller
                                   $subAq->where('role_at_action', 'ga_div_head');
                               });
                           });
-                  })
-                  ->orWhere(function ($inProgQ) use ($user) {
-                      $inProgQ->where('status', 'like', 'Menunggu%')
-                              ->whereHas('approvals', function ($aq) use ($user) {
-                                  $aq->where('action', 'Approve')
-                                     ->where(function ($sub) use ($user) {
-                                         $sub->where('user_id', $user->id)
-                                             ->orWhere('role_at_action', 'ga_div_head');
-                                     });
-                              });
                   });
             });
         } else {
-            // Admin: Menampilkan seluruh izin final maupun yang sedang berjalan dalam alur approval
-            $query->where(function ($q) {
-                $q->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak'])
-                  ->orWhere('status', 'like', 'Menunggu%');
-            });
+            // Admin: Menampilkan seluruh izin berstatus final
+            $query->whereIn('status', ['Disetujui', 'Selesai', 'Ditolak']);
         }
 
         // Filter tab tambahan jika disediakan
         if ($request->has('status') && !empty($request->status) && $request->status !== 'ALL') {
             if ($request->status === 'Habis Kontrak' || $request->status === 'Expired') {
                 $query->where('status', 'Disetujui')->where('end_date', '<', $today);
-            } elseif ($request->status === 'Menunggu' || $request->status === 'Sedang Berjalan') {
-                $query->where('status', 'like', 'Menunggu%');
             } else {
                 $query->where('status', $request->status);
             }
