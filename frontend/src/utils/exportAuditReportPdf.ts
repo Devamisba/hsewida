@@ -401,6 +401,19 @@ function renderCategoryPage(
     return y + 5;
   };
 
+  const drawFormFootnote = (footerBoxEndY: number) => {
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(
+      "Dokumen ini dihasilkan secara otomatis melalui sistem HSE Portal PT Widatra Bhakti.",
+      105,
+      footerBoxEndY + 4.5,
+      { align: "center" }
+    );
+    pdf.setTextColor(0, 0, 0);
+  };
+
   let y = drawFormHeader(boxY + 6);
 
   // Reset stroke & text color
@@ -561,8 +574,10 @@ function renderCategoryPage(
       y += boxH;
 
       // Close outer box on current page
+      const contBoxEndY = y + bottomMarginPad;
       pdf.setLineWidth(0.7);
-      pdf.rect(boxX, boxY, boxW, y + bottomMarginPad - boxY);
+      pdf.rect(boxX, boxY, boxW, contBoxEndY - boxY);
+      drawFormFootnote(contBoxEndY);
 
       // Next continuation page
       pdf.addPage();
@@ -680,6 +695,7 @@ function renderCategoryPage(
   pdf.setLineWidth(0.7);
   pdf.setDrawColor(0, 0, 0);
   pdf.rect(boxX, boxY, boxW, boxEndY - boxY);
+  drawFormFootnote(boxEndY);
 }
 
 export async function buildAuditReportPdf(
