@@ -216,9 +216,9 @@ Route::prefix('v1')->group(function () {
         // 8. Dashboards
         Route::get('/dashboard/contractor', [DashboardController::class, 'contractorDashboard']);
         Route::get('/dashboard/hse', [DashboardController::class, 'hseDashboard'])
-            ->middleware('permission:dashboard.monitoring.view|review.hse.view|monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view');
+            ->middleware('permission:dashboard.permits.view|dashboard.monitoring.view|dashboard.k3_summary.view|review.hse.view|monitoring.facilities.view|monitoring.inspections.view|monitoring.capa.view|monitoring.gis.view|monitoring.reports.view|monitoring.reports.create|monitoring.reports.approve_safety_officer|monitoring.reports.approve_section_head');
         Route::get('/dashboard/ga', [DashboardController::class, 'gaDashboard'])
-            ->middleware('permission:dashboard.monitoring.view|review.ga_dept.view|review.ga_div.view');
+            ->middleware('permission:dashboard.permits.view|dashboard.monitoring.view|dashboard.k3_summary.view|review.ga_dept.view|review.ga_div.view');
 
         // 9. Notifications
         Route::get('/notifications', [NotificationController::class, 'index']);

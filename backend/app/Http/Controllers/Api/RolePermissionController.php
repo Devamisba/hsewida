@@ -136,7 +136,7 @@ class RolePermissionController extends Controller
     {
         $role = Role::withCount('users')->findOrFail($id);
 
-        $systemRoles = ['pemohon', 'pic_vendor', 'hse', 'pic_k3', 'ga_dept_head', 'ga_div_head', 'admin'];
+        $systemRoles = ['pemohon', 'pic_vendor', 'hse', 'pic_k3', 'inspektor', 'hse_section_head', 'ga_dept_head', 'ga_div_head', 'admin'];
         if (in_array($role->code, $systemRoles)) {
             return response()->json([
                 'success' => false,

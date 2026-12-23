@@ -704,7 +704,7 @@ export function RolePermissionMatrixView({
                         >
                           <Edit3 size={12} />
                         </button>
-                        {!["pemohon", "pic_vendor", "hse", "pic_k3", "ga_dept_head", "ga_div_head", "admin"].includes(r.code) && (
+                        {!["pemohon", "pic_vendor", "hse", "pic_k3", "inspektor", "hse_section_head", "ga_dept_head", "ga_div_head", "admin"].includes(r.code) && (
                           <button
                             type="button"
                             onClick={(e) => {
