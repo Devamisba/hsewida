@@ -59,19 +59,19 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
   {
     id: "dashboard",
     name: "Dashboard",
-    description: "Ringkasan metrik, statistik tren izin kerja, dan monitor aktivitas lapangan",
+    description: "Mengatur tampilan ringkasan izin kerja dan pantauan lapangan di halaman utama",
     icon: LayoutDashboard,
     submodules: [
       {
         id: "dashboard_permits",
         name: "Ringkasan Izin Kerja & Statistik",
-        description: "Kartu status izin kerja, Safe Man-Hours & grafik tren pengajuan",
+        description: "Menampilkan kartu statistik izin, pekerjaan aktif hari ini, antrean persetujuan, & profil risiko",
         actions: { view: "dashboard.permits.view" },
       },
       {
         id: "dashboard_monitoring",
         name: "Monitor Vendor & Patroli Aktif",
-        description: "Tabel Fokus Patroli Risiko Tinggi (HSE) & Monitor Vendor Hari Ini (HRD&GA)",
+        description: "Menampilkan fokus patroli risiko tinggi (HSE) & daftar vendor aktif hari ini (HRD & GA)",
         actions: { view: "dashboard.monitoring.view" },
       },
     ],
@@ -79,13 +79,13 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
   {
     id: "perizinan",
     name: "Perizinan",
-    description: "Sub-menu Sidebar Perizinan: Izin Kerja, Izin Saya, Review Izin (4 Tahap + Close-Out), & Riwayat",
+    description: "Mengatur akses pengajuan izin kerja, daftar izin, persetujuan 4 tahap, hingga riwayat",
     icon: FileText,
     submodules: [
       {
         id: "permits_request",
-        name: "Izin Kerja (Pengajuan Baru & Perpanjangan)",
-        description: "Menu Izin Kerja (/create-request), perpanjangan H-3 & pengajuan ulang",
+        name: "Pengajuan Izin Kerja Baru",
+        description: "Mengajukan izin kerja baru, perpanjangan masa berlaku, atau pengajuan ulang",
         actions: {
           view: "permits.request.view",
           create: "permits.request.create",
@@ -94,8 +94,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "permits_own",
-        name: "Izin Saya & Cetak Lembar QR",
-        description: "Menu Izin Saya (/my-requests) & pencetakan dokumen Work Permit",
+        name: "Izin Saya & Cetak QR",
+        description: "Melihat daftar izin kerja yang diajukan sendiri serta mencetak dokumen izin & QR",
         actions: {
           view: "permits.own.view",
           manage: "permits.own.manage",
@@ -103,8 +103,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_pic",
-        name: "Review Izin — Tahap 1 (PIC Widatra)",
-        description: "Menu Review Izin: antrean & persetujuan tahap PIC Internal PT Widatra Bhakti",
+        name: "Review Tahap 1 — PIC Widatra",
+        description: "Melihat antrean dan menyetujui izin kerja dari sisi penanggung jawab internal",
         actions: {
           view: "review.pic.view",
           approve: "review.pic.approve",
@@ -112,8 +112,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_hse",
-        name: "Review Izin — Tahap 2 (Safety Officer / HSE)",
-        description: "Menu Review Izin: antrean & verifikasi K3, APD wajib, serta JSA",
+        name: "Review Tahap 2 — Safety Officer",
+        description: "Memeriksa dan menyetujui kelengkapan syarat K3, APD wajib, serta JSA",
         actions: {
           view: "review.hse.view",
           approve: "review.hse.approve",
@@ -121,8 +121,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_ga_dept",
-        name: "Review Izin — Tahap 3 (HRD & GA Dept Head)",
-        description: "Menu Review Izin: antrean & validasi administratif area serta dokumen pekerja",
+        name: "Review Tahap 3 — HRD & GA Dept Head",
+        description: "Memeriksa kesesuaian area kerja dan kelengkapan dokumen pekerja",
         actions: {
           view: "review.ga_dept.view",
           approve: "review.ga_dept.approve",
@@ -130,8 +130,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_ga_div",
-        name: "Review Izin — Tahap 4 (HRD & GA Division Head)",
-        description: "Menu Review Izin: otorisasi akhir untuk menerbitkan status izin Disetujui",
+        name: "Review Tahap 4 — HRD & GA Division Head",
+        description: "Memberikan persetujuan akhir agar izin kerja resmi berlaku",
         actions: {
           view: "review.ga_div.view",
           approve: "review.ga_div.approve",
@@ -139,8 +139,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "review_close",
-        name: "Review Izin — Penutupan Permit (Close-Out)",
-        description: "Aksi menutup izin kerja aktif menjadi Selesai setelah housekeeping aman",
+        name: "Penutupan Izin Kerja (Selesai)",
+        description: "Menutup izin kerja yang pekerjaannya sudah rampung dan area kembali aman",
         actions: {
           manage: "review.close.manage",
         },
@@ -148,7 +148,7 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       {
         id: "permits_history",
         name: "Riwayat & Ekspor Arsip Izin",
-        description: "Menu Riwayat (/history): VIEW = lihat arsip sendiri, MANAGE = lihat semua & Export Excel",
+        description: "Melihat arsip izin kerja sendiri (View) atau seluruh arsip & ekspor Excel (Manage)",
         actions: {
           view: "permits.history.view",
           manage: "permits.history.manage",
@@ -156,8 +156,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "permits_qr",
-        name: "Verifikasi QR Publik / Gerbang",
-        description: "Validasi keabsahan lembar izin kerja lewat pemindaian QR Code",
+        name: "Cek Keabsahan QR Gerbang",
+        description: "Memindai dan memeriksa status keabsahan izin kerja melalui QR Code",
         actions: {
           view: "permits.qr.view",
         },
@@ -166,14 +166,14 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
   },
   {
     id: "workers",
-    name: "Tenaga Kerja & Dokumen Pendukung",
-    description: "Data personel kontraktor, foto KTP/ID Card, dan verifikasi dokumen BPJS/Asuransi",
+    name: "Tenaga Kerja & Dokumen",
+    description: "Mengatur akses data pekerja kontraktor beserta dokumen identitas dan asuransi",
     icon: Users,
     submodules: [
       {
         id: "workers_data",
-        name: "Data Tenaga Kerja & ID Card",
-        description: "Input dan pengelolaan daftar pekerja eksternal beserta foto KTP",
+        name: "Data Tenaga Kerja & Identitas",
+        description: "Menambah, mengubah, atau menghapus data pekerja eksternal beserta foto KTP/ID Card",
         actions: {
           view: "workers.data.view",
           create: "workers.data.create",
@@ -184,7 +184,7 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       {
         id: "workers_docs",
         name: "Dokumen BPJS & Asuransi Pekerja",
-        description: "CREATE = unggah berkas kepesertaan, APPROVE = verifikasi kelayakan dokumen",
+        description: "Mengunggah berkas kepesertaan BPJS/asuransi dan memverifikasi kelayakannya",
         actions: {
           view: "workers.docs.view",
           create: "workers.docs.create",
@@ -196,14 +196,14 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
   },
   {
     id: "monitoring",
-    name: "Monitoring",
-    description: "Sub-menu Sidebar Monitoring: Monitoring K3, Inspeksi K3, Refill/CAPA, & Peta GIS Geofence",
+    name: "Monitoring K3",
+    description: "Mengatur akses pemantauan fasilitas K3, inspeksi lapangan, laporan audit, & peta GIS",
     icon: Activity,
     submodules: [
       {
         id: "mon_facilities",
-        name: "Monitoring K3 (Data Unit & SPI)",
-        description: "Menu Monitoring K3 (/monitoring), import Excel, cetak stiker QR & grafik SPI",
+        name: "Data Fasilitas K3 & Stiker QR",
+        description: "Melihat dan mengelola unit K3 (APAR, Hydrant, P3K, dll.), impor data, serta cetak stiker QR",
         actions: {
           view: "monitoring.facilities.view",
           create: "monitoring.facilities.create",
@@ -214,8 +214,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "mon_inspections",
-        name: "Inspeksi K3 & Scan QR Lapangan",
-        description: "Menu Inspeksi K3 (/inspeksi) & Scan QR: CREATE = Input Cek Unit (Inspektor), APPROVE = Verifikasi Safety Officer",
+        name: "Inspeksi Lapangan & Scan QR",
+        description: "Mengisi cek fisik unit K3 di lapangan dan memverifikasi hasil inspeksi",
         actions: {
           view: "monitoring.inspections.view",
           create: "monitoring.inspections.create",
@@ -225,8 +225,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "mon_reports",
-        name: "Laporan Audit K3 & Approval",
-        description: "CREATE = Buat & Ajukan (Inspektor/Safety Unit Head), APPROVE = Approval Safety Officer, MANAGE = Approval Final HSE Section Head",
+        name: "Laporan Audit K3 & Persetujuan",
+        description: "Membuat laporan audit (Create), verifikasi Safety Officer (Approve), & pengesahan HSE Section Head (Manage)",
         actions: {
           view: "monitoring.reports.view",
           create: "monitoring.reports.create",
@@ -236,8 +236,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "mon_capa",
-        name: "Refill APAR/P3K & Manajemen CAPA",
-        description: "Catat pengisian ulang APAR, restock 21 item P3K, serta buka/tutup CAPA",
+        name: "Isi Ulang APAR/P3K & Tindak Lanjut",
+        description: "Mencatat pengisian ulang APAR, restock kotak P3K, serta penyelesaian temuan kerusakan",
         actions: {
           view: "monitoring.capa.view",
           create: "monitoring.capa.create",
@@ -247,8 +247,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "mon_gis",
-        name: "Peta GIS & Geofence",
-        description: "Menu Peta GIS (/gis-map): EDIT = atur koordinat unit, MANAGE = atur radius pabrik",
+        name: "Peta Lokasi (GIS) & Radius Pabrik",
+        description: "Melihat peta sebaran alat K3, mengatur titik koordinat unit, dan batas radius pabrik",
         actions: {
           view: "monitoring.gis.view",
           edit: "monitoring.gis.edit",
@@ -260,13 +260,13 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
   {
     id: "master",
     name: "Master Data",
-    description: "Seluruh Tab Master Data: Pengguna & RBAC, Jenis Izin, APD, Lokasi & Vendor, Kebijakan, & Checklist",
+    description: "Mengatur data acuan sistem: akun pengguna, hak akses, jenis izin, APD, lokasi, & checklist",
     icon: Building2,
     submodules: [
       {
         id: "rbac_users",
-        name: "Hak Akses — Daftar Pengguna (Users)",
-        description: "CRUD akun login user/vendor serta MANAGE untuk Reset Password",
+        name: "Daftar Akun Pengguna",
+        description: "Mengelola akun pengguna sistem/vendor serta reset kata sandi (Manage)",
         actions: {
           view: "rbac.users.view",
           create: "rbac.users.create",
@@ -277,8 +277,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "rbac_roles",
-        name: "Hak Akses — Peran & Matriks Wewenang (RBAC)",
-        description: "Kelola role kustom dan simpan perubahan Permission Matrix",
+        name: "Peran & Pengaturan Hak Akses",
+        description: "Mengelola daftar peran (role) dan mengatur izin akses tiap menu",
         actions: {
           view: "rbac.roles.view",
           create: "rbac.roles.create",
@@ -289,8 +289,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "master_permit_types",
-        name: "Jenis Izin Kerja (Permit Types)",
-        description: "Kategori izin kerja & MANAGE untuk mapping APD wajib per jenis izin",
+        name: "Jenis Izin Kerja",
+        description: "Mengelola kategori izin kerja dan mengatur APD wajib untuk tiap jenis izin",
         actions: {
           view: "master.permit_types.view",
           create: "master.permit_types.create",
@@ -301,8 +301,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "master_ppe",
-        name: "Alat Pelindung Diri (PPE / APD)",
-        description: "Daftar perlengkapan APD standar per kategori risiko",
+        name: "Daftar Alat Pelindung Diri (APD)",
+        description: "Mengelola daftar perlengkapan APD standar yang tersedia di formulir izin",
         actions: {
           view: "master.ppe.view",
           create: "master.ppe.create",
@@ -312,8 +312,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "master_loc_vendor",
-        name: "Lokasi Pabrik & Rekanan Vendor",
-        description: "Master area lokasi kerja pabrik dan database perusahaan rekanan vendor",
+        name: "Lokasi Kerja, Zona & Vendor",
+        description: "Mengelola daftar lokasi fasilitas, zona kawasan pabrik, dan perusahaan vendor",
         actions: {
           view: "master.loc_vendor.view",
           create: "master.loc_vendor.create",
@@ -323,8 +323,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "master_settings",
-        name: "Kebijakan K3, Workflow & Branding",
-        description: "Durasi izin, lead time H-3, geofence pabrik & MANAGE untuk logo/tampilan login",
+        name: "Pengaturan Sistem, Geofence & Logo",
+        description: "Mengatur batas waktu izin, radius GPS pabrik, serta logo & tampilan halaman login",
         actions: {
           view: "master.settings.view",
           edit: "master.settings.edit",
@@ -333,8 +333,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "master_checklists",
-        name: "Checklist & Parameter K3",
-        description: "Parameter inspeksi APAR, Hydrant, P3K (21 item), dll. + MANAGE urutan tampil",
+        name: "Daftar Cek Inspeksi K3",
+        description: "Mengelola item pemeriksaan untuk APAR, Hydrant, P3K, dan fasilitas K3 lainnya",
         actions: {
           view: "master.checklists.view",
           create: "master.checklists.create",
