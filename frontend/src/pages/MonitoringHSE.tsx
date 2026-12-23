@@ -1424,7 +1424,7 @@ function FacilityDataTable({
                   <tr key={facility.id} className="hover:bg-gray-50/70 transition-colors">
                     {/* ID & QR Tag */}
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex flex-col">
+                      <div className="flex flex-col items-start gap-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-gray-900 text-sm">{facility.code}</span>
                           {catTheme && (
@@ -1433,20 +1433,18 @@ function FacilityDataTable({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="font-mono text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded flex items-center gap-1">
-                            <Tag size={10} className="text-gray-400" />
-                            {facility.qr_code_id || `QR-${facility.code}`}
-                          </span>
-                          <span className={cn(
-                            "text-[10px] font-bold px-1.5 py-0.5 rounded",
-                            isConsumable 
-                              ? "bg-amber-100 text-amber-800" 
-                              : "bg-slate-100 text-slate-700"
-                          )}>
-                            {isConsumable ? "Consumable" : "Kondisi"}
-                          </span>
-                        </div>
+                        <span className="font-mono text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
+                          <Tag size={10} className="text-gray-400" />
+                          {facility.qr_code_id || `QR-${facility.code}`}
+                        </span>
+                        <span className={cn(
+                          "text-[10px] font-bold px-1.5 py-0.5 rounded w-fit",
+                          isConsumable 
+                            ? "bg-amber-100 text-amber-800" 
+                            : "bg-slate-100 text-slate-700"
+                        )}>
+                          {isConsumable ? "Consumable" : "Kondisi"}
+                        </span>
                       </div>
                     </td>
 
@@ -1689,7 +1687,7 @@ function FacilityDataTable({
               <div key={facility.id} className="p-3.5 hover:bg-gray-50/70 transition-colors space-y-2.5">
                 {/* Header: Code, QR Chip, Consumable Tag & Status Badge */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-col">
+                  <div className="flex flex-col items-start gap-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-black text-gray-900 text-sm">{facility.code}</span>
                       {catTheme && (
@@ -1697,18 +1695,18 @@ function FacilityDataTable({
                           {catTheme.label}
                         </span>
                       )}
-                      <span className={cn(
-                        "text-[9px] font-bold px-1.5 py-0.5 rounded",
-                        isConsumable 
-                          ? "bg-amber-100 text-amber-800" 
-                          : "bg-slate-100 text-slate-700"
-                      )}>
-                        {isConsumable ? "Consumable" : "Kondisi"}
-                      </span>
                     </div>
-                    <span className="font-mono text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded flex items-center gap-1 mt-1 w-fit">
+                    <span className="font-mono text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
                       <Tag size={9} className="text-gray-400" />
                       {facility.qr_code_id || `QR-${facility.code}`}
+                    </span>
+                    <span className={cn(
+                      "text-[9px] font-bold px-1.5 py-0.5 rounded w-fit",
+                      isConsumable 
+                        ? "bg-amber-100 text-amber-800" 
+                        : "bg-slate-100 text-slate-700"
+                    )}>
+                      {isConsumable ? "Consumable" : "Kondisi"}
                     </span>
                   </div>
 
