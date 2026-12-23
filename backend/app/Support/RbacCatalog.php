@@ -182,7 +182,6 @@ class RbacCatalog
                 'monitoring.reports.approve_safety_officer',
             ], $allMonitoring, $allOperationalMaster))),
             'inspektor' => [
-                'dashboard.monitoring.view',
                 'dashboard.k3_summary.view',
                 'permits.qr.view',
                 'monitoring.facilities.view',
@@ -196,10 +195,7 @@ class RbacCatalog
                 'monitoring.reports.create',
             ],
             'hse_section_head' => [
-                'dashboard.monitoring.view',
                 'dashboard.k3_summary.view',
-                'permits.history.view',
-                'permits.history.manage',
                 'permits.qr.view',
                 'monitoring.facilities.view',
                 'monitoring.inspections.view',

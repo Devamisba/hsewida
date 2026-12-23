@@ -210,7 +210,6 @@ export default function DashboardHSEPage() {
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
   const canInspect = auth.hasPermission("monitoring.inspections.create");
   const canViewPermitDashboard = auth.hasPermission("dashboard.permits.view");
-  const canViewPatrolFocus = auth.hasPermission("dashboard.monitoring.view");
   const canViewReview = auth.hasAnyPermission([
     "review.pic.view",
     "review.pic.approve",
@@ -222,6 +221,7 @@ export default function DashboardHSEPage() {
     "review.ga_div.approve",
     "review.close.manage",
   ]);
+  const canViewPatrolFocus = auth.hasPermission("dashboard.monitoring.view") && canViewReview;
   const canViewButuhPersetujuan = canViewPermitDashboard && canViewReview;
   const hasLeftPermitColumn = canViewButuhPersetujuan || canViewPatrolFocus;
   const hasRightPermitChart = canViewPermitDashboard;
@@ -234,7 +234,7 @@ export default function DashboardHSEPage() {
         <div className="max-w-7xl mx-auto space-y-6">
           
           {/* Header Action Bar */}
-          <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
+          <div className="flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-center">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Portal Keselamatan Kerja (HSE)</h2>
               <p className="text-sm text-gray-500 mt-1">
@@ -244,11 +244,11 @@ export default function DashboardHSEPage() {
               </p>
             </div>
             
-            <div className="flex flex-wrap gap-2 w-full lg:w-auto">
+            <div className="flex flex-wrap gap-2 w-full xl:w-auto xl:shrink-0">
               {canViewReview && (
                 <button 
                   onClick={() => navigate('/review')}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-success-container/30 text-success border border-success/30 px-3.5 py-2 rounded-lg hover:bg-success-container/50 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                  className="flex-1 sm:flex-none whitespace-nowrap flex items-center justify-center gap-2 bg-success-container/30 text-success border border-success/30 px-3.5 py-2 rounded-lg hover:bg-success-container/50 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
                 >
                   <ScanLine size={16} /> Antrean Review Izin
                 </button>
@@ -256,7 +256,7 @@ export default function DashboardHSEPage() {
               {canViewMonitoringPage && (
                 <button 
                   onClick={() => navigate('/monitoring')}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg hover:bg-blue-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                  className="flex-1 sm:flex-none whitespace-nowrap flex items-center justify-center gap-2 bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg hover:bg-blue-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
                 >
                   <ShieldCheck size={16} /> Monitoring K3
                 </button>
@@ -264,7 +264,7 @@ export default function DashboardHSEPage() {
               {canViewInspections && (
                 <button 
                   onClick={() => navigate('/inspeksi')}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-lg hover:bg-amber-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                  className="flex-1 sm:flex-none whitespace-nowrap flex items-center justify-center gap-2 bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-lg hover:bg-amber-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
                 >
                   <ClipboardCheck size={16} /> Inspeksi Lapangan
                 </button>
@@ -273,7 +273,7 @@ export default function DashboardHSEPage() {
                 <button
                   type="button"
                   onClick={() => setScannerModalOpen(true)}
-                  className="flex-1 sm:flex-none min-h-[42px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-95"
+                  className="flex-1 sm:flex-none whitespace-nowrap min-h-[40px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-95"
                   title="Buka Kamera Scan QR untuk Inspeksi Cepat"
                 >
                   <Camera size={16} /> Scan Kamera
