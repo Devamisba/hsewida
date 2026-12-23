@@ -203,6 +203,7 @@ class RbacCatalog
                 'permits.qr.view',
                 'monitoring.facilities.view',
                 'monitoring.inspections.view',
+                'monitoring.inspections.create',
                 'monitoring.inspections.manage',
                 'monitoring.capa.view',
                 'monitoring.gis.view',

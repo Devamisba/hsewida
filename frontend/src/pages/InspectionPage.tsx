@@ -4,7 +4,7 @@ import { Header } from "@/components/Header";
 import { 
   MapPin, 
   RefreshCw, 
-  QrCode, 
+  Camera,
   Trash2, 
   Loader2 
 } from "lucide-react";
@@ -16,6 +16,7 @@ import { FacilityQrStickerModal } from "@/components/FacilityQrStickerModal";
 import { QrScanFieldModal } from "@/components/QrScanFieldModal";
 import { EditFacilityModal } from "@/components/EditFacilityModal";
 import { RecordRefillModal } from "@/components/RecordRefillModal";
+import { FloatingCameraScanButton } from "@/components/QuickCameraInspectionWidget";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -174,10 +175,10 @@ export default function InspectionPage() {
                   type="button"
                   onClick={() => setScannerModalOpen(true)}
                   className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95"
-                  title="Scan QR Code Alat di Lapangan"
+                  title="Buka Kamera Scan QR di Lapangan"
                 >
-                  <QrCode size={14} />
-                  <span>Scan QR Lapangan</span>
+                  <Camera size={15} />
+                  <span>Scan Kamera</span>
                 </button>
               )}
             </div>
@@ -339,6 +340,11 @@ export default function InspectionPage() {
           </div>
         </div>
       )}
+
+      <FloatingCameraScanButton
+        visible={canInspect && !scannerModalOpen && !modalOpen && !detailModalOpen && !editModalOpen && !stickerModalOpen && !refillModalOpen && !deleteConfirmOpen}
+        onClick={() => setScannerModalOpen(true)}
+      />
     </div>
   );
 }

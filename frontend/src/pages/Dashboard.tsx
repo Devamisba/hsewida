@@ -13,7 +13,8 @@ import {
   FileCheck,
   ChevronRight,
   ArrowRight, 
-  Loader2
+  Loader2,
+  Camera
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { cn, formatDateDDMMYY } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection, MONITORING_DASHBOARD_PERMISSIONS } from "@/components/K3MonitoringSummarySection";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { DashboardCameraModals, FloatingCameraScanButton } from "@/components/QuickCameraInspectionWidget";
 
 export default function DashboardPage() {
   const [, setAuthSyncTick] = useState(0);
@@ -58,6 +60,8 @@ export default function DashboardPage() {
   const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
   const [extensionWindowDays, setExtensionWindowDays] = useState(3);
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [cameraInspectModalOpen, setCameraInspectModalOpen] = useState(false);
   const navigate = useNavigate();
   const user = auth.getUser();
   const userName = user?.name || "Mitra Rekanan PT Widatra Bhakti";
@@ -79,6 +83,7 @@ export default function DashboardPage() {
     ]);
   const canViewButuhPersetujuan = canViewPermitDashboard && canReviewPermits;
   const canViewMonitoring = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
+  const canInspect = auth.hasPermission("monitoring.inspections.create");
 
   useEffect(() => {
     const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
@@ -206,6 +211,16 @@ export default function DashboardPage() {
               <h2 className="text-2xl font-bold text-gray-900">Selamat Datang, {userName}!</h2>
               <p className="text-sm text-gray-500 mt-1">Pantau status izin kerja operasional Anda hari ini.</p>
             </div>
+            {canInspect && (
+              <button
+                type="button"
+                onClick={() => setScannerModalOpen(true)}
+                className="min-h-[42px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-95"
+                title="Buka Kamera Scan QR untuk Inspeksi Cepat"
+              >
+                <Camera size={16} /> Scan Kamera
+              </button>
+            )}
           </div>
 {/* Alert K3 (Khusus Vendor / Pemohon) */}
 {isVendorRole && canViewPermitDashboard && dashboardData.expiringSoonCount > 0 && (
@@ -481,6 +496,18 @@ export default function DashboardPage() {
         extensionWindowDays={extensionWindowDays}
         enableInlineReview={detailMode === 'review'}
         onReviewSuccess={() => fetchDashboard(true)}
+      />
+
+      <DashboardCameraModals
+        scannerOpen={scannerModalOpen}
+        onCloseScanner={() => setScannerModalOpen(false)}
+        onInspectModalOpenChange={setCameraInspectModalOpen}
+        onInspectionSuccess={() => fetchDashboard(true)}
+      />
+
+      <FloatingCameraScanButton
+        visible={canInspect && !scannerModalOpen && !cameraInspectModalOpen && !selectedPermit}
+        onClick={() => setScannerModalOpen(true)}
       />
     </div>
   );

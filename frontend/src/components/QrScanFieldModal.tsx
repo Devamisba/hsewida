@@ -144,13 +144,19 @@ export function QrScanFieldModal({ isOpen, onClose, onScanSuccess }: QrScanField
         const html5QrCode = new Html5Qrcode("qr-camera-reader", { verbose: false });
         scannerRef.current = html5QrCode;
 
-        // Query available cameras
+        // Query available cameras (prefer back/rear camera when cameraIdx < 0)
         let deviceIdToUse = "";
         try {
           const availableCameras = await Html5Qrcode.getCameras();
           if (availableCameras && availableCameras.length > 0) {
             setCameras(availableCameras.map(c => ({ id: c.id, label: c.label || `Kamera ${c.id.slice(0, 5)}` })));
-            const chosen = availableCameras[cameraIdx % availableCameras.length];
+            let targetIdx = cameraIdx;
+            if (cameraIdx < 0) {
+              const rearIdx = availableCameras.findIndex((c) => /back|rear|environment|belakang/i.test(c.label || ""));
+              targetIdx = rearIdx >= 0 ? rearIdx : 0;
+              setActiveCameraIndex(targetIdx);
+            }
+            const chosen = availableCameras[targetIdx % availableCameras.length];
             deviceIdToUse = chosen.id;
           }
         } catch (_) {
@@ -205,7 +211,7 @@ export function QrScanFieldModal({ isOpen, onClose, onScanSuccess }: QrScanField
     if (isOpen) {
       setError("");
       setScanSuccessMsg("");
-      startCamera(0);
+      startCamera(-1);
     } else {
       stopScanner();
       setCameraStatus("idle");

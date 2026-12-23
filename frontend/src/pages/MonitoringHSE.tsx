@@ -30,7 +30,8 @@ import {
   ChevronLeft,
   ChevronRight,
   MoreVertical,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Camera
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
@@ -43,6 +44,7 @@ import { QrScanFieldModal } from "@/components/QrScanFieldModal";
 import { RefillQueueModal } from "@/components/RefillQueueModal";
 import { FacilityDetailActionModal } from "@/components/FacilityDetailActionModal";
 import { ImportFacilityModal } from "@/components/ImportFacilityModal";
+import { FloatingCameraScanButton } from "@/components/QuickCameraInspectionWidget";
 import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimeline";
 import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
@@ -424,10 +426,10 @@ export default function MonitoringHSEPage() {
                   type="button"
                   onClick={() => setScannerModalOpen(true)}
                   className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer active:scale-95 shrink-0"
-                  title="Scan QR Code Alat di Lapangan"
+                  title="Buka Kamera Scan QR di Lapangan"
                 >
-                  <QrCode size={15} />
-                  <span>Scan QR</span>
+                  <Camera size={15} />
+                  <span>Scan Kamera</span>
                 </button>
               )}
 
@@ -940,6 +942,11 @@ export default function MonitoringHSEPage() {
           </div>
         </div>
       )}
+
+      <FloatingCameraScanButton
+        visible={canCreateInspection && !scannerModalOpen && !modalOpen && !addModalOpen && !reportModalOpen && !importModalOpen && !stickerModalOpen && !refillModalOpen && !refillQueueOpen && !detailModalOpen && !editModalOpen && !deleteConfirmOpen}
+        onClick={() => setScannerModalOpen(true)}
+      />
     </div>
   );
 }

@@ -19,7 +19,8 @@ import {
   DoorOpen,
   ArrowRight,
   Layers,
-  Loader2
+  Loader2,
+  Camera
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { cn, formatDateDDMMYY } from "@/lib/utils";
@@ -29,6 +30,7 @@ import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPe
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { K3MonitoringSummarySection, MONITORING_DASHBOARD_PERMISSIONS } from "@/components/K3MonitoringSummarySection";
+import { DashboardCameraModals, FloatingCameraScanButton } from "@/components/QuickCameraInspectionWidget";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -56,6 +58,8 @@ export default function DashboardHSEPage() {
   const [detailMode, setDetailMode] = useState<'view' | 'review'>('view');
   const [loadingPermitId, setLoadingPermitId] = useState<string | number | null>(null);
   const [extensionWindowDays, setExtensionWindowDays] = useState(3);
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [cameraInspectModalOpen, setCameraInspectModalOpen] = useState(false);
   const [dashboardData, setDashboardData] = useState<any>({
     pendingReviewCount: 0,
     pendingReview: [],
@@ -204,6 +208,7 @@ export default function DashboardHSEPage() {
     "monitoring.inspections.manage",
   ]);
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
+  const canInspect = auth.hasPermission("monitoring.inspections.create");
   const canViewPermitDashboard = auth.hasPermission("dashboard.permits.view");
   const canViewPatrolFocus = auth.hasPermission("dashboard.monitoring.view");
   const canViewReview = auth.hasAnyPermission([
@@ -262,6 +267,16 @@ export default function DashboardHSEPage() {
                   className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-lg hover:bg-amber-100 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
                 >
                   <ClipboardCheck size={16} /> Inspeksi Lapangan
+                </button>
+              )}
+              {canInspect && (
+                <button
+                  type="button"
+                  onClick={() => setScannerModalOpen(true)}
+                  className="flex-1 sm:flex-none min-h-[42px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-95"
+                  title="Buka Kamera Scan QR untuk Inspeksi Cepat"
+                >
+                  <Camera size={16} /> Scan Kamera
                 </button>
               )}
             </div>
@@ -559,6 +574,18 @@ export default function DashboardHSEPage() {
         extensionWindowDays={extensionWindowDays}
         enableInlineReview={detailMode === 'review'}
         onReviewSuccess={() => fetchDashboard(true)}
+      />
+
+      <DashboardCameraModals
+        scannerOpen={scannerModalOpen}
+        onCloseScanner={() => setScannerModalOpen(false)}
+        onInspectModalOpenChange={setCameraInspectModalOpen}
+        onInspectionSuccess={() => fetchDashboard(true)}
+      />
+
+      <FloatingCameraScanButton
+        visible={canInspect && !scannerModalOpen && !cameraInspectModalOpen && !selectedPermit}
+        onClick={() => setScannerModalOpen(true)}
       />
     </div>
   );
