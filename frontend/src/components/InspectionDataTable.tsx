@@ -112,6 +112,7 @@ export function InspectionDataTable({
   const [submittingVerify, setSubmittingVerify] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
+  const [, setAuthSyncTick] = useState(0);
   const currentUser = auth.getUser();
   const canInspect = auth.hasPermission("monitoring.inspections.create");
   const canVerify = auth.hasPermission("monitoring.inspections.approve");
@@ -123,6 +124,12 @@ export function InspectionDataTable({
     "monitoring.inspections.manage",
   ]);
   const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
+
+  useEffect(() => {
+    const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
+    window.addEventListener("auth:user-updated", onAuthUpdate);
+    return () => window.removeEventListener("auth:user-updated", onAuthUpdate);
+  }, []);
 
   const refreshReportCounts = useCallback(async () => {
     try {
