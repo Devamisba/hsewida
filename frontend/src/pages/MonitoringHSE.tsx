@@ -1379,14 +1379,14 @@ function FacilityDataTable({
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">ID & QR Tag</th>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Nama Item</th>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Lokasi</th>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Spesifikasi</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">ID & QR Tag</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap min-w-[150px]">Nama Item</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap min-w-[160px]">Lokasi</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Spesifikasi</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Siklus / Masa Berlaku</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Inspeksi Bulan Ini</th>
               <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider">Status K3</th>
-              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider text-right">Aksi</th>
+              <th className="px-4 py-3 font-bold text-gray-700 text-xs uppercase tracking-wider text-right whitespace-nowrap">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -1449,7 +1449,7 @@ function FacilityDataTable({
                     </td>
 
                     {/* Nama Item */}
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 min-w-[150px]">
                       <div className="max-w-[220px]">
                         <div className="font-bold text-gray-900 text-sm truncate" title={displayName}>
                           {displayName}
@@ -1468,7 +1468,7 @@ function FacilityDataTable({
                     </td>
 
                     {/* Lokasi Detail Penempatan */}
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 min-w-[160px]">
                       <div className="max-w-[220px] flex items-start gap-1.5 text-xs font-medium text-gray-700" title={detailLocation}>
                         <MapPin size={13} className="text-rose-500 shrink-0 mt-0.5" />
                         <span className="line-clamp-2">{detailLocation}</span>
