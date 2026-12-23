@@ -151,6 +151,18 @@ export const NAVIGATION_CONFIG: NavItem[] = [
         roles: ["admin", "hse", "pic_k3", "inspektor", "hse_section_head"],
         permissions: ["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"],
       },
+      {
+        name: "Laporan Audit K3",
+        href: "/laporan-audit",
+        icon: FileText,
+        roles: ["admin", "hse", "inspektor", "hse_section_head"],
+        permissions: [
+          "monitoring.reports.view",
+          "monitoring.reports.create",
+          "monitoring.reports.approve_safety_officer",
+          "monitoring.reports.approve_section_head",
+        ],
+      },
     ],
   },
 

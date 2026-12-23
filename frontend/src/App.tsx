@@ -17,6 +17,7 @@ import ReviewRequestsPage from '@/pages/ReviewRequests';
 import MonitoringHSEPage from '@/pages/MonitoringHSE';
 import InspectionPage from '@/pages/InspectionPage';
 import GisGeofencePage from '@/pages/GisGeofencePage';
+import AuditReportsPage from '@/pages/AuditReportsPage';
 import ProfilePage from '@/pages/Profile';
 import MasterDataPage from '@/pages/MasterData';
 import PublicQrVerifyPage from '@/pages/PublicQrVerify';
@@ -239,6 +240,21 @@ export default function App() {
               element={
                 <PermissionRoute permissions={['monitoring.gis.view', 'monitoring.gis.edit', 'monitoring.gis.manage']}>
                   <GisGeofencePage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="laporan-audit"
+              element={
+                <PermissionRoute
+                  permissions={[
+                    'monitoring.reports.view',
+                    'monitoring.reports.create',
+                    'monitoring.reports.approve_safety_officer',
+                    'monitoring.reports.approve_section_head',
+                  ]}
+                >
+                  <AuditReportsPage />
                 </PermissionRoute>
               }
             />

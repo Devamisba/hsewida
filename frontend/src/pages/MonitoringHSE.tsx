@@ -50,7 +50,6 @@ import { syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityDetailLocation } from "@/utils/facilityLocations";
-import { AuditReportApprovalModal } from "@/components/AuditReportApprovalModal";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
@@ -136,8 +135,6 @@ export default function MonitoringHSEPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [facilityToDelete, setFacilityToDelete] = useState<SafetyFacility | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [reportModalTab, setReportModalTab] = useState<"current" | "queue">("current");
   const [pendingReportCount, setPendingReportCount] = useState(0);
 
   // Selected items
@@ -284,8 +281,16 @@ export default function MonitoringHSEPage() {
   }, [refreshAuditReportCounts]);
 
   const handleOpenAuditReportModal = (tab: "current" | "queue" = "current") => {
-    setReportModalTab(tab);
-    setReportModalOpen(true);
+    const now = new Date();
+    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const cat = TAB_TO_CATEGORY[activeTab] || "all";
+    const params = new URLSearchParams({
+      month: curMonth,
+      category: cat,
+      zone: zoneFilter || "ALL",
+      tab,
+    });
+    navigate(`/laporan-audit?${params.toString()}`);
   };
 
   const handleRequestDelete = (facility: SafetyFacility) => {
@@ -798,15 +803,6 @@ export default function MonitoringHSEPage() {
       />
 
       {/* 2.1 Modal Import Excel Universal Fasilitas K3 */}
-      <AuditReportApprovalModal
-        isOpen={reportModalOpen}
-        onClose={() => setReportModalOpen(false)}
-        initialMonth={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`}
-        initialCategory={TAB_TO_CATEGORY[activeTab] || "all"}
-        initialZone={zoneFilter}
-        initialTab={reportModalTab}
-        onStatusChanged={refreshAuditReportCounts}
-      />
       <ImportFacilityModal
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
@@ -944,7 +940,7 @@ export default function MonitoringHSEPage() {
       )}
 
       <FloatingCameraScanButton
-        visible={canCreateInspection && !scannerModalOpen && !modalOpen && !addModalOpen && !reportModalOpen && !importModalOpen && !stickerModalOpen && !refillModalOpen && !refillQueueOpen && !detailModalOpen && !editModalOpen && !deleteConfirmOpen}
+        visible={canCreateInspection && !scannerModalOpen && !modalOpen && !addModalOpen && !importModalOpen && !stickerModalOpen && !refillModalOpen && !refillQueueOpen && !detailModalOpen && !editModalOpen && !deleteConfirmOpen}
         onClick={() => setScannerModalOpen(true)}
       />
     </div>

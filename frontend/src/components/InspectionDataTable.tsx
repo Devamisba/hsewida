@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
   Search, 
   CheckCircle2, 
@@ -21,7 +22,6 @@ import {
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
-import { AuditReportApprovalModal } from "@/components/AuditReportApprovalModal";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { parseLocalDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -84,10 +84,9 @@ export function InspectionDataTable({
   const [resultFilter, setResultFilter] = useState("ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [reportModalTab, setReportModalTab] = useState<"current" | "queue">("current");
   const [pendingReportCount, setPendingReportCount] = useState(0);
   const fetchSeqRef = useRef(0);
+  const navigate = useNavigate();
 
   // Pagination
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -321,10 +320,15 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Buka Modal Pengajuan, Approval & Export Laporan Audit K3 (PDF)
+  // Arahkan ke Menu Pengajuan, Approval & Export Laporan Audit K3 (PDF)
   const handleOpenAuditReport = (tab: "current" | "queue" = "current") => {
-    setReportModalTab(tab);
-    setReportModalOpen(true);
+    const params = new URLSearchParams({
+      month: selectedMonth,
+      category: facilityCategory || "all",
+      zone: selectedZone || "ALL",
+      tab,
+    });
+    navigate(`/laporan-audit?${params.toString()}`);
   };
 
   return (
@@ -1452,17 +1456,6 @@ export function InspectionDataTable({
           </div>
         </div>
       )}
-
-      {/* 7. MODAL APPROVAL & EXPORT LAPORAN AUDIT PDF */}
-      <AuditReportApprovalModal
-        isOpen={reportModalOpen}
-        onClose={() => setReportModalOpen(false)}
-        initialMonth={selectedMonth}
-        initialCategory={facilityCategory}
-        initialZone={selectedZone}
-        initialTab={reportModalTab}
-        onStatusChanged={refreshReportCounts}
-      />
 
     </div>
   );
