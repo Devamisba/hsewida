@@ -88,6 +88,7 @@ export default function AuditReportsPage() {
 
   const hasDetailIntent =
     searchParams.get("mode") === "detail" ||
+    searchParams.get("mode") === "new" ||
     searchParams.get("tab") === "current" ||
     Boolean(searchParams.get("report_id")) ||
     Boolean(searchParams.get("check_status")) ||
@@ -95,6 +96,7 @@ export default function AuditReportsPage() {
     Boolean(searchParams.get("status_k3"));
 
   const [viewMode, setViewMode] = useState<"list" | "detail">(hasDetailIntent ? "detail" : "list");
+  const [isNewDraft, setIsNewDraft] = useState<boolean>(searchParams.get("mode") === "new");
   const [selectedReportId, setSelectedReportId] = useState<number | null>(() => {
     const rid = searchParams.get("report_id");
     return rid ? Number(rid) || null : null;
@@ -142,7 +144,9 @@ export default function AuditReportsPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const canSubmitReport = auth.hasPermission("monitoring.reports.create");
+  const canSubmitReport =
+    auth.hasPermission("monitoring.reports.create") &&
+    (auth.getRole() || "").toLowerCase() !== "hse_section_head";
   const canApproveSafetyOfficer = auth.hasPermission("monitoring.reports.approve_safety_officer");
   const canApproveSectionHead = auth.hasPermission("monitoring.reports.approve_section_head");
 
@@ -156,8 +160,9 @@ export default function AuditReportsPage() {
   useEffect(() => {
     const m = searchParams.get("mode");
     const rid = searchParams.get("report_id");
-    if (m === "detail" || searchParams.get("tab") === "current" || rid) {
+    if (m === "detail" || m === "new" || searchParams.get("tab") === "current" || rid) {
       setViewMode("detail");
+      setIsNewDraft(m === "new");
       if (rid) setSelectedReportId(Number(rid) || null);
       else setSelectedReportId(null);
       if (searchParams.get("month")) setScopeMonth(searchParams.get("month")!);
@@ -218,7 +223,7 @@ export default function AuditReportsPage() {
         if (res?.success && res.data) {
           rep = res.data;
         }
-      } else {
+      } else if (!isNewDraft) {
         const res = await api.lookupAuditReport({
           month: scopeMonth,
           category: scopeCategory,
@@ -278,7 +283,7 @@ export default function AuditReportsPage() {
     } finally {
       setLoadingDetail(false);
     }
-  }, [viewMode, selectedReportId, scopeMonth, scopeCategory, scopeZone, filterScope]);
+  }, [viewMode, isNewDraft, selectedReportId, scopeMonth, scopeCategory, scopeZone, filterScope]);
 
   useEffect(() => {
     loadQueue();
@@ -290,6 +295,7 @@ export default function AuditReportsPage() {
 
   const handleBackToList = () => {
     setViewMode("list");
+    setIsNewDraft(false);
     setSelectedReportId(null);
     setReport(null);
     setFeedback(null);
@@ -300,6 +306,7 @@ export default function AuditReportsPage() {
   };
 
   const handleOpenExistingReport = (item: FacilityAuditReport) => {
+    setIsNewDraft(false);
     setSelectedReportId(item.id);
     setScopeMonth(item.report_month);
     setScopeCategory(normalizeCat(item.category));
@@ -313,6 +320,7 @@ export default function AuditReportsPage() {
   };
 
   const handleOpenNewDraft = () => {
+    setIsNewDraft(true);
     setSelectedReportId(null);
     setReport(null);
     setScopeMonth(getCurrentLocalMonth());
@@ -323,7 +331,7 @@ export default function AuditReportsPage() {
     setRejectMode(false);
     setActionNotes("");
     setViewMode("detail");
-    setSearchParams({ mode: "detail" }, { replace: true });
+    setSearchParams({ mode: "new" }, { replace: true });
   };
 
   const handleSubmitReport = async () => {
@@ -343,6 +351,7 @@ export default function AuditReportsPage() {
         search: filterScope.search,
       });
       if (res?.success) {
+        setIsNewDraft(false);
         setReport(res.data);
         setSelectedReportId(res.data?.id || null);
         if (Array.isArray(res.data?.snapshot_data)) {
@@ -405,7 +414,7 @@ export default function AuditReportsPage() {
         }
         setRejectMode(false);
         setRejectReason("");
-        setFeedback({ type: "success", text: res.message || "Laporan dikembalikan untuk revisi." });
+        setFeedback({ type: "success", text: res.message || "Laporan Audit K3 telah ditolak." });
         await loadQueue();
       } else {
         setFeedback({ type: "error", text: res?.message || "Gagal menolak laporan." });
@@ -418,7 +427,8 @@ export default function AuditReportsPage() {
   };
 
   const handleDownloadApprovedPdf = async () => {
-    if (!report || report.status !== "APPROVED") return;
+    if (!report) return;
+    if (report.status !== "APPROVED" && !canApproveSectionHead) return;
     setDownloadingPdf(true);
     setFeedback(null);
     try {
@@ -436,14 +446,16 @@ export default function AuditReportsPage() {
       }
 
       const effectiveScope = normalizeAuditFilterScope((fullReport.filter_scope || {}) as any);
+      const isSoSubmit = Boolean(fullReport.submitted_by_safety_officer);
       await exportAuditReportToPdf(rows, {
         category: fullReport.category,
         zoneLabel: fullReport.area_zone,
         month: fullReport.report_month,
         hasActiveFilter: hasCustomAuditFilter(effectiveScope),
         signatures: {
-          submittedByName: fullReport.submitted_by_name,
-          submittedAt: fullReport.submitted_at,
+          submittedByName: isSoSubmit ? null : fullReport.submitted_by_name,
+          submittedAt: isSoSubmit ? null : fullReport.submitted_at,
+          submittedBySafetyOfficer: isSoSubmit,
           safetyOfficerName: fullReport.safety_officer_name,
           safetyOfficerApprovedAt: fullReport.safety_officer_approved_at,
           sectionHeadName: fullReport.section_head_name,
@@ -480,7 +492,7 @@ export default function AuditReportsPage() {
       case "REJECTED":
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-            <XCircle size={12} /> Dikembalikan / Revisi
+            <XCircle size={12} /> Ditolak
           </span>
         );
       default:
@@ -664,7 +676,7 @@ export default function AuditReportsPage() {
                     label: `Menunggu HSE Section Head (${queueCounts.pending_hse_head})`,
                   },
                   { id: "APPROVED", label: `Disetujui (${queueCounts.approved})` },
-                  { id: "REJECTED", label: `Revisi (${queueCounts.rejected})` },
+                  { id: "REJECTED", label: `Ditolak (${queueCounts.rejected})` },
                 ].map((pill) => (
                   <button
                     key={pill.id}
@@ -891,25 +903,35 @@ export default function AuditReportsPage() {
 
                     {/* 3-Stage Stepper */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div
-                        className={cn(
-                          "p-3.5 rounded-xl border space-y-1",
-                          report?.submitted_at
-                            ? "bg-emerald-50/50 border-emerald-200"
-                            : "bg-white border-slate-200"
-                        )}
-                      >
-                        <div className="text-[10px] font-bold uppercase text-slate-500">1. Dibuat Oleh</div>
-                        <div className="font-bold text-slate-900">Safety Unit Head / Inspektor</div>
-                        {report?.submitted_at ? (
-                          <div className="text-[11px] text-emerald-800 space-y-0.5 pt-1 border-t border-emerald-200/70">
-                            <div className="font-semibold">{report.submitted_by_name}</div>
-                            <div className="text-[10px] text-slate-500">{formatTs(report.submitted_at)}</div>
+                      {report?.submitted_by_safety_officer ? (
+                        <div className="p-3.5 rounded-xl border bg-slate-100 border-slate-200 text-slate-400 space-y-1">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">1. Dibuat Oleh</div>
+                          <div className="font-bold text-slate-500">Safety Unit Head / Inspektor</div>
+                          <div className="text-[11px] text-slate-400 italic pt-1 border-t border-slate-200/80">
+                            Dilewati (Diajukan langsung oleh Safety Officer)
                           </div>
-                        ) : (
-                          <div className="text-[11px] text-slate-400 italic pt-1">Belum diajukan</div>
-                        )}
-                      </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={cn(
+                            "p-3.5 rounded-xl border space-y-1",
+                            report?.submitted_at
+                              ? "bg-emerald-50/50 border-emerald-200"
+                              : "bg-white border-slate-200"
+                          )}
+                        >
+                          <div className="text-[10px] font-bold uppercase text-slate-500">1. Dibuat Oleh</div>
+                          <div className="font-bold text-slate-900">Safety Unit Head / Inspektor</div>
+                          {report?.submitted_at ? (
+                            <div className="text-[11px] text-emerald-800 space-y-0.5 pt-1 border-t border-emerald-200/70">
+                              <div className="font-semibold">{report.submitted_by_name}</div>
+                              <div className="text-[10px] text-slate-500">{formatTs(report.submitted_at)}</div>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-slate-400 italic pt-1">Belum diajukan</div>
+                          )}
+                        </div>
+                      )}
 
                       <div
                         className={cn(
@@ -921,13 +943,20 @@ export default function AuditReportsPage() {
                             : "bg-white border-slate-200"
                         )}
                       >
-                        <div className="text-[10px] font-bold uppercase text-slate-500">2. Approval Tahap 1</div>
+                        <div className="text-[10px] font-bold uppercase text-slate-500">
+                          {report?.submitted_by_safety_officer ? "2. Mengajukan" : "2. Approval Tahap 1"}
+                        </div>
                         <div className="font-bold text-slate-900">Safety Officer</div>
                         {report?.safety_officer_approved_at ? (
                           <div className="text-[11px] text-emerald-800 space-y-0.5 pt-1 border-t border-emerald-200/70">
-                            <div className="font-semibold">{report.safety_officer_name}</div>
-                            <div className="text-[10px] text-slate-500">
-                              {formatTs(report.safety_officer_approved_at)}
+                            <div className="font-semibold">
+                              {report.safety_officer_name || report.submitted_by_name}
+                            </div>
+                            <div className="text-[10px] text-emerald-700 font-semibold">
+                              {report?.submitted_by_safety_officer ? "Mengajukan" : "Disetujui"} &bull;{" "}
+                              <span className="text-slate-500 font-normal">
+                                {formatTs(report.safety_officer_approved_at)}
+                              </span>
                             </div>
                           </div>
                         ) : (
@@ -968,7 +997,7 @@ export default function AuditReportsPage() {
                       <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-1 text-rose-900">
                         <div className="font-bold flex items-center gap-1.5">
                           <XCircle size={14} className="text-rose-600" />
-                          Dikembalikan oleh {report.rejected_by_name} ({formatTs(report.rejected_at)})
+                          Ditolak oleh {report.rejected_by_name} ({formatTs(report.rejected_at)})
                         </div>
                         <p className="text-xs text-rose-800">Alasan: {report.reject_reason}</p>
                       </div>
@@ -997,7 +1026,7 @@ export default function AuditReportsPage() {
                                 disabled={submitting}
                                 className="px-3.5 py-2 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-bold text-xs cursor-pointer"
                               >
-                                Kembalikan / Revisi
+                                Tolak
                               </button>
                               <button
                                 type="button"
@@ -1018,13 +1047,13 @@ export default function AuditReportsPage() {
                           <>
                             <div>
                               <label className="block font-bold text-rose-800 mb-1">
-                                Alasan Penolakan / Revisi *
+                                Alasan Penolakan *
                               </label>
                               <textarea
                                 rows={2}
                                 value={rejectReason}
                                 onChange={(e) => setRejectReason(e.target.value)}
-                                placeholder="Jelaskan bagian yang perlu diperbaiki oleh Inspektor..."
+                                placeholder="Tuliskan alasan penolakan laporan..."
                                 className="w-full p-2.5 border border-rose-300 rounded-lg bg-white text-xs focus:outline-none focus:border-rose-500"
                               />
                             </div>
@@ -1046,7 +1075,7 @@ export default function AuditReportsPage() {
                                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer disabled:opacity-60"
                               >
                                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
-                                <span>Kirim Revisi</span>
+                                <span>Tolak</span>
                               </button>
                             </div>
                           </>
@@ -1059,7 +1088,7 @@ export default function AuditReportsPage() {
                         <div className="font-bold text-blue-950">
                           {report?.status === "APPROVED"
                             ? "Ajukan Pembaruan Laporan Baru (Opsional jika ada cek unit terbaru)"
-                            : `Pengajuan Laporan oleh Inspektor (${unitCheckStats.total} Unit Terpilih)`}
+                            : `Pengajuan Laporan (${unitCheckStats.total} Unit Terpilih)`}
                         </div>
                         <textarea
                           rows={2}
@@ -1078,8 +1107,8 @@ export default function AuditReportsPage() {
                             {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                             <span>
                               {report?.status === "REJECTED"
-                                ? "Ajukan Ulang Laporan ke Safety Officer"
-                                : "Ajukan Laporan ke Safety Officer"}
+                                ? "Ajukan Ulang Laporan"
+                                : "Ajukan Laporan"}
                             </span>
                           </button>
                         </div>
@@ -1100,12 +1129,18 @@ export default function AuditReportsPage() {
                         </div>
                       )}
 
-                    {report?.status === "APPROVED" && (
+                    {(report?.status === "APPROVED" || (report && canApproveSectionHead)) && (
                       <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                          <div className="font-bold text-emerald-900">Laporan Sudah Disetujui Lengkap</div>
+                          <div className="font-bold text-emerald-900">
+                            {report.status === "APPROVED"
+                              ? "Laporan Sudah Disetujui Lengkap"
+                              : "Unduh PDF Laporan Audit K3 (Akses HSE Section Head)"}
+                          </div>
                           <p className="text-[11px] text-emerald-800">
-                            Tanda tangan digital Safety Unit Head, Safety Officer, &amp; HSE Section Head siap dicetak di PDF.
+                            {report.status === "APPROVED"
+                              ? "Tanda tangan digital sudah lengkap dan siap dicetak di PDF."
+                              : "Sebagai HSE Section Head, Anda dapat langsung mengunduh PDF laporan ini."}
                           </p>
                         </div>
                         <button

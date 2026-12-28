@@ -173,6 +173,9 @@ class FacilityAuditReportController extends Controller
         }
         $data['category_label'] = $this->formatCategoryLabel($report->category);
         $data['filter_summary'] = $this->buildFilterSummary($report->filter_scope);
+        $data['submitted_by_safety_officer'] =
+            (($report->filter_scope['submitted_by_role'] ?? '') === 'safety_officer') ||
+            ($report->submitted_by && $report->safety_officer_id && (int) $report->submitted_by === (int) $report->safety_officer_id);
         return $data;
     }
 
@@ -289,6 +292,15 @@ class FacilityAuditReportController extends Controller
         ]);
 
         $user = $request->user();
+        $roleCode = strtolower((string) ($user->role?->code ?? ''));
+        if ($roleCode === 'hse_section_head') {
+            return response()->json([
+                'success' => false,
+                'message' => 'HSE Section Head tidak memerlukan pengajuan laporan; silakan langsung unduh PDF.',
+            ], 403);
+        }
+
+        $isSafetyOfficerSubmit = $roleCode !== 'admin' && $user->hasPermission('monitoring.reports.approve_safety_officer');
         $month = trim($validated['report_month']);
         $category = $this->normalizeCategory($validated['category'] ?? 'all');
         $zone = $this->normalizeZone($validated['area_zone'] ?? 'ALL');
@@ -311,6 +323,7 @@ class FacilityAuditReportController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Pengajuan laporan untuk periode dan filter ini masih dalam antrean persetujuan.',
+                'existing_report_id' => $existingPending->id,
             ], 422);
         }
 
@@ -353,24 +366,64 @@ class FacilityAuditReportController extends Controller
             'findings' => $failCount,
         ];
 
-        $report = DB::transaction(function () use ($month, $category, $zone, $filterKey, $filterScope, $items, $summaryStats, $user, $validated) {
-            return FacilityAuditReport::create([
+        $storedFilterScope = $filterKey === 'ALL' ? [] : $filterScope;
+        if ($isSafetyOfficerSubmit) {
+            $storedFilterScope['submitted_by_role'] = 'safety_officer';
+        }
+
+        $report = DB::transaction(function () use (
+            $month,
+            $category,
+            $zone,
+            $filterKey,
+            $storedFilterScope,
+            $items,
+            $summaryStats,
+            $user,
+            $validated,
+            $isSafetyOfficerSubmit
+        ) {
+            $notes = isset($validated['notes']) ? trim($validated['notes']) : null;
+            $payload = [
                 'report_month' => $month,
                 'category' => $category,
                 'area_zone' => $zone,
                 'filter_key' => $filterKey,
-                'filter_scope' => $filterKey === 'ALL' ? null : $filterScope,
-                'status' => 'PENDING_SAFETY_OFFICER',
+                'filter_scope' => !empty($storedFilterScope) ? $storedFilterScope : null,
+                'status' => $isSafetyOfficerSubmit ? 'PENDING_HSE_HEAD' : 'PENDING_SAFETY_OFFICER',
                 'snapshot_data' => $items,
                 'summary_stats' => $summaryStats,
                 'submitted_by' => $user->id,
                 'submitted_by_name' => $user->name,
                 'submitted_at' => now(),
-                'submit_notes' => isset($validated['notes']) ? trim($validated['notes']) : null,
-            ]);
+                'submit_notes' => $notes,
+            ];
+
+            if ($isSafetyOfficerSubmit) {
+                $payload['safety_officer_id'] = $user->id;
+                $payload['safety_officer_name'] = $user->name;
+                $payload['safety_officer_approved_at'] = now();
+                $payload['safety_officer_notes'] = $notes;
+            }
+
+            return FacilityAuditReport::create($payload);
         });
 
         $catLabel = $this->formatCategoryLabel($category);
+        if ($isSafetyOfficerSubmit) {
+            $this->notifyHolders(
+                'monitoring.reports.approve_section_head',
+                $report->id,
+                "Laporan Audit K3 ({$catLabel} - {$zone}, periode {$month}) telah diajukan oleh Safety Officer ({$user->name}) dan menunggu persetujuan final HSE Section Head."
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Laporan Audit K3 berhasil diajukan ke HSE Section Head untuk persetujuan final.',
+                'data' => $this->serializeReport($report, true),
+            ], 201);
+        }
+
         $this->notifyHolders(
             'monitoring.reports.approve_safety_officer',
             $report->id,
@@ -538,14 +591,14 @@ class FacilityAuditReportController extends Controller
                 'user_id' => $report->submitted_by,
                 'type' => 'audit_report_rejected',
                 'reference_id' => $report->id,
-                'message' => "Laporan Audit K3 ({$catLabel} - {$report->area_zone}, periode {$report->report_month}) dikembalikan oleh {$user->name}: {$reason}",
+                'message' => "Laporan Audit K3 ({$catLabel} - {$report->area_zone}, periode {$report->report_month}) ditolak oleh {$user->name}: {$reason}",
                 'is_read' => false,
             ]);
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Laporan dikembalikan ke pengaju untuk direvisi.',
+            'message' => 'Laporan Audit K3 telah ditolak.',
             'data' => $this->serializeReport($report, true),
         ]);
     }

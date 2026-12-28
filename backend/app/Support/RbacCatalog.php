@@ -179,6 +179,7 @@ class RbacCatalog
                 'workers.data.edit',
                 'workers.data.delete',
                 'workers.docs.view',
+                'monitoring.reports.create',
                 'monitoring.reports.approve_safety_officer',
             ], $allMonitoring, $allOperationalMaster))),
             'inspektor' => [

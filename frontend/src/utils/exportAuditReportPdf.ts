@@ -11,6 +11,7 @@ export type AuditCategoryKey =
 export interface AuditReportSignatures {
   submittedByName?: string | null;
   submittedAt?: string | null;
+  submittedBySafetyOfficer?: boolean;
   safetyOfficerName?: string | null;
   safetyOfficerApprovedAt?: string | null;
   sectionHeadName?: string | null;
@@ -655,17 +656,19 @@ function renderCategoryPage(
   };
 
   if (meta.signatures) {
-    drawSignStamp(
-      innerX,
-      sigW1,
-      "Diajukan Digital",
-      meta.signatures.submittedByName,
-      meta.signatures.submittedAt
-    );
+    if (!meta.signatures.submittedBySafetyOfficer) {
+      drawSignStamp(
+        innerX,
+        sigW1,
+        "Diajukan Digital",
+        meta.signatures.submittedByName,
+        meta.signatures.submittedAt
+      );
+    }
     drawSignStamp(
       innerX + sigW1,
       sigW2,
-      "Diketahui Digital",
+      meta.signatures.submittedBySafetyOfficer ? "Diajukan Digital" : "Diketahui Digital",
       meta.signatures.safetyOfficerName,
       meta.signatures.safetyOfficerApprovedAt
     );

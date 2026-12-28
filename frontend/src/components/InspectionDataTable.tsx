@@ -23,8 +23,11 @@ import {
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
-import { parseLocalDate } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { parseLocalDate, cn } from "@/lib/utils";
+import { SubmitAuditReportConfirmModal } from "@/components/SubmitAuditReportConfirmModal";
+import { showSystemAlert } from "@/components/SystemAlertModal";
+import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
+import { hasCustomAuditFilter, normalizeAuditFilterScope } from "@/utils/auditReportFilter";
 
 interface InspectionDataTableProps {
   onOpenFacilityDetail?: (facility: SafetyFacility) => void;
@@ -85,6 +88,8 @@ export function InspectionDataTable({
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [pendingReportCount, setPendingReportCount] = useState(0);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [directDownloadingPdf, setDirectDownloadingPdf] = useState(false);
   const fetchSeqRef = useRef(0);
   const navigate = useNavigate();
 
@@ -123,6 +128,11 @@ export function InspectionDataTable({
     "monitoring.inspections.manage",
   ]);
   const canPrintSticker = auth.hasPermission("monitoring.facilities.manage");
+  const canSubmitAuditReport =
+    auth.hasPermission("monitoring.reports.create") &&
+    (auth.getRole() || "").toLowerCase() !== "hse_section_head";
+  const isSectionHeadDirectExport =
+    auth.hasPermission("monitoring.reports.approve_section_head") && !canSubmitAuditReport;
 
   useEffect(() => {
     const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
@@ -320,31 +330,60 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Arahkan ke Menu Pengajuan, Approval & Export Laporan Audit K3 (PDF) dengan seluruh filter aktif
+  const handleDirectSectionHeadPdfExport = async () => {
+    setDirectDownloadingPdf(true);
+    try {
+      const res = await api.getAllInspections({
+        category: facilityCategory,
+        area_zone: selectedZone,
+        check_status: checkStatusFilter,
+        result_status: resultFilter,
+        date_range: dateRangeFilter,
+        search: debouncedSearchTerm,
+        month: selectedMonth,
+        per_page: 0,
+        active_only: true,
+      });
+      const rows = (res?.success && res.data?.items ? res.data.items : []).filter(
+        (r: any) => r?.status_aktif !== false
+      );
+      if (rows.length === 0) {
+        showSystemAlert("Tidak ada unit fasilitas K3 aktif pada filter yang dipilih.");
+        return;
+      }
+      const scope = normalizeAuditFilterScope({
+        check_status: checkStatusFilter,
+        result_status: resultFilter,
+        date_range: dateRangeFilter,
+        search: debouncedSearchTerm,
+      });
+      await exportAuditReportToPdf(rows, {
+        category: facilityCategory || "all",
+        zoneLabel: selectedZone || "ALL",
+        month: selectedMonth,
+        hasActiveFilter: hasCustomAuditFilter(scope),
+      });
+    } catch (err: any) {
+      showSystemAlert(err?.message || "Gagal mengunduh Laporan Audit PDF.");
+    } finally {
+      setDirectDownloadingPdf(false);
+    }
+  };
+
   const handleOpenAuditReport = (tab: "current" | "queue" = "current") => {
     if (tab === "queue") {
       navigate("/laporan-audit");
       return;
     }
-    const params = new URLSearchParams({
-      mode: "detail",
-      month: selectedMonth,
-      category: facilityCategory || "all",
-      zone: selectedZone || "ALL",
-    });
-    if (checkStatusFilter && checkStatusFilter !== "ALL") {
-      params.set("check_status", checkStatusFilter);
+    if (isSectionHeadDirectExport) {
+      handleDirectSectionHeadPdfExport();
+      return;
     }
-    if (resultFilter && resultFilter !== "ALL") {
-      params.set("result_status", resultFilter);
+    if (canSubmitAuditReport) {
+      setSubmitModalOpen(true);
+      return;
     }
-    if (dateRangeFilter && dateRangeFilter !== "all") {
-      params.set("date_range", dateRangeFilter);
-    }
-    if (debouncedSearchTerm) {
-      params.set("search", debouncedSearchTerm);
-    }
-    navigate(`/laporan-audit?${params.toString()}`);
+    navigate("/laporan-audit");
   };
 
   return (
@@ -601,12 +640,17 @@ export function InspectionDataTable({
                 )}
                 <button
                   type="button"
+                  disabled={directDownloadingPdf}
                   onClick={() => handleOpenAuditReport("current")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                  title="Ajukan, Setujui & Download Laporan Audit Resmi (.pdf)"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 transition shadow-xs cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+                  title={
+                    isSectionHeadDirectExport
+                      ? "Unduh langsung Laporan Audit Resmi (.pdf)"
+                      : "Ajukan Laporan Audit Resmi (.pdf)"
+                  }
                 >
                   <FileText size={14} />
-                  <span>Export Laporan PDF</span>
+                  <span>{directDownloadingPdf ? "Membuat PDF..." : "Export Laporan PDF"}</span>
                 </button>
               </div>
             )}
@@ -1472,6 +1516,25 @@ export function InspectionDataTable({
           </div>
         </div>
       )}
+
+      <SubmitAuditReportConfirmModal
+        isOpen={submitModalOpen}
+        onClose={() => setSubmitModalOpen(false)}
+        month={selectedMonth}
+        category={facilityCategory || "all"}
+        areaZone={selectedZone || "ALL"}
+        filterScope={{
+          check_status: checkStatusFilter as any,
+          result_status: resultFilter as any,
+          date_range: dateRangeFilter as any,
+          search: debouncedSearchTerm,
+        }}
+        unitCount={pagination?.total ?? items.length}
+        onSubmitted={(_report, message) => {
+          refreshReportCounts();
+          showSystemAlert(message);
+        }}
+      />
 
     </div>
   );

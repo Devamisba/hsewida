@@ -53,6 +53,9 @@ import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 import { api, SafetyFacility, AlertsSummary, FacilityRelocationHistory } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { SubmitAuditReportConfirmModal } from "@/components/SubmitAuditReportConfirmModal";
+import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
+import { hasCustomAuditFilter, matchesAdditionalMonitoringFilters, normalizeAuditFilterScope } from "@/utils/auditReportFilter";
 
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
@@ -105,6 +108,11 @@ export default function MonitoringHSEPage() {
   const canDeleteFacilities = auth.hasPermission("monitoring.facilities.delete");
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
   const canCreateInspection = auth.hasPermission("monitoring.inspections.create");
+  const canSubmitAuditReport =
+    auth.hasPermission("monitoring.reports.create") &&
+    (auth.getRole() || "").toLowerCase() !== "hse_section_head";
+  const isSectionHeadDirectExport =
+    auth.hasPermission("monitoring.reports.approve_section_head") && !canSubmitAuditReport;
   const canExportAuditReport = auth.hasAnyPermission([
     "monitoring.reports.view",
     "monitoring.reports.create",
@@ -139,6 +147,8 @@ export default function MonitoringHSEPage() {
   const [facilityToDelete, setFacilityToDelete] = useState<SafetyFacility | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingReportCount, setPendingReportCount] = useState(0);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [directDownloadingPdf, setDirectDownloadingPdf] = useState(false);
 
   // Selected items
   const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -283,33 +293,61 @@ export default function MonitoringHSEPage() {
     refreshAuditReportCounts();
   }, [refreshAuditReportCounts]);
 
+  const handleDirectSectionHeadPdfExport = async () => {
+    setDirectDownloadingPdf(true);
+    try {
+      const now = new Date();
+      const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const cat = TAB_TO_CATEGORY[activeTab] || "all";
+      const scope = normalizeAuditFilterScope({
+        check_status: monthCheckFilter,
+        tipe_item: typeFilter,
+        status_k3: statusFilter || "ALL",
+        search: searchTerm,
+      });
+      const res = await api.getAllInspections({
+        category: cat,
+        area_zone: zoneFilter || "ALL",
+        month: curMonth,
+        check_status: scope.check_status,
+        search: scope.search,
+        per_page: 0,
+        active_only: true,
+      });
+      const rows = (res?.success && res.data?.items ? res.data.items : []).filter(
+        (r: any) => r?.status_aktif !== false && matchesAdditionalMonitoringFilters(r, scope)
+      );
+      if (rows.length === 0) {
+        showSystemAlert("Tidak ada unit fasilitas K3 aktif pada filter yang dipilih.");
+        return;
+      }
+      await exportAuditReportToPdf(rows, {
+        category: cat,
+        zoneLabel: zoneFilter || "ALL",
+        month: curMonth,
+        hasActiveFilter: hasCustomAuditFilter(scope),
+      });
+    } catch (err: any) {
+      showSystemAlert(err?.message || "Gagal mengunduh Laporan Audit PDF.");
+    } finally {
+      setDirectDownloadingPdf(false);
+    }
+  };
+
   const handleOpenAuditReportModal = (tab: "current" | "queue" = "current") => {
     if (tab === "queue") {
       navigate("/laporan-audit");
       return;
     }
-    const now = new Date();
-    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const cat = TAB_TO_CATEGORY[activeTab] || "all";
-    const params = new URLSearchParams({
-      mode: "detail",
-      month: curMonth,
-      category: cat,
-      zone: zoneFilter || "ALL",
-    });
-    if (monthCheckFilter !== "ALL") {
-      params.set("check_status", monthCheckFilter);
+    if (isSectionHeadDirectExport) {
+      handleDirectSectionHeadPdfExport();
+      return;
     }
-    if (typeFilter !== "ALL") {
-      params.set("tipe_item", typeFilter);
+    if (canSubmitAuditReport) {
+      setSubmitModalOpen(true);
+      return;
     }
-    if (statusFilter) {
-      params.set("status_k3", statusFilter);
-    }
-    if (searchTerm.trim()) {
-      params.set("search", searchTerm.trim());
-    }
-    navigate(`/laporan-audit?${params.toString()}`);
+    navigate("/laporan-audit");
   };
 
   const handleRequestDelete = (facility: SafetyFacility) => {
@@ -474,12 +512,17 @@ export default function MonitoringHSEPage() {
                   )}
                   <button
                     type="button"
+                    disabled={directDownloadingPdf}
                     onClick={() => handleOpenAuditReportModal("current")}
-                    className="inline-flex items-center gap-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer shrink-0"
-                    title="Ajukan, Setujui & Download Laporan Audit Resmi (.pdf)"
+                    className="inline-flex items-center gap-1.5 bg-white border border-rose-300 hover:bg-rose-50 text-rose-800 px-3.5 py-2 rounded-xl transition-all text-xs font-bold shadow-xs whitespace-nowrap active:scale-[0.98] cursor-pointer shrink-0 disabled:opacity-60"
+                    title={
+                      isSectionHeadDirectExport
+                        ? "Unduh langsung Laporan Audit Resmi (.pdf)"
+                        : "Ajukan Laporan Audit Resmi (.pdf)"
+                    }
                   >
                     <FileText size={15} />
-                    <span>Export Laporan PDF</span>
+                    <span>{directDownloadingPdf ? "Membuat PDF..." : "Export Laporan PDF"}</span>
                   </button>
                 </div>
               )}
@@ -834,6 +877,52 @@ export default function MonitoringHSEPage() {
         onSuccess={() => loadData()}
       />
 
+      <SubmitAuditReportConfirmModal
+        isOpen={submitModalOpen}
+        onClose={() => setSubmitModalOpen(false)}
+        month={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`}
+        category={TAB_TO_CATEGORY[activeTab] || "all"}
+        areaZone={zoneFilter || "ALL"}
+        filterScope={{
+          check_status: monthCheckFilter,
+          tipe_item: typeFilter,
+          status_k3: statusFilter || "ALL",
+          search: searchTerm,
+        }}
+        unitCount={
+          facilities.filter((f) => {
+            if (monthCheckFilter === "CHECKED" && !f.is_checked_this_month) return false;
+            if (monthCheckFilter === "UNCHECKED" && f.is_checked_this_month) return false;
+            if (
+              zoneFilter &&
+              zoneFilter !== "ALL" &&
+              String(f.area_zone || "").trim().toUpperCase() !== zoneFilter.toUpperCase()
+            ) {
+              return false;
+            }
+            const scope = normalizeAuditFilterScope({
+              tipe_item: typeFilter,
+              status_k3: statusFilter || "ALL",
+            });
+            if (!matchesAdditionalMonitoringFilters(f, scope)) return false;
+            if (searchTerm.trim()) {
+              const t = searchTerm.trim().toLowerCase();
+              const loc = getFacilityDetailLocation(f);
+              const hay = [f.code, f.qr_code_id, f.nama_item, f.name, loc, f.area_zone]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+              if (!hay.includes(t)) return false;
+            }
+            return true;
+          }).length
+        }
+        onSubmitted={(_report, message) => {
+          refreshAuditReportCounts();
+          showSystemAlert(message);
+        }}
+      />
+
       {/* 3. Modal Cetak QR Sticker Fisik (§2.3) */}
       <FacilityQrStickerModal
         isOpen={stickerModalOpen}
@@ -965,7 +1054,7 @@ export default function MonitoringHSEPage() {
       )}
 
       <FloatingCameraScanButton
-        visible={canCreateInspection && !scannerModalOpen && !modalOpen && !addModalOpen && !importModalOpen && !stickerModalOpen && !refillModalOpen && !refillQueueOpen && !detailModalOpen && !editModalOpen && !deleteConfirmOpen}
+        visible={canCreateInspection && !scannerModalOpen && !modalOpen && !addModalOpen && !submitModalOpen && !importModalOpen && !stickerModalOpen && !refillModalOpen && !refillQueueOpen && !detailModalOpen && !editModalOpen && !deleteConfirmOpen}
         onClick={() => setScannerModalOpen(true)}
       />
     </div>

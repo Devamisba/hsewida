@@ -805,6 +805,8 @@ export interface FacilityAuditReport {
     search?: string;
   } | null;
   filter_summary?: string;
+  submitted_by_role?: string;
+  submitted_by_safety_officer?: boolean;
   status: 'PENDING_SAFETY_OFFICER' | 'PENDING_HSE_HEAD' | 'APPROVED' | 'REJECTED';
   snapshot_data?: any[];
   summary_stats?: {
