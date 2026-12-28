@@ -121,7 +121,7 @@ class FacilityAuditReportController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $report ? $this->serializeReport($report, $report->status === 'APPROVED') : null,
+            'data' => $report ? $this->serializeReport($report, true) : null,
         ]);
     }
 
@@ -227,7 +227,7 @@ class FacilityAuditReportController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Laporan Audit K3 berhasil diajukan ke Safety Officer untuk persetujuan Tahap 1.',
-            'data' => $this->serializeReport($report, false),
+            'data' => $this->serializeReport($report, true),
         ], 201);
     }
 
@@ -322,7 +322,7 @@ class FacilityAuditReportController extends Controller
         return response()->json([
             'success' => true,
             'message' => $result['message'],
-            'data' => $this->serializeReport($report, $report->status === 'APPROVED'),
+            'data' => $this->serializeReport($report, true),
         ]);
     }
 
@@ -393,7 +393,7 @@ class FacilityAuditReportController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Laporan dikembalikan ke pengaju untuk direvisi.',
-            'data' => $this->serializeReport($report, false),
+            'data' => $this->serializeReport($report, true),
         ]);
     }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   FileText,
@@ -15,6 +15,10 @@ import {
   Calendar,
   MapPin,
   Layers,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { cn } from "@/lib/utils";
@@ -22,6 +26,7 @@ import { api, FacilityAuditReport } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
 
 const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: "all", label: "Semua Unit (6 Kategori)" },
@@ -81,6 +86,12 @@ export default function AuditReportsPage() {
   const [queueFilter, setQueueFilter] = useState<string>("ALL");
 
   const [report, setReport] = useState<FacilityAuditReport | null>(null);
+  const [reportUnits, setReportUnits] = useState<any[]>([]);
+  const [loadingUnits, setLoadingUnits] = useState(false);
+  const [unitCatFilter, setUnitCatFilter] = useState<string>("all");
+  const [unitCheckFilter, setUnitCheckFilter] = useState<"ALL" | "CHECKED" | "UNCHECKED" | "FINDING">("ALL");
+  const [unitSearch, setUnitSearch] = useState("");
+  const [unitPage, setUnitPage] = useState(1);
   const [queueItems, setQueueItems] = useState<FacilityAuditReport[]>([]);
   const [queueCounts, setQueueCounts] = useState({
     pending_safety_officer: 0,
@@ -130,21 +141,54 @@ export default function AuditReportsPage() {
 
   const loadCurrentReport = useCallback(async () => {
     setLoadingCurrent(true);
+    setLoadingUnits(true);
+    setUnitCatFilter("all");
+    setUnitCheckFilter("ALL");
+    setUnitSearch("");
+    setUnitPage(1);
     try {
       const res = await api.lookupAuditReport({
         month: scopeMonth,
         category: scopeCategory,
         area_zone: scopeZone,
       });
-      if (res?.success) {
-        setReport(res.data || null);
+      if (res?.success && res.data) {
+        let rep = res.data;
+        if (!Array.isArray(rep.snapshot_data) || rep.snapshot_data.length === 0) {
+          try {
+            const detailRes = await api.getAuditReportDetail(rep.id);
+            if (detailRes?.success && detailRes.data) {
+              rep = detailRes.data;
+            }
+          } catch {
+            // Gunakan data lookup bila detail gagal
+          }
+        }
+        setReport(rep);
+        setReportUnits(Array.isArray(rep.snapshot_data) ? rep.snapshot_data : []);
       } else {
         setReport(null);
+        // Belum ada pengajuan: muat pratinjau fasilitas aktif sesuai filter
+        try {
+          const inspRes = await api.getAllInspections({
+            category: scopeCategory,
+            area_zone: scopeZone,
+            month: scopeMonth,
+            per_page: 0,
+            active_only: true,
+          });
+          const rawItems = inspRes?.success && inspRes.data?.items ? inspRes.data.items : [];
+          setReportUnits(rawItems.filter((item: any) => item?.status_aktif !== false));
+        } catch {
+          setReportUnits([]);
+        }
       }
     } catch {
       setReport(null);
+      setReportUnits([]);
     } finally {
       setLoadingCurrent(false);
+      setLoadingUnits(false);
     }
   }, [scopeMonth, scopeCategory, scopeZone]);
 
@@ -185,6 +229,9 @@ export default function AuditReportsPage() {
       });
       if (res?.success) {
         setReport(res.data);
+        if (Array.isArray(res.data?.snapshot_data)) {
+          setReportUnits(res.data.snapshot_data);
+        }
         setActionNotes("");
         setFeedback({ type: "success", text: res.message || "Laporan berhasil diajukan." });
         await loadQueue();
@@ -333,6 +380,83 @@ export default function AuditReportsPage() {
     if (queueFilter === "ALL") return true;
     return item.status === queueFilter;
   });
+
+  const isRowFinding = (row: any) => {
+    if (!row?.has_inspection) return false;
+    if (String(row.result_status || "").toLowerCase() === "fail") return true;
+    if (Array.isArray(row.checklist_results) && row.checklist_results.length > 0) {
+      return row.checklist_results.some((c: any) => c?.passed === false);
+    }
+    return false;
+  };
+
+  const unitCategoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: reportUnits.length,
+      apar: 0,
+      p3k: 0,
+      hydrant: 0,
+      safety_mirror: 0,
+      emergency_door: 0,
+      assembly_point: 0,
+    };
+    reportUnits.forEach((row) => {
+      const cat = normalizeCat(row?.category || row?.facility?.category);
+      if (counts[cat] !== undefined) counts[cat] += 1;
+    });
+    return counts;
+  }, [reportUnits]);
+
+  const unitCheckStats = useMemo(() => {
+    let checked = 0;
+    let findings = 0;
+    reportUnits.forEach((row) => {
+      if (row?.has_inspection) {
+        checked += 1;
+        if (isRowFinding(row)) findings += 1;
+      }
+    });
+    return {
+      total: reportUnits.length,
+      checked,
+      unchecked: Math.max(0, reportUnits.length - checked),
+      findings,
+    };
+  }, [reportUnits]);
+
+  const filteredReportUnits = useMemo(() => {
+    const q = unitSearch.trim().toLowerCase();
+    return reportUnits.filter((row) => {
+      const cat = normalizeCat(row?.category || row?.facility?.category);
+      if (unitCatFilter !== "all" && cat !== unitCatFilter) return false;
+      if (unitCheckFilter === "CHECKED" && !row?.has_inspection) return false;
+      if (unitCheckFilter === "UNCHECKED" && row?.has_inspection) return false;
+      if (unitCheckFilter === "FINDING" && !isRowFinding(row)) return false;
+      if (q) {
+        const hay = [
+          row?.facility_code,
+          row?.facility_name,
+          row?.location_name,
+          row?.area_name,
+          row?.area_zone,
+          row?.inspector_name,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [reportUnits, unitCatFilter, unitCheckFilter, unitSearch]);
+
+  const UNITS_PER_PAGE = 15;
+  const totalUnitPages = Math.max(1, Math.ceil(filteredReportUnits.length / UNITS_PER_PAGE));
+  const safeUnitPage = Math.min(unitPage, totalUnitPages);
+  const paginatedReportUnits = useMemo(() => {
+    const start = (safeUnitPage - 1) * UNITS_PER_PAGE;
+    return filteredReportUnits.slice(start, start + UNITS_PER_PAGE);
+  }, [filteredReportUnits, safeUnitPage]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-slate-50 overflow-hidden font-sans">
@@ -779,6 +903,295 @@ export default function AuditReportsPage() {
                         </button>
                       </div>
                     )}
+
+                    {/* Daftar Fasilitas K3 dalam Pengajuan / Filter Aktif */}
+                    <div className="border border-slate-200 rounded-xl bg-white overflow-hidden">
+                      <div className="p-4 bg-slate-50/80 border-b border-slate-200 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-900">
+                              Daftar Fasilitas K3 dalam Laporan Ini ({unitCheckStats.total} Unit)
+                            </h3>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {report
+                                ? `Snapshot fasilitas yang diajukan oleh ${report.submitted_by_name || "Inspektor"} sesuai filter ${CATEGORY_LABELS[scopeCategory] || scopeCategory} • Zona ${scopeZone === "ALL" ? "Semua Zona" : scopeZone} (${scopeMonth}).`
+                                : `Pratinjau fasilitas aktif yang akan disertakan saat diajukan sesuai filter ${CATEGORY_LABELS[scopeCategory] || scopeCategory} • Zona ${scopeZone === "ALL" ? "Semua Zona" : scopeZone} (${scopeMonth}).`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                            {[
+                              { id: "ALL" as const, label: `Semua (${unitCheckStats.total})` },
+                              { id: "CHECKED" as const, label: `Sudah Dicek (${unitCheckStats.checked})` },
+                              { id: "UNCHECKED" as const, label: `Belum Dicek (${unitCheckStats.unchecked})` },
+                              { id: "FINDING" as const, label: `Temuan (${unitCheckStats.findings})` },
+                            ].map((pill) => (
+                              <button
+                                key={pill.id}
+                                type="button"
+                                onClick={() => {
+                                  setUnitCheckFilter(pill.id);
+                                  setUnitPage(1);
+                                }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                                  unitCheckFilter === pill.id
+                                    ? "bg-slate-900 text-white border-slate-900"
+                                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                                )}
+                              >
+                                {pill.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Breakdown Kategori + Cari */}
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-200/70">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {CATEGORY_OPTIONS.filter((opt) => opt.value === "all" || (unitCategoryCounts[opt.value] || 0) > 0).map((opt) => {
+                              const count = unitCategoryCounts[opt.value] || 0;
+                              const isActive = unitCatFilter === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setUnitCatFilter(opt.value);
+                                    setUnitPage(1);
+                                  }}
+                                  className={cn(
+                                    "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                                    isActive
+                                      ? "bg-blue-600 text-white border-blue-600"
+                                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                                  )}
+                                >
+                                  {opt.value === "all" ? "Semua Kategori" : opt.label} ({count})
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="relative w-full lg:w-64 shrink-0">
+                            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              type="text"
+                              value={unitSearch}
+                              onChange={(e) => {
+                                setUnitSearch(e.target.value);
+                                setUnitPage(1);
+                              }}
+                              placeholder="Cari kode, nama unit, lokasi, zona..."
+                              className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-slate-500"
+                            />
+                            {unitSearch && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUnitSearch("");
+                                  setUnitPage(1);
+                                }}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                              >
+                                <X size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {loadingUnits ? (
+                        <div className="py-10 text-center text-slate-400">
+                          <Loader2 className="animate-spin mx-auto mb-2" size={20} />
+                          Memuat daftar fasilitas...
+                        </div>
+                      ) : filteredReportUnits.length === 0 ? (
+                        <div className="py-10 text-center text-slate-400">
+                          Tidak ada fasilitas K3 yang cocok pada filter ini.
+                        </div>
+                      ) : (
+                        <>
+                          {/* Desktop Table */}
+                          <div className="hidden md:block overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                                <tr>
+                                  <th className="py-2.5 px-4 whitespace-nowrap">Kode &amp; Kategori</th>
+                                  <th className="py-2.5 px-4 whitespace-nowrap">Nama Item</th>
+                                  <th className="py-2.5 px-4 whitespace-nowrap">Lokasi</th>
+                                  <th className="py-2.5 px-4 whitespace-nowrap">Status Cek</th>
+                                  <th className="py-2.5 px-4 whitespace-nowrap">Hasil / Verifikasi</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {paginatedReportUnits.map((row, idx) => {
+                                  const catKey = normalizeCat(row?.category || row?.facility?.category);
+                                  const catTheme = getFacilityCategoryTheme(catKey);
+                                  const finding = isRowFinding(row);
+                                  const isVerified =
+                                    row?.check_status === "VERIFIED" ||
+                                    row?.verification_status === "VERIFIED" ||
+                                    row?.inspection_stage === "PIC_VERIFIED";
+                                  return (
+                                    <tr key={`${row?.facility_id || row?.facility_code || idx}`} className="hover:bg-slate-50/70">
+                                      <td className="py-2.5 px-4 whitespace-nowrap">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="font-bold text-slate-900">{row?.facility_code || "-"}</span>
+                                          {catTheme && (
+                                            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", catTheme.badgeClass)}>
+                                              {catTheme.label}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="py-2.5 px-4">
+                                        <div className="font-semibold text-slate-900">
+                                          {row?.facility_name || row?.facility_code || "-"}
+                                        </div>
+                                        {row?.area_zone && (
+                                          <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200 mt-0.5">
+                                            {row.area_zone}
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-4 text-slate-700">
+                                        <div className="flex items-start gap-1">
+                                          <MapPin size={12} className="text-rose-500 shrink-0 mt-0.5" />
+                                          <span>{row?.location_name || row?.area_name || "-"}</span>
+                                        </div>
+                                      </td>
+                                      <td className="py-2.5 px-4 whitespace-nowrap">
+                                        {row?.has_inspection ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <CheckCircle2 size={11} /> Sudah Dicek
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                            <Clock size={11} /> Belum Dicek
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-4 whitespace-nowrap">
+                                        {!row?.has_inspection ? (
+                                          <span className="text-[11px] text-slate-400 italic">Menunggu cek lapangan</span>
+                                        ) : (
+                                          <div className="space-y-0.5">
+                                            <div className="flex items-center gap-1.5">
+                                              <span
+                                                className={cn(
+                                                  "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                                                  finding
+                                                    ? "bg-rose-100 text-rose-800"
+                                                    : "bg-emerald-100 text-emerald-800"
+                                                )}
+                                              >
+                                                {finding ? "Temuan / Kurang" : "Baik"}
+                                              </span>
+                                              <span
+                                                className={cn(
+                                                  "text-[10px] font-semibold",
+                                                  isVerified ? "text-emerald-700" : "text-amber-700"
+                                                )}
+                                              >
+                                                {isVerified ? "Terverifikasi Safety Officer" : "Menunggu Safety Officer"}
+                                              </span>
+                                            </div>
+                                            {row?.inspector_name && (
+                                              <div className="text-[10px] text-slate-500">
+                                                Oleh: {row.inspector_name}
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* Mobile Cards */}
+                          <div className="md:hidden divide-y divide-slate-100">
+                            {paginatedReportUnits.map((row, idx) => {
+                              const catKey = normalizeCat(row?.category || row?.facility?.category);
+                              const catTheme = getFacilityCategoryTheme(catKey);
+                              const finding = isRowFinding(row);
+                              return (
+                                <div key={`mob-${row?.facility_id || row?.facility_code || idx}`} className="p-3.5 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-bold text-slate-900">{row?.facility_code || "-"}</span>
+                                      {catTheme && (
+                                        <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", catTheme.badgeClass)}>
+                                          {catTheme.label}
+                                        </span>
+                                      )}
+                                      {row?.area_zone && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                                          {row.area_zone}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {row?.has_inspection ? (
+                                      <span
+                                        className={cn(
+                                          "px-2 py-0.5 rounded text-[10px] font-bold",
+                                          finding ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"
+                                        )}
+                                      >
+                                        {finding ? "Temuan" : "Baik"}
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
+                                        Belum Dicek
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="font-semibold text-slate-800">{row?.facility_name || "-"}</div>
+                                  <div className="text-[11px] text-slate-600 flex items-center gap-1">
+                                    <MapPin size={11} className="text-rose-500 shrink-0" />
+                                    <span>{row?.location_name || row?.area_name || "-"}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Pagination */}
+                          {totalUnitPages > 1 && (
+                            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <span className="text-slate-600 font-medium">
+                                Menampilkan {(safeUnitPage - 1) * UNITS_PER_PAGE + 1}–
+                                {Math.min(safeUnitPage * UNITS_PER_PAGE, filteredReportUnits.length)} dari{" "}
+                                <strong>{filteredReportUnits.length}</strong> fasilitas
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={safeUnitPage <= 1}
+                                  onClick={() => setUnitPage((p) => Math.max(1, p - 1))}
+                                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                                >
+                                  <ChevronLeft size={13} /> Sebelumnya
+                                </button>
+                                <span className="font-mono font-bold text-slate-700 px-1.5">
+                                  {safeUnitPage}/{totalUnitPages}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={safeUnitPage >= totalUnitPages}
+                                  onClick={() => setUnitPage((p) => Math.min(totalUnitPages, p + 1))}
+                                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                                >
+                                  Berikutnya <ChevronRight size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </>
                 )
               ) : (
