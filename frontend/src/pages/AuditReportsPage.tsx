@@ -1117,6 +1117,12 @@ export default function AuditReportsPage() {
                                 {formatTs(report.safety_officer_approved_at)}
                               </span>
                             </div>
+                            {report.safety_officer_notes && (
+                              <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-white/80 border border-emerald-200/80 text-[11px] text-slate-700 whitespace-pre-line">
+                                <span className="font-semibold text-slate-500">Catatan: </span>
+                                {report.safety_officer_notes}
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="text-[11px] text-amber-700 italic pt-1">
@@ -1143,6 +1149,12 @@ export default function AuditReportsPage() {
                             <div className="text-[10px] text-slate-500">
                               {formatTs(report.section_head_approved_at)}
                             </div>
+                            {report.section_head_notes && (
+                              <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-white/80 border border-emerald-200/80 text-[11px] text-slate-700 whitespace-pre-line">
+                                <span className="font-semibold text-slate-500">Catatan: </span>
+                                {report.section_head_notes}
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="text-[11px] text-blue-700 italic pt-1">
