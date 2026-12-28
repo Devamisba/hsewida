@@ -213,7 +213,7 @@ export function SystemAlertHost() {
 
             <div className="space-y-1.5">
               <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                SIM-K3 • PT WIDATRA BHAKTI
+                PT WIDATRA BHAKTI
               </div>
               <h3 id="system-confirm-title" className="text-base font-bold text-slate-900">
                 {confirmState.options.title}
@@ -310,7 +310,7 @@ export function SystemAlertHost() {
 
           <div className="space-y-1.5">
             <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              SIM-K3 • PT WIDATRA BHAKTI
+              PT WIDATRA BHAKTI
             </div>
             <h3 id="system-alert-title" className="text-base font-bold text-slate-900">
               {active.title}
