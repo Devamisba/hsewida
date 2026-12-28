@@ -454,8 +454,7 @@ export default function AuditReportsPage() {
   };
 
   const handleDownloadApprovedPdf = async () => {
-    if (!report) return;
-    if (report.status !== "APPROVED" && !canApproveSectionHead) return;
+    if (!report || report.status !== "APPROVED") return;
     setDownloadingPdf(true);
     setFeedback(null);
     try {
@@ -1316,18 +1315,14 @@ export default function AuditReportsPage() {
                         </div>
                       )}
 
-                    {(report?.status === "APPROVED" || (report && canApproveSectionHead)) && (
+                    {report?.status === "APPROVED" && (
                       <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <div className="font-bold text-emerald-900">
-                            {report.status === "APPROVED"
-                              ? "Laporan Sudah Disetujui Lengkap"
-                              : "Unduh Laporan PDF (Akses HSE Section Head)"}
+                            Laporan Sudah Disetujui Lengkap
                           </div>
                           <p className="text-[11px] text-emerald-800">
-                            {report.status === "APPROVED"
-                              ? "Tanda tangan digital sudah lengkap dan siap dicetak di PDF."
-                              : "Sebagai HSE Section Head, Anda dapat langsung mengunduh PDF laporan ini."}
+                            Tanda tangan digital sudah lengkap dan siap dicetak di PDF.
                           </p>
                         </div>
                         <button
