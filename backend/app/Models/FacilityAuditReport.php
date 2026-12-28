@@ -14,6 +14,8 @@ class FacilityAuditReport extends Model
         'report_month',
         'category',
         'area_zone',
+        'filter_key',
+        'filter_scope',
         'status',
         'snapshot_data',
         'summary_stats',
@@ -37,6 +39,7 @@ class FacilityAuditReport extends Model
     ];
 
     protected $casts = [
+        'filter_scope' => 'array',
         'snapshot_data' => 'array',
         'summary_stats' => 'array',
         'submitted_at' => 'datetime',

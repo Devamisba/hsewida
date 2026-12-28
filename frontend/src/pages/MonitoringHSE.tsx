@@ -120,6 +120,9 @@ export default function MonitoringHSEPage() {
   );
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "CONSUMABLE" | "KONDISI">("ALL");
+  const [monthCheckFilter, setMonthCheckFilter] = useState<"ALL" | "CHECKED" | "UNCHECKED">("ALL");
+  const [searchTerm, setSearchTerm] = useState("");
   
   // Modals state
   const [modalOpen, setModalOpen] = useState(false);
@@ -281,15 +284,31 @@ export default function MonitoringHSEPage() {
   }, [refreshAuditReportCounts]);
 
   const handleOpenAuditReportModal = (tab: "current" | "queue" = "current") => {
+    if (tab === "queue") {
+      navigate("/laporan-audit");
+      return;
+    }
     const now = new Date();
     const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const cat = TAB_TO_CATEGORY[activeTab] || "all";
     const params = new URLSearchParams({
+      mode: "detail",
       month: curMonth,
       category: cat,
       zone: zoneFilter || "ALL",
-      tab,
     });
+    if (monthCheckFilter !== "ALL") {
+      params.set("check_status", monthCheckFilter);
+    }
+    if (typeFilter !== "ALL") {
+      params.set("tipe_item", typeFilter);
+    }
+    if (statusFilter) {
+      params.set("status_k3", statusFilter);
+    }
+    if (searchTerm.trim()) {
+      params.set("search", searchTerm.trim());
+    }
     navigate(`/laporan-audit?${params.toString()}`);
   };
 
@@ -770,6 +789,12 @@ export default function MonitoringHSEPage() {
                     onStatusFilterChange={setStatusFilter}
                     zoneFilter={zoneFilter}
                     onZoneFilterChange={setZoneFilter}
+                    typeFilter={typeFilter}
+                    onTypeFilterChange={setTypeFilter}
+                    monthCheckFilter={monthCheckFilter}
+                    onMonthCheckFilterChange={setMonthCheckFilter}
+                    searchTerm={searchTerm}
+                    onSearchTermChange={setSearchTerm}
                     refillCount={refillCount}
                     onOpenRefillQueue={canViewCapa ? () => setRefillQueueOpen(true) : undefined}
                     onOpenDetail={handleOpenDetail}
@@ -959,6 +984,12 @@ interface FacilityDataTableProps {
   onStatusFilterChange: (s: string | null) => void;
   zoneFilter?: string;
   onZoneFilterChange?: (z: string) => void;
+  typeFilter: "ALL" | "CONSUMABLE" | "KONDISI";
+  onTypeFilterChange: (t: "ALL" | "CONSUMABLE" | "KONDISI") => void;
+  monthCheckFilter: "ALL" | "CHECKED" | "UNCHECKED";
+  onMonthCheckFilterChange: (m: "ALL" | "CHECKED" | "UNCHECKED") => void;
+  searchTerm: string;
+  onSearchTermChange: (s: string) => void;
   refillCount?: number;
   onOpenRefillQueue?: () => void;
   onOpenDetail: (f: SafetyFacility) => void;
@@ -975,6 +1006,12 @@ function FacilityDataTable({
   onStatusFilterChange,
   zoneFilter = "ALL",
   onZoneFilterChange,
+  typeFilter,
+  onTypeFilterChange,
+  monthCheckFilter,
+  onMonthCheckFilterChange,
+  searchTerm,
+  onSearchTermChange,
   refillCount = 0,
   onOpenRefillQueue,
   onOpenDetail,
@@ -982,9 +1019,6 @@ function FacilityDataTable({
   onEdit,
   onDelete
 }: FacilityDataTableProps) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"ALL" | "CONSUMABLE" | "KONDISI">("ALL");
-  const [monthCheckFilter, setMonthCheckFilter] = useState<"ALL" | "CHECKED" | "UNCHECKED">("ALL");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [openActionMenuId, setOpenActionMenuId] = useState<number | string | null>(null);
   const ITEMS_PER_PAGE = 15;
@@ -1217,7 +1251,7 @@ function FacilityDataTable({
             <span className="text-[11px] text-slate-400 font-semibold mr-1">Filter Real-Time:</span>
             <button
               type="button"
-              onClick={() => setMonthCheckFilter("ALL")}
+              onClick={() => onMonthCheckFilterChange("ALL")}
               className={cn(
                 "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95",
                 monthCheckFilter === "ALL"
@@ -1229,7 +1263,7 @@ function FacilityDataTable({
             </button>
             <button
               type="button"
-              onClick={() => setMonthCheckFilter("CHECKED")}
+              onClick={() => onMonthCheckFilterChange("CHECKED")}
               className={cn(
                 "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 active:scale-95",
                 monthCheckFilter === "CHECKED"
@@ -1242,7 +1276,7 @@ function FacilityDataTable({
             </button>
             <button
               type="button"
-              onClick={() => setMonthCheckFilter("UNCHECKED")}
+              onClick={() => onMonthCheckFilterChange("UNCHECKED")}
               className={cn(
                 "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 active:scale-95",
                 monthCheckFilter === "UNCHECKED"
@@ -1270,7 +1304,7 @@ function FacilityDataTable({
                   : `Cari data ${category.toUpperCase()} / Kode QR / Lokasi...`
               }
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => onSearchTermChange(e.target.value)}
               className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" 
             />
           </div>
@@ -1296,7 +1330,7 @@ function FacilityDataTable({
           <span className="text-xs text-gray-500 font-semibold mr-1">Tipe:</span>
           <button
             type="button"
-            onClick={() => setTypeFilter("ALL")}
+            onClick={() => onTypeFilterChange("ALL")}
             className={cn(
               "px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer",
               typeFilter === "ALL" 
@@ -1308,7 +1342,7 @@ function FacilityDataTable({
           </button>
           <button
             type="button"
-            onClick={() => setTypeFilter("CONSUMABLE")}
+            onClick={() => onTypeFilterChange("CONSUMABLE")}
             className={cn(
               "px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer",
               typeFilter === "CONSUMABLE" 
@@ -1320,7 +1354,7 @@ function FacilityDataTable({
           </button>
           <button
             type="button"
-            onClick={() => setTypeFilter("KONDISI")}
+            onClick={() => onTypeFilterChange("KONDISI")}
             className={cn(
               "px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer",
               typeFilter === "KONDISI" 

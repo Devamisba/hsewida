@@ -655,12 +655,28 @@ export const api = {
     return apiRequest(`/monitoring/audit-reports${qs ? `?${qs}` : ''}`);
   },
 
-  lookupAuditReport: async (params: { month: string; category: string; area_zone: string }) => {
+  lookupAuditReport: async (params: {
+    month: string;
+    category: string;
+    area_zone: string;
+    check_status?: string;
+    result_status?: string;
+    tipe_item?: string;
+    status_k3?: string;
+    date_range?: string;
+    search?: string;
+  }) => {
     const q = new URLSearchParams({
       month: params.month,
       category: params.category || 'all',
       area_zone: params.area_zone || 'ALL',
     });
+    if (params.check_status && params.check_status !== 'ALL') q.append('check_status', params.check_status);
+    if (params.result_status && params.result_status !== 'ALL') q.append('result_status', params.result_status);
+    if (params.tipe_item && params.tipe_item !== 'ALL') q.append('tipe_item', params.tipe_item);
+    if (params.status_k3 && params.status_k3 !== 'ALL') q.append('status_k3', params.status_k3);
+    if (params.date_range && params.date_range !== 'all') q.append('date_range', params.date_range);
+    if (params.search && params.search.trim()) q.append('search', params.search.trim());
     return apiRequest(`/monitoring/audit-reports/lookup?${q.toString()}`);
   },
 
@@ -668,7 +684,18 @@ export const api = {
     return apiRequest(`/monitoring/audit-reports/${id}`);
   },
 
-  submitAuditReport: async (payload: { report_month: string; category: string; area_zone: string; notes?: string }) => {
+  submitAuditReport: async (payload: {
+    report_month: string;
+    category: string;
+    area_zone: string;
+    notes?: string;
+    check_status?: string;
+    result_status?: string;
+    tipe_item?: string;
+    status_k3?: string;
+    date_range?: string;
+    search?: string;
+  }) => {
     return apiRequest('/monitoring/audit-reports/submit', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -768,6 +795,16 @@ export interface FacilityAuditReport {
   category: string;
   category_label?: string;
   area_zone: string;
+  filter_key?: string;
+  filter_scope?: {
+    check_status?: string;
+    result_status?: string;
+    tipe_item?: string;
+    status_k3?: string;
+    date_range?: string;
+    search?: string;
+  } | null;
+  filter_summary?: string;
   status: 'PENDING_SAFETY_OFFICER' | 'PENDING_HSE_HEAD' | 'APPROVED' | 'REJECTED';
   snapshot_data?: any[];
   summary_stats?: {

@@ -320,14 +320,30 @@ export function InspectionDataTable({
     })),
   ];
 
-  // Arahkan ke Menu Pengajuan, Approval & Export Laporan Audit K3 (PDF)
+  // Arahkan ke Menu Pengajuan, Approval & Export Laporan Audit K3 (PDF) dengan seluruh filter aktif
   const handleOpenAuditReport = (tab: "current" | "queue" = "current") => {
+    if (tab === "queue") {
+      navigate("/laporan-audit");
+      return;
+    }
     const params = new URLSearchParams({
+      mode: "detail",
       month: selectedMonth,
       category: facilityCategory || "all",
       zone: selectedZone || "ALL",
-      tab,
     });
+    if (checkStatusFilter && checkStatusFilter !== "ALL") {
+      params.set("check_status", checkStatusFilter);
+    }
+    if (resultFilter && resultFilter !== "ALL") {
+      params.set("result_status", resultFilter);
+    }
+    if (dateRangeFilter && dateRangeFilter !== "all") {
+      params.set("date_range", dateRangeFilter);
+    }
+    if (debouncedSearchTerm) {
+      params.set("search", debouncedSearchTerm);
+    }
     navigate(`/laporan-audit?${params.toString()}`);
   };
 

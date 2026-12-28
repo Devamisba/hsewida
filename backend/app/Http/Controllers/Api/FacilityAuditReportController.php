@@ -29,6 +29,129 @@ class FacilityAuditReportController extends Controller
         return $val === '' ? 'ALL' : $val;
     }
 
+    private function normalizeFilterScope(array $input): array
+    {
+        $rawCheck = strtoupper(trim((string) ($input['check_status'] ?? 'ALL')));
+        if ($rawCheck === 'CHECKED_MONTH') $rawCheck = 'CHECKED';
+        if ($rawCheck === 'UNCHECKED_MONTH') $rawCheck = 'UNCHECKED';
+        $checkStatus = in_array($rawCheck, ['CHECKED', 'UNCHECKED', 'PENDING', 'VERIFIED'], true) ? $rawCheck : 'ALL';
+
+        $rawResult = ucfirst(strtolower(trim((string) ($input['result_status'] ?? 'ALL'))));
+        $resultStatus = in_array($rawResult, ['Pass', 'Fail'], true) ? $rawResult : 'ALL';
+
+        $rawTipe = strtoupper(trim((string) ($input['tipe_item'] ?? 'ALL')));
+        $tipeItem = in_array($rawTipe, ['CONSUMABLE', 'KONDISI'], true) ? $rawTipe : 'ALL';
+
+        $rawStatusK3 = strtoupper(trim((string) ($input['status_k3'] ?? 'ALL')));
+        $statusK3 = $rawStatusK3 !== '' && $rawStatusK3 !== 'ALL' ? $rawStatusK3 : 'ALL';
+
+        $rawRange = strtolower(trim((string) ($input['date_range'] ?? 'all')));
+        $dateRange = in_array($rawRange, ['today', 'last_7_days', 'this_month'], true) ? $rawRange : 'all';
+
+        $search = trim((string) ($input['search'] ?? ''));
+
+        return [
+            'check_status' => $checkStatus,
+            'result_status' => $resultStatus,
+            'tipe_item' => $tipeItem,
+            'status_k3' => $statusK3,
+            'date_range' => $dateRange,
+            'search' => $search,
+        ];
+    }
+
+    private function buildFilterKey(array $scope): string
+    {
+        if (
+            ($scope['check_status'] ?? 'ALL') === 'ALL' &&
+            ($scope['result_status'] ?? 'ALL') === 'ALL' &&
+            ($scope['tipe_item'] ?? 'ALL') === 'ALL' &&
+            ($scope['status_k3'] ?? 'ALL') === 'ALL' &&
+            ($scope['date_range'] ?? 'all') === 'all' &&
+            ($scope['search'] ?? '') === ''
+        ) {
+            return 'ALL';
+        }
+        return md5(json_encode($scope));
+    }
+
+    private function buildFilterSummary(?array $scope): string
+    {
+        if (!$scope) return '';
+        $parts = [];
+        $checkLabels = [
+            'CHECKED' => 'Status Cek: Sudah Dicek',
+            'UNCHECKED' => 'Status Cek: Belum Dicek',
+            'VERIFIED' => 'Status Cek: Terverifikasi Safety Officer',
+            'PENDING' => 'Status Cek: Menunggu Safety Officer',
+        ];
+        if (!empty($scope['check_status']) && isset($checkLabels[$scope['check_status']])) {
+            $parts[] = $checkLabels[$scope['check_status']];
+        }
+        if (($scope['result_status'] ?? 'ALL') === 'Pass') $parts[] = 'Hasil: Baik / Lolos';
+        if (($scope['result_status'] ?? 'ALL') === 'Fail') $parts[] = 'Hasil: Ada Temuan';
+        if (($scope['tipe_item'] ?? 'ALL') === 'CONSUMABLE') $parts[] = 'Tipe: Consumable';
+        if (($scope['tipe_item'] ?? 'ALL') === 'KONDISI') $parts[] = 'Tipe: Kondisi Fisik';
+        if (!empty($scope['status_k3']) && $scope['status_k3'] !== 'ALL') {
+            $parts[] = 'Status K3: ' . $scope['status_k3'];
+        }
+        $rangeLabels = [
+            'today' => 'Waktu: Hari Ini',
+            'last_7_days' => 'Waktu: 7 Hari Terakhir',
+            'this_month' => 'Waktu: Bulan Ini',
+        ];
+        if (!empty($scope['date_range']) && isset($rangeLabels[$scope['date_range']])) {
+            $parts[] = $rangeLabels[$scope['date_range']];
+        }
+        if (!empty($scope['search'])) {
+            $parts[] = 'Cari: "' . $scope['search'] . '"';
+        }
+        return implode(' • ', $parts);
+    }
+
+    private function matchesAdditionalMonitoringFilters(array $item, array $scope): bool
+    {
+        $fac = is_array($item['facility'] ?? null) ? $item['facility'] : [];
+        $tipe = strtoupper((string) ($fac['tipe_item'] ?? $item['tipe_item'] ?? ''));
+
+        if (($scope['tipe_item'] ?? 'ALL') !== 'ALL' && $tipe !== $scope['tipe_item']) {
+            return false;
+        }
+
+        $sf = $scope['status_k3'] ?? 'ALL';
+        if ($sf !== 'ALL') {
+            $days = $fac['days_until_expired'] ?? null;
+            $calc = strtoupper((string) ($fac['calculated_status'] ?? $item['calculated_status'] ?? $fac['status'] ?? ''));
+            $isOverdue = !empty($fac['is_overdue']);
+
+            if ($sf === 'AMAN') {
+                if ($tipe === 'CONSUMABLE') {
+                    if ($days !== null && $days <= 365) return false;
+                } elseif (!in_array($calc, ['AMAN', 'GOOD', 'BAIK'], true)) {
+                    return false;
+                }
+            } elseif ($sf === 'H_1TAHUN') {
+                if ($tipe !== 'CONSUMABLE' || $days === null || $days <= 180 || $days > 365) return false;
+            } elseif ($sf === 'H_6BULAN' || $sf === 'H_5BULAN') {
+                if ($tipe !== 'CONSUMABLE' || $days === null || $days <= 90 || $days > 180) return false;
+            } elseif (in_array($sf, ['H_3BULAN', 'MENDEKATI_KADALUARSA', 'H_1BULAN'], true)) {
+                if ($tipe !== 'CONSUMABLE' || $days === null || $days < 0 || $days > 90) return false;
+            } elseif ($sf === 'KADALUARSA') {
+                if ($tipe !== 'CONSUMABLE' || $days === null || $days >= 0) return false;
+            } elseif ($sf === 'BAIK') {
+                if (!in_array($calc, ['BAIK', 'GOOD'], true)) return false;
+            } elseif ($sf === 'PERLU_PERHATIAN') {
+                if (!in_array($calc, ['PERLU_PERHATIAN', 'NEEDS ATTENTION'], true)) return false;
+            } elseif ($sf === 'RUSAK') {
+                if (!in_array($calc, ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'NEEDS ATTENTION'], true)) return false;
+            } elseif ($sf === 'JADWAL_TERLEWAT') {
+                if ($calc !== 'JADWAL_TERLEWAT' && !$isOverdue) return false;
+            }
+        }
+
+        return true;
+    }
+
     private function formatCategoryLabel(string $category): string
     {
         return match ($category) {
@@ -49,6 +172,7 @@ class FacilityAuditReportController extends Controller
             unset($data['snapshot_data']);
         }
         $data['category_label'] = $this->formatCategoryLabel($report->category);
+        $data['filter_summary'] = $this->buildFilterSummary($report->filter_scope);
         return $data;
     }
 
@@ -112,10 +236,18 @@ class FacilityAuditReportController extends Controller
         $month = trim((string) $request->input('month', now()->format('Y-m')));
         $category = $this->normalizeCategory($request->input('category', 'all'));
         $zone = $this->normalizeZone($request->input('area_zone', 'ALL'));
+        $filterScope = $this->normalizeFilterScope($request->all());
+        $filterKey = $this->buildFilterKey($filterScope);
 
         $report = FacilityAuditReport::where('report_month', $month)
             ->where('category', $category)
             ->where('area_zone', $zone)
+            ->where(function ($q) use ($filterKey) {
+                $q->where('filter_key', $filterKey);
+                if ($filterKey === 'ALL') {
+                    $q->orWhereNull('filter_key');
+                }
+            })
             ->orderByDesc('id')
             ->first();
 
@@ -148,31 +280,49 @@ class FacilityAuditReportController extends Controller
             'category' => 'nullable|string|max:50',
             'area_zone' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
+            'check_status' => 'nullable|string|max:50',
+            'result_status' => 'nullable|string|max:50',
+            'tipe_item' => 'nullable|string|max:50',
+            'status_k3' => 'nullable|string|max:50',
+            'date_range' => 'nullable|string|max:50',
+            'search' => 'nullable|string|max:200',
         ]);
 
         $user = $request->user();
         $month = trim($validated['report_month']);
         $category = $this->normalizeCategory($validated['category'] ?? 'all');
         $zone = $this->normalizeZone($validated['area_zone'] ?? 'ALL');
+        $filterScope = $this->normalizeFilterScope($validated);
+        $filterKey = $this->buildFilterKey($filterScope);
 
         $existingPending = FacilityAuditReport::where('report_month', $month)
             ->where('category', $category)
             ->where('area_zone', $zone)
+            ->where(function ($q) use ($filterKey) {
+                $q->where('filter_key', $filterKey);
+                if ($filterKey === 'ALL') {
+                    $q->orWhereNull('filter_key');
+                }
+            })
             ->whereIn('status', ['PENDING_SAFETY_OFFICER', 'PENDING_HSE_HEAD'])
             ->first();
 
         if ($existingPending) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pengajuan laporan untuk periode, kategori, dan zona ini masih dalam antrean persetujuan.',
+                'message' => 'Pengajuan laporan untuk periode dan filter ini masih dalam antrean persetujuan.',
             ], 422);
         }
 
-        // Ambil snapshot server-side dari MonitoringController agar data tidak bisa dimanipulasi klien
+        // Ambil snapshot server-side dari MonitoringController persis sesuai filter aktif
         $internalReq = Request::create('/api/v1/monitoring/inspections', 'GET', [
             'category' => $category,
             'area_zone' => $zone,
             'month' => $month,
+            'check_status' => $filterScope['check_status'],
+            'result_status' => $filterScope['result_status'],
+            'date_range' => $filterScope['date_range'],
+            'search' => $filterScope['search'],
             'per_page' => 0,
             'active_only' => 1,
         ]);
@@ -183,6 +333,7 @@ class FacilityAuditReportController extends Controller
         $items = array_values(array_filter(
             $monPayload['data']['items'] ?? [],
             fn ($item) => ($item['status_aktif'] ?? true) !== false
+                && $this->matchesAdditionalMonitoringFilters($item, $filterScope)
         ));
 
         if (count($items) === 0) {
@@ -202,11 +353,13 @@ class FacilityAuditReportController extends Controller
             'findings' => $failCount,
         ];
 
-        $report = DB::transaction(function () use ($month, $category, $zone, $items, $summaryStats, $user, $validated) {
+        $report = DB::transaction(function () use ($month, $category, $zone, $filterKey, $filterScope, $items, $summaryStats, $user, $validated) {
             return FacilityAuditReport::create([
                 'report_month' => $month,
                 'category' => $category,
                 'area_zone' => $zone,
+                'filter_key' => $filterKey,
+                'filter_scope' => $filterKey === 'ALL' ? null : $filterScope,
                 'status' => 'PENDING_SAFETY_OFFICER',
                 'snapshot_data' => $items,
                 'summary_stats' => $summaryStats,

@@ -24,6 +24,7 @@ export interface AuditReportExportOptions {
   generatedDate?: Date;
   skipImages?: boolean; // Useful for headless verification tests
   signatures?: AuditReportSignatures;
+  hasActiveFilter?: boolean; // Skip empty category sheets when specific sub-filters are applied
 }
 
 interface CategoryConfig {
@@ -709,10 +710,17 @@ export async function buildAuditReportPdf(
   });
 
   const normalizedFilter = normalizeAuditCategoryKey(options.category);
-  const targetConfigs =
+  let targetConfigs =
     normalizedFilter === "all"
       ? AUDIT_CATEGORIES
       : AUDIT_CATEGORIES.filter((c) => c.key === normalizedFilter);
+
+  if (normalizedFilter === "all" && options.hasActiveFilter && items.length > 0) {
+    const nonEmpty = targetConfigs.filter((cfg) => buildCategoryAuditStats(items, cfg).total > 0);
+    if (nonEmpty.length > 0) {
+      targetConfigs = nonEmpty;
+    }
+  }
 
   const { year, monthName } = parseMonthYear(options.month);
   const exportDateStr = formatDateSlash(options.generatedDate || new Date());

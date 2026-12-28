@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Loader2,
   AlertTriangle,
-  ListChecks,
   Download,
   RefreshCw,
   Calendar,
@@ -19,6 +18,9 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  ArrowLeft,
+  Plus,
+  Filter,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,13 @@ import { auth } from "@/lib/auth";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+import {
+  AuditFilterScope,
+  buildAuditFilterSummary,
+  hasCustomAuditFilter,
+  matchesAdditionalMonitoringFilters,
+  normalizeAuditFilterScope,
+} from "@/utils/auditReportFilter";
 
 const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: "all", label: "Semua Unit (6 Kategori)" },
@@ -77,21 +86,45 @@ export default function AuditReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [, setAuthSyncTick] = useState(0);
 
-  const initialTabParam = searchParams.get("tab") === "queue" ? "queue" : "current";
-  const [activeTab, setActiveTab] = useState<"current" | "queue">(initialTabParam);
+  const hasDetailIntent =
+    searchParams.get("mode") === "detail" ||
+    searchParams.get("tab") === "current" ||
+    Boolean(searchParams.get("report_id")) ||
+    Boolean(searchParams.get("check_status")) ||
+    Boolean(searchParams.get("tipe_item")) ||
+    Boolean(searchParams.get("status_k3"));
+
+  const [viewMode, setViewMode] = useState<"list" | "detail">(hasDetailIntent ? "detail" : "list");
+  const [selectedReportId, setSelectedReportId] = useState<number | null>(() => {
+    const rid = searchParams.get("report_id");
+    return rid ? Number(rid) || null : null;
+  });
+
+  // Draft / Target scope (used when opening from Export Laporan PDF or "+ Ajukan Laporan")
   const [scopeMonth, setScopeMonth] = useState(searchParams.get("month") || getCurrentLocalMonth());
   const [scopeCategory, setScopeCategory] = useState(normalizeCat(searchParams.get("category")));
   const [scopeZone, setScopeZone] = useState(searchParams.get("zone") || "ALL");
+  const [filterScope, setFilterScope] = useState<AuditFilterScope>(() =>
+    normalizeAuditFilterScope({
+      check_status: searchParams.get("check_status"),
+      result_status: searchParams.get("result_status"),
+      tipe_item: searchParams.get("tipe_item"),
+      status_k3: searchParams.get("status_k3"),
+      date_range: searchParams.get("date_range"),
+      search: searchParams.get("search"),
+    })
+  );
+
   const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [queueFilter, setQueueFilter] = useState<string>("ALL");
 
   const [report, setReport] = useState<FacilityAuditReport | null>(null);
   const [reportUnits, setReportUnits] = useState<any[]>([]);
-  const [loadingUnits, setLoadingUnits] = useState(false);
   const [unitCatFilter, setUnitCatFilter] = useState<string>("all");
   const [unitCheckFilter, setUnitCheckFilter] = useState<"ALL" | "CHECKED" | "UNCHECKED" | "FINDING">("ALL");
   const [unitSearch, setUnitSearch] = useState("");
   const [unitPage, setUnitPage] = useState(1);
+
   const [queueItems, setQueueItems] = useState<FacilityAuditReport[]>([]);
   const [queueCounts, setQueueCounts] = useState({
     pending_safety_officer: 0,
@@ -100,7 +133,7 @@ export default function AuditReportsPage() {
     rejected: 0,
   });
 
-  const [loadingCurrent, setLoadingCurrent] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -119,6 +152,32 @@ export default function AuditReportsPage() {
     return () => window.removeEventListener("auth:user-updated", onAuthUpdate);
   }, []);
 
+  // React to navigation query param updates (e.g. arriving from Monitoring/Inspeksi Export button)
+  useEffect(() => {
+    const m = searchParams.get("mode");
+    const rid = searchParams.get("report_id");
+    if (m === "detail" || searchParams.get("tab") === "current" || rid) {
+      setViewMode("detail");
+      if (rid) setSelectedReportId(Number(rid) || null);
+      else setSelectedReportId(null);
+      if (searchParams.get("month")) setScopeMonth(searchParams.get("month")!);
+      if (searchParams.get("category")) setScopeCategory(normalizeCat(searchParams.get("category")));
+      if (searchParams.get("zone")) setScopeZone(searchParams.get("zone")!);
+      setFilterScope(
+        normalizeAuditFilterScope({
+          check_status: searchParams.get("check_status"),
+          result_status: searchParams.get("result_status"),
+          tipe_item: searchParams.get("tipe_item"),
+          status_k3: searchParams.get("status_k3"),
+          date_range: searchParams.get("date_range"),
+          search: searchParams.get("search"),
+        })
+      );
+      setFeedback(null);
+      setRejectMode(false);
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     fetchActiveZoneNames()
       .then((names) => {
@@ -126,71 +185,6 @@ export default function AuditReportsPage() {
       })
       .catch(() => {});
   }, []);
-
-  const syncUrlParams = useCallback(
-    (next: { month?: string; category?: string; zone?: string; tab?: "current" | "queue" }) => {
-      const params = new URLSearchParams();
-      params.set("month", next.month ?? scopeMonth);
-      params.set("category", next.category ?? scopeCategory);
-      params.set("zone", next.zone ?? scopeZone);
-      params.set("tab", next.tab ?? activeTab);
-      setSearchParams(params, { replace: true });
-    },
-    [scopeMonth, scopeCategory, scopeZone, activeTab, setSearchParams]
-  );
-
-  const loadCurrentReport = useCallback(async () => {
-    setLoadingCurrent(true);
-    setLoadingUnits(true);
-    setUnitCatFilter("all");
-    setUnitCheckFilter("ALL");
-    setUnitSearch("");
-    setUnitPage(1);
-    try {
-      const res = await api.lookupAuditReport({
-        month: scopeMonth,
-        category: scopeCategory,
-        area_zone: scopeZone,
-      });
-      if (res?.success && res.data) {
-        let rep = res.data;
-        if (!Array.isArray(rep.snapshot_data) || rep.snapshot_data.length === 0) {
-          try {
-            const detailRes = await api.getAuditReportDetail(rep.id);
-            if (detailRes?.success && detailRes.data) {
-              rep = detailRes.data;
-            }
-          } catch {
-            // Gunakan data lookup bila detail gagal
-          }
-        }
-        setReport(rep);
-        setReportUnits(Array.isArray(rep.snapshot_data) ? rep.snapshot_data : []);
-      } else {
-        setReport(null);
-        // Belum ada pengajuan: muat pratinjau fasilitas aktif sesuai filter
-        try {
-          const inspRes = await api.getAllInspections({
-            category: scopeCategory,
-            area_zone: scopeZone,
-            month: scopeMonth,
-            per_page: 0,
-            active_only: true,
-          });
-          const rawItems = inspRes?.success && inspRes.data?.items ? inspRes.data.items : [];
-          setReportUnits(rawItems.filter((item: any) => item?.status_aktif !== false));
-        } catch {
-          setReportUnits([]);
-        }
-      }
-    } catch {
-      setReport(null);
-      setReportUnits([]);
-    } finally {
-      setLoadingCurrent(false);
-      setLoadingUnits(false);
-    }
-  }, [scopeMonth, scopeCategory, scopeZone]);
 
   const loadQueue = useCallback(async () => {
     setLoadingQueue(true);
@@ -209,13 +203,128 @@ export default function AuditReportsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    loadCurrentReport();
-  }, [loadCurrentReport]);
+  const loadDetailView = useCallback(async () => {
+    if (viewMode !== "detail") return;
+    setLoadingDetail(true);
+    setUnitCatFilter("all");
+    setUnitCheckFilter("ALL");
+    setUnitSearch("");
+    setUnitPage(1);
+
+    try {
+      let rep: FacilityAuditReport | null = null;
+      if (selectedReportId) {
+        const res = await api.getAuditReportDetail(selectedReportId);
+        if (res?.success && res.data) {
+          rep = res.data;
+        }
+      } else {
+        const res = await api.lookupAuditReport({
+          month: scopeMonth,
+          category: scopeCategory,
+          area_zone: scopeZone,
+          check_status: filterScope.check_status,
+          result_status: filterScope.result_status,
+          tipe_item: filterScope.tipe_item,
+          status_k3: filterScope.status_k3,
+          date_range: filterScope.date_range,
+          search: filterScope.search,
+        });
+        if (res?.success && res.data) {
+          let found: FacilityAuditReport = res.data;
+          if (!Array.isArray(found.snapshot_data) || found.snapshot_data.length === 0) {
+            try {
+              const det = await api.getAuditReportDetail(found.id);
+              if (det?.success && det.data) found = det.data;
+            } catch {
+              // Gunakan data lookup
+            }
+          }
+          rep = found;
+        }
+      }
+
+      if (rep) {
+        setReport(rep);
+        setReportUnits(Array.isArray(rep.snapshot_data) ? rep.snapshot_data : []);
+      } else {
+        setReport(null);
+        // Pratinjau tepat sesuai seluruh filter aktif
+        try {
+          const inspRes = await api.getAllInspections({
+            category: scopeCategory,
+            area_zone: scopeZone,
+            month: scopeMonth,
+            check_status: filterScope.check_status,
+            result_status: filterScope.result_status,
+            date_range: filterScope.date_range,
+            search: filterScope.search,
+            per_page: 0,
+            active_only: true,
+          });
+          const rawItems = inspRes?.success && inspRes.data?.items ? inspRes.data.items : [];
+          const filtered = rawItems.filter(
+            (item: any) =>
+              item?.status_aktif !== false && matchesAdditionalMonitoringFilters(item, filterScope)
+          );
+          setReportUnits(filtered);
+        } catch {
+          setReportUnits([]);
+        }
+      }
+    } catch {
+      setReport(null);
+      setReportUnits([]);
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, [viewMode, selectedReportId, scopeMonth, scopeCategory, scopeZone, filterScope]);
 
   useEffect(() => {
     loadQueue();
   }, [loadQueue]);
+
+  useEffect(() => {
+    loadDetailView();
+  }, [loadDetailView]);
+
+  const handleBackToList = () => {
+    setViewMode("list");
+    setSelectedReportId(null);
+    setReport(null);
+    setFeedback(null);
+    setRejectMode(false);
+    setActionNotes("");
+    setSearchParams({}, { replace: true });
+    loadQueue();
+  };
+
+  const handleOpenExistingReport = (item: FacilityAuditReport) => {
+    setSelectedReportId(item.id);
+    setScopeMonth(item.report_month);
+    setScopeCategory(normalizeCat(item.category));
+    setScopeZone(item.area_zone || "ALL");
+    setFilterScope(normalizeAuditFilterScope((item.filter_scope || {}) as any));
+    setFeedback(null);
+    setRejectMode(false);
+    setActionNotes("");
+    setViewMode("detail");
+    setSearchParams({ mode: "detail", report_id: String(item.id) }, { replace: true });
+  };
+
+  const handleOpenNewDraft = () => {
+    setSelectedReportId(null);
+    setReport(null);
+    setScopeMonth(getCurrentLocalMonth());
+    setScopeCategory("all");
+    setScopeZone("ALL");
+    setFilterScope(normalizeAuditFilterScope({}));
+    setFeedback(null);
+    setRejectMode(false);
+    setActionNotes("");
+    setViewMode("detail");
+    setSearchParams({ mode: "detail" }, { replace: true });
+  };
 
   const handleSubmitReport = async () => {
     setSubmitting(true);
@@ -226,14 +335,24 @@ export default function AuditReportsPage() {
         category: scopeCategory,
         area_zone: scopeZone,
         notes: actionNotes.trim() || undefined,
+        check_status: filterScope.check_status,
+        result_status: filterScope.result_status,
+        tipe_item: filterScope.tipe_item,
+        status_k3: filterScope.status_k3,
+        date_range: filterScope.date_range,
+        search: filterScope.search,
       });
       if (res?.success) {
         setReport(res.data);
+        setSelectedReportId(res.data?.id || null);
         if (Array.isArray(res.data?.snapshot_data)) {
           setReportUnits(res.data.snapshot_data);
         }
         setActionNotes("");
         setFeedback({ type: "success", text: res.message || "Laporan berhasil diajukan." });
+        if (res.data?.id) {
+          setSearchParams({ mode: "detail", report_id: String(res.data.id) }, { replace: true });
+        }
         await loadQueue();
       } else {
         setFeedback({ type: "error", text: res?.message || "Gagal mengajukan laporan." });
@@ -253,6 +372,9 @@ export default function AuditReportsPage() {
       const res = await api.approveAuditReport(report.id, actionNotes.trim() || undefined);
       if (res?.success) {
         setReport(res.data);
+        if (Array.isArray(res.data?.snapshot_data)) {
+          setReportUnits(res.data.snapshot_data);
+        }
         setActionNotes("");
         setFeedback({ type: "success", text: res.message || "Persetujuan berhasil disimpan." });
         await loadQueue();
@@ -278,6 +400,9 @@ export default function AuditReportsPage() {
       const res = await api.rejectAuditReport(report.id, rejectReason.trim());
       if (res?.success) {
         setReport(res.data);
+        if (Array.isArray(res.data?.snapshot_data)) {
+          setReportUnits(res.data.snapshot_data);
+        }
         setRejectMode(false);
         setRejectReason("");
         setFeedback({ type: "success", text: res.message || "Laporan dikembalikan untuk revisi." });
@@ -310,10 +435,12 @@ export default function AuditReportsPage() {
         return;
       }
 
+      const effectiveScope = normalizeAuditFilterScope((fullReport.filter_scope || {}) as any);
       await exportAuditReportToPdf(rows, {
         category: fullReport.category,
         zoneLabel: fullReport.area_zone,
         month: fullReport.report_month,
+        hasActiveFilter: hasCustomAuditFilter(effectiveScope),
         signatures: {
           submittedByName: fullReport.submitted_by_name,
           submittedAt: fullReport.submitted_at,
@@ -359,18 +486,11 @@ export default function AuditReportsPage() {
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-            Belum Diajukan
+            Pratinjau (Belum Diajukan)
           </span>
         );
     }
   };
-
-  const pendingTotal = queueCounts.pending_safety_officer + queueCounts.pending_hse_head;
-  const myPendingCount =
-    auth.getRole() === "admin"
-      ? pendingTotal
-      : (canApproveSafetyOfficer ? queueCounts.pending_safety_officer : 0) +
-        (canApproveSectionHead ? queueCounts.pending_hse_head : 0);
 
   const isActionableByMe =
     (report?.status === "PENDING_SAFETY_OFFICER" && canApproveSafetyOfficer) ||
@@ -458,13 +578,17 @@ export default function AuditReportsPage() {
     return filteredReportUnits.slice(start, start + UNITS_PER_PAGE);
   }, [filteredReportUnits, safeUnitPage]);
 
+  const activeFilterSummary = report
+    ? report.filter_summary || buildAuditFilterSummary(report.filter_scope as any)
+    : buildAuditFilterSummary(filterScope);
+
   return (
     <div className="flex-1 flex flex-col h-full bg-slate-50 overflow-hidden font-sans">
       <Header title="Laporan Audit K3 (PDF)" />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="max-w-6xl mx-auto space-y-5">
-          {/* Header & Action Bar */}
+          {/* Header Bar */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
@@ -472,7 +596,9 @@ export default function AuditReportsPage() {
               </div>
               <div>
                 <h1 className="text-lg md:text-xl font-bold text-slate-900 tracking-tight">
-                  Pengajuan &amp; Approval Laporan Audit K3 (PDF)
+                  {viewMode === "list"
+                    ? "Daftar & Antrean Approval Laporan Audit K3 (PDF)"
+                    : "Status & Pengajuan Laporan Audit K3 (PDF)"}
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Alur resmi: Inspektor / Safety Unit Head &rarr; Safety Officer &rarr; HSE Section Head
@@ -481,193 +607,283 @@ export default function AuditReportsPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {myPendingCount > 0 && activeTab !== "queue" && (
+              {viewMode === "detail" && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveTab("queue");
-                    syncUrlParams({ tab: "queue" });
-                    loadQueue();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition cursor-pointer"
+                  onClick={handleBackToList}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
-                  <Clock size={14} />
-                  <span>Menunggu Persetujuan Anda ({myPendingCount})</span>
+                  <ArrowLeft size={14} />
+                  <span>Kembali ke Daftar</span>
+                </button>
+              )}
+
+              {viewMode === "list" && canSubmitReport && (
+                <button
+                  type="button"
+                  onClick={handleOpenNewDraft}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                >
+                  <Plus size={14} />
+                  <span>Ajukan Laporan Baru</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => {
-                  loadCurrentReport();
                   loadQueue();
+                  if (viewMode === "detail") loadDetailView();
                 }}
-                disabled={loadingCurrent || loadingQueue}
+                disabled={loadingDetail || loadingQueue}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
               >
                 <RefreshCw
                   size={14}
-                  className={cn((loadingCurrent || loadingQueue) && "animate-spin text-primary")}
+                  className={cn((loadingDetail || loadingQueue) && "animate-spin text-primary")}
                 />
                 <span>Refresh</span>
               </button>
             </div>
           </div>
 
-          {/* Filter Scope Card + Tab Switcher */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-            {/* Sub-Tabs */}
-            <div className="px-5 pt-4 pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("current");
-                    syncUrlParams({ tab: "current" });
-                  }}
-                  className={cn(
-                    "px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5",
-                    activeTab === "current"
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  )}
-                >
-                  <FileText size={14} />
-                  <span>Status &amp; Pengajuan Laporan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("queue");
-                    syncUrlParams({ tab: "queue" });
-                    loadQueue();
-                  }}
-                  className={cn(
-                    "px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5",
-                    activeTab === "queue"
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  )}
-                >
-                  <ListChecks size={14} />
-                  <span>Daftar &amp; Antrean Approval</span>
-                  {pendingTotal > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-400 text-slate-950 font-extrabold">
-                      {pendingTotal}
-                    </span>
-                  )}
-                </button>
+          {viewMode === "list" ? (
+            /* ============================================================ */
+            /* TAMPILAN AWAL: DAFTAR & ANTREAN APPROVAL                     */
+            /* ============================================================ */
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "ALL", label: `Semua (${queueItems.length})` },
+                  {
+                    id: "PENDING_SAFETY_OFFICER",
+                    label: `Menunggu Safety Officer (${queueCounts.pending_safety_officer})`,
+                  },
+                  {
+                    id: "PENDING_HSE_HEAD",
+                    label: `Menunggu HSE Section Head (${queueCounts.pending_hse_head})`,
+                  },
+                  { id: "APPROVED", label: `Disetujui (${queueCounts.approved})` },
+                  { id: "REJECTED", label: `Revisi (${queueCounts.rejected})` },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setQueueFilter(pill.id)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                      queueFilter === pill.id
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    )}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
               </div>
+
+              {loadingQueue ? (
+                <div className="py-12 text-center text-slate-400">
+                  <Loader2 className="animate-spin mx-auto mb-2" size={24} />
+                  Memuat daftar pengajuan laporan...
+                </div>
+              ) : filteredQueueItems.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
+                  Belum ada pengajuan Laporan Audit K3 pada status ini.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredQueueItems.map((item) => {
+                    const fSummary =
+                      item.filter_summary || buildAuditFilterSummary(item.filter_scope as any);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleOpenExistingReport(item)}
+                        className="p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer transition"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 text-sm">
+                              {item.category_label || CATEGORY_LABELS[item.category] || item.category} &bull; Zona{" "}
+                              {item.area_zone === "ALL" ? "Semua Zona" : item.area_zone}
+                            </span>
+                            {fSummary && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                                <Filter size={10} /> {fSummary}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Bulan: <span className="font-mono font-bold text-slate-700">{item.report_month}</span>{" "}
+                            &bull; Diajukan: {item.submitted_by_name || "-"} ({formatTs(item.submitted_at)})
+                          </div>
+                          {item.summary_stats && (
+                            <div className="text-[11px] text-slate-600 font-medium">
+                              Total Pengajuan: <strong>{item.summary_stats.total_units}</strong> Unit &bull;{" "}
+                              {item.summary_stats.checked}/{item.summary_stats.total_units} Dicek &bull;{" "}
+                              {item.summary_stats.findings} Temuan
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0">{renderStatusPill(item.status)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+          ) : (
+            /* ============================================================ */
+            /* TAMPILAN RINCIAN (STATUS, PENGAJUAN, APPROVAL, & DAFTAR UNIT)*/
+            /* ============================================================ */
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              {/* Filter Bar hanya aktif saat membuat pengajuan baru (!report) */}
+              {!report && !selectedReportId && (
+                <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <Calendar size={12} className="text-slate-400" /> Siklus Bulan
+                    </span>
+                    <input
+                      type="month"
+                      value={scopeMonth}
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        setScopeMonth(e.target.value);
+                        setFeedback(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
+                    />
+                  </label>
 
-            {/* Filter Scope Controls (when viewing Current Target) */}
-            {activeTab === "current" && (
-              <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                    <Calendar size={12} className="text-slate-400" /> Siklus Bulan
-                  </span>
-                  <input
-                    type="month"
-                    value={scopeMonth}
-                    onChange={(e) => {
-                      if (!e.target.value) return;
-                      setScopeMonth(e.target.value);
-                      setFeedback(null);
-                      setRejectMode(false);
-                      syncUrlParams({ month: e.target.value });
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
-                  />
-                </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <Layers size={12} className="text-slate-400" /> Kategori Unit K3
+                    </span>
+                    <select
+                      value={scopeCategory}
+                      onChange={(e) => {
+                        setScopeCategory(e.target.value);
+                        setFeedback(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
+                    >
+                      {CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                    <Layers size={12} className="text-slate-400" /> Kategori Unit K3
-                  </span>
-                  <select
-                    value={scopeCategory}
-                    onChange={(e) => {
-                      setScopeCategory(e.target.value);
-                      setFeedback(null);
-                      setRejectMode(false);
-                      syncUrlParams({ category: e.target.value });
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
-                  >
-                    {CATEGORY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <MapPin size={12} className="text-slate-400" /> Zona Kawasan
+                    </span>
+                    <select
+                      value={scopeZone}
+                      onChange={(e) => {
+                        setScopeZone(e.target.value);
+                        setFeedback(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
+                    >
+                      <option value="ALL">Semua Zona</option>
+                      {zoneOptions.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                    <MapPin size={12} className="text-slate-400" /> Zona Kawasan
-                  </span>
-                  <select
-                    value={scopeZone}
-                    onChange={(e) => {
-                      setScopeZone(e.target.value);
-                      setFeedback(null);
-                      setRejectMode(false);
-                      syncUrlParams({ zone: e.target.value });
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
-                  >
-                    <option value="ALL">Semua Zona</option>
-                    {zoneOptions.map((z) => (
-                      <option key={z} value={z}>
-                        {z}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <Filter size={12} className="text-slate-400" /> Status Cek
+                    </span>
+                    <select
+                      value={filterScope.check_status}
+                      onChange={(e) => {
+                        setFilterScope((prev) => ({
+                          ...prev,
+                          check_status: e.target.value as AuditFilterScope["check_status"],
+                        }));
+                        setFeedback(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
+                    >
+                      <option value="ALL">Semua Status Cek</option>
+                      <option value="CHECKED">Sudah Dicek</option>
+                      <option value="UNCHECKED">Belum Dicek</option>
+                      <option value="VERIFIED">Terverifikasi Safety Officer</option>
+                      <option value="PENDING">Menunggu Safety Officer</option>
+                    </select>
+                  </label>
 
-            {/* Main Panel Body */}
-            <div className="p-5 space-y-4 text-xs">
-              {feedback && (
-                <div
-                  className={cn(
-                    "p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2",
-                    feedback.type === "success"
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-rose-50 border-rose-200 text-rose-800"
-                  )}
-                >
-                  {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
-                  <span>{feedback.text}</span>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <Filter size={12} className="text-slate-400" /> Tipe Unit
+                    </span>
+                    <select
+                      value={filterScope.tipe_item}
+                      onChange={(e) => {
+                        setFilterScope((prev) => ({
+                          ...prev,
+                          tipe_item: e.target.value as AuditFilterScope["tipe_item"],
+                        }));
+                        setFeedback(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer"
+                    >
+                      <option value="ALL">Semua Tipe</option>
+                      <option value="CONSUMABLE">Consumable</option>
+                      <option value="KONDISI">Kondisi Fisik</option>
+                    </select>
+                  </label>
                 </div>
               )}
 
-              {activeTab === "current" ? (
-                loadingCurrent ? (
+              <div className="p-5 space-y-4 text-xs">
+                {feedback && (
+                  <div
+                    className={cn(
+                      "p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2",
+                      feedback.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-rose-50 border-rose-200 text-rose-800"
+                    )}
+                  >
+                    {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    <span>{feedback.text}</span>
+                  </div>
+                )}
+
+                {loadingDetail ? (
                   <div className="py-12 text-center text-slate-400">
                     <Loader2 className="animate-spin mx-auto mb-2" size={24} />
-                    Memeriksa status persetujuan laporan...
+                    Memuat rincian laporan dan daftar fasilitas...
                   </div>
                 ) : (
                   <>
                     {/* Scope Summary Card */}
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-0.5">
+                      <div className="space-y-1">
                         <div className="text-[11px] text-slate-500 font-semibold">Target Laporan Audit</div>
-                        <div className="text-sm font-bold text-slate-900">
-                          {CATEGORY_LABELS[scopeCategory] || scopeCategory.toUpperCase()} &bull; Zona{" "}
-                          {scopeZone === "ALL" ? "Semua Zona" : scopeZone}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-slate-900">
+                            {CATEGORY_LABELS[scopeCategory] || scopeCategory.toUpperCase()} &bull; Zona{" "}
+                            {scopeZone === "ALL" ? "Semua Zona" : scopeZone}
+                          </span>
+                          {activeFilterSummary && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                              <Filter size={11} /> {activeFilterSummary}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-600 font-medium">
-                          Siklus Bulan: <span className="font-mono font-bold">{scopeMonth}</span>
-                          {report?.summary_stats && (
-                            <>
-                              {" "}
-                              &bull; {report.summary_stats.checked}/{report.summary_stats.total_units} Unit Sudah Dicek
-                            </>
-                          )}
+                          Siklus Bulan: <span className="font-mono font-bold">{scopeMonth}</span> &bull; Jumlah Unit:{" "}
+                          <strong>{unitCheckStats.total} Unit</strong> ({unitCheckStats.checked} Sudah Dicek)
                         </div>
                       </div>
                       <div>{renderStatusPill(report?.status)}</div>
@@ -843,21 +1059,21 @@ export default function AuditReportsPage() {
                         <div className="font-bold text-blue-950">
                           {report?.status === "APPROVED"
                             ? "Ajukan Pembaruan Laporan Baru (Opsional jika ada cek unit terbaru)"
-                            : "Pengajuan Laporan oleh Inspektor / Safety Unit Head"}
+                            : `Pengajuan Laporan oleh Inspektor (${unitCheckStats.total} Unit Terpilih)`}
                         </div>
                         <textarea
                           rows={2}
                           value={actionNotes}
                           onChange={(e) => setActionNotes(e.target.value)}
-                          placeholder="Catatan pengajuan laporan bulan ini (opsional)..."
+                          placeholder="Catatan pengajuan laporan ini (opsional)..."
                           className="w-full p-2.5 border border-blue-200 rounded-lg bg-white text-xs focus:outline-none focus:border-blue-500"
                         />
                         <div className="flex justify-end">
                           <button
                             type="button"
                             onClick={handleSubmitReport}
-                            disabled={submitting}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
+                            disabled={submitting || unitCheckStats.total === 0}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
                           >
                             {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                             <span>
@@ -914,8 +1130,8 @@ export default function AuditReportsPage() {
                             </h3>
                             <p className="text-[11px] text-slate-500 mt-0.5">
                               {report
-                                ? `Snapshot fasilitas yang diajukan oleh ${report.submitted_by_name || "Inspektor"} sesuai filter ${CATEGORY_LABELS[scopeCategory] || scopeCategory} • Zona ${scopeZone === "ALL" ? "Semua Zona" : scopeZone} (${scopeMonth}).`
-                                : `Pratinjau fasilitas aktif yang akan disertakan saat diajukan sesuai filter ${CATEGORY_LABELS[scopeCategory] || scopeCategory} • Zona ${scopeZone === "ALL" ? "Semua Zona" : scopeZone} (${scopeMonth}).`}
+                                ? `Unit fasilitas yang direquest oleh ${report.submitted_by_name || "Inspektor"} sesuai filter terpilih.`
+                                : "Pratinjau unit fasilitas yang akan diajukan sesuai filter aktif saat ini."}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
@@ -945,10 +1161,11 @@ export default function AuditReportsPage() {
                           </div>
                         </div>
 
-                        {/* Breakdown Kategori + Cari */}
                         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-200/70">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            {CATEGORY_OPTIONS.filter((opt) => opt.value === "all" || (unitCategoryCounts[opt.value] || 0) > 0).map((opt) => {
+                            {CATEGORY_OPTIONS.filter(
+                              (opt) => opt.value === "all" || (unitCategoryCounts[opt.value] || 0) > 0
+                            ).map((opt) => {
                               const count = unitCategoryCounts[opt.value] || 0;
                               const isActive = unitCatFilter === opt.value;
                               return (
@@ -1000,12 +1217,7 @@ export default function AuditReportsPage() {
                         </div>
                       </div>
 
-                      {loadingUnits ? (
-                        <div className="py-10 text-center text-slate-400">
-                          <Loader2 className="animate-spin mx-auto mb-2" size={20} />
-                          Memuat daftar fasilitas...
-                        </div>
-                      ) : filteredReportUnits.length === 0 ? (
+                      {filteredReportUnits.length === 0 ? (
                         <div className="py-10 text-center text-slate-400">
                           Tidak ada fasilitas K3 yang cocok pada filter ini.
                         </div>
@@ -1193,94 +1405,10 @@ export default function AuditReportsPage() {
                       )}
                     </div>
                   </>
-                )
-              ) : (
-                <div className="space-y-3">
-                  {/* Status Filter Pills in Queue Tab */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      { id: "ALL", label: `Semua (${queueItems.length})` },
-                      {
-                        id: "PENDING_SAFETY_OFFICER",
-                        label: `Menunggu Safety Officer (${queueCounts.pending_safety_officer})`,
-                      },
-                      {
-                        id: "PENDING_HSE_HEAD",
-                        label: `Menunggu HSE Section Head (${queueCounts.pending_hse_head})`,
-                      },
-                      { id: "APPROVED", label: `Disetujui (${queueCounts.approved})` },
-                      { id: "REJECTED", label: `Revisi (${queueCounts.rejected})` },
-                    ].map((pill) => (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        onClick={() => setQueueFilter(pill.id)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer",
-                          queueFilter === pill.id
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        )}
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {loadingQueue ? (
-                    <div className="py-12 text-center text-slate-400">
-                      <Loader2 className="animate-spin mx-auto mb-2" size={24} />
-                      Memuat daftar pengajuan laporan...
-                    </div>
-                  ) : filteredQueueItems.length === 0 ? (
-                    <div className="py-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
-                      Belum ada pengajuan Laporan Audit K3 pada status ini.
-                    </div>
-                  ) : (
-                    filteredQueueItems.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          const cat = normalizeCat(item.category);
-                          setScopeMonth(item.report_month);
-                          setScopeCategory(cat);
-                          setScopeZone(item.area_zone);
-                          setActiveTab("current");
-                          setRejectMode(false);
-                          setFeedback(null);
-                          syncUrlParams({
-                            month: item.report_month,
-                            category: cat,
-                            zone: item.area_zone,
-                            tab: "current",
-                          });
-                        }}
-                        className="p-4 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer transition"
-                      >
-                        <div className="space-y-0.5">
-                          <div className="font-bold text-slate-900 text-sm">
-                            {item.category_label || CATEGORY_LABELS[item.category] || item.category} &bull; Zona{" "}
-                            {item.area_zone === "ALL" ? "Semua Zona" : item.area_zone}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Bulan: <span className="font-mono font-bold text-slate-700">{item.report_month}</span>{" "}
-                            &bull; Diajukan: {item.submitted_by_name || "-"} ({formatTs(item.submitted_at)})
-                          </div>
-                          {item.summary_stats && (
-                            <div className="text-[11px] text-slate-600">
-                              {item.summary_stats.checked}/{item.summary_stats.total_units} Unit Dicek &bull;{" "}
-                              {item.summary_stats.findings} Temuan
-                            </div>
-                          )}
-                        </div>
-                        <div className="shrink-0">{renderStatusPill(item.status)}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
     </div>
