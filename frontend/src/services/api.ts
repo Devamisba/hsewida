@@ -791,6 +791,7 @@ export interface SafetyFacility {
 
 export interface FacilityAuditReport {
   id: number;
+  report_code?: string;
   report_month: string;
   category: string;
   category_label?: string;

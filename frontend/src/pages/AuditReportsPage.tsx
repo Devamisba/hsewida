@@ -60,6 +60,13 @@ function normalizeCat(raw?: string | null): string {
   return CATEGORY_LABELS[val] ? val : "all";
 }
 
+function getAuditReportCode(r?: Pick<FacilityAuditReport, "id" | "report_month" | "report_code"> | null): string {
+  if (!r || !r.id) return "-";
+  if (r.report_code) return r.report_code;
+  const digits = String(r.report_month || "").replace(/\D/g, "") || "000000";
+  return `AUD-${digits}-${String(r.id).padStart(4, "0")}`;
+}
+
 function getCurrentLocalMonth(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -119,6 +126,7 @@ export default function AuditReportsPage() {
 
   const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
   const [queueFilter, setQueueFilter] = useState<string>("ALL");
+  const [queueSearch, setQueueSearch] = useState<string>("");
 
   const [report, setReport] = useState<FacilityAuditReport | null>(null);
   const [reportUnits, setReportUnits] = useState<any[]>([]);
@@ -508,10 +516,28 @@ export default function AuditReportsPage() {
     (report?.status === "PENDING_SAFETY_OFFICER" && canApproveSafetyOfficer) ||
     (report?.status === "PENDING_HSE_HEAD" && canApproveSectionHead);
 
-  const filteredQueueItems = queueItems.filter((item) => {
-    if (queueFilter === "ALL") return true;
-    return item.status === queueFilter;
-  });
+  const filteredQueueItems = useMemo(() => {
+    const q = queueSearch.trim().toLowerCase();
+    return queueItems.filter((item) => {
+      if (queueFilter !== "ALL" && item.status !== queueFilter) return false;
+      if (!q) return true;
+      const code = getAuditReportCode(item).toLowerCase();
+      const catLabel = (item.category_label || CATEGORY_LABELS[item.category] || item.category || "").toLowerCase();
+      const zoneLabel = (item.area_zone === "ALL" ? "semua zona" : item.area_zone || "").toLowerCase();
+      const submitter = (item.submitted_by_name || "").toLowerCase();
+      const month = (item.report_month || "").toLowerCase();
+      const fSummary = (item.filter_summary || buildAuditFilterSummary(item.filter_scope as any) || "").toLowerCase();
+      return (
+        code.includes(q) ||
+        String(item.id).includes(q) ||
+        catLabel.includes(q) ||
+        zoneLabel.includes(q) ||
+        submitter.includes(q) ||
+        month.includes(q) ||
+        fSummary.includes(q)
+      );
+    });
+  }, [queueItems, queueFilter, queueSearch]);
 
   const isRowFinding = (row: any) => {
     if (!row?.has_inspection) return false;
@@ -664,34 +690,57 @@ export default function AuditReportsPage() {
             /* TAMPILAN AWAL: DAFTAR & ANTREAN APPROVAL                     */
             /* ============================================================ */
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: "ALL", label: `Semua (${queueItems.length})` },
-                  {
-                    id: "PENDING_SAFETY_OFFICER",
-                    label: `Menunggu Safety Officer (${queueCounts.pending_safety_officer})`,
-                  },
-                  {
-                    id: "PENDING_HSE_HEAD",
-                    label: `Menunggu HSE Section Head (${queueCounts.pending_hse_head})`,
-                  },
-                  { id: "APPROVED", label: `Disetujui (${queueCounts.approved})` },
-                  { id: "REJECTED", label: `Ditolak (${queueCounts.rejected})` },
-                ].map((pill) => (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => setQueueFilter(pill.id)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer",
-                      queueFilter === pill.id
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                    )}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: "ALL", label: `Semua (${queueItems.length})` },
+                    {
+                      id: "PENDING_SAFETY_OFFICER",
+                      label: `Menunggu Safety Officer (${queueCounts.pending_safety_officer})`,
+                    },
+                    {
+                      id: "PENDING_HSE_HEAD",
+                      label: `Menunggu HSE Section Head (${queueCounts.pending_hse_head})`,
+                    },
+                    { id: "APPROVED", label: `Disetujui (${queueCounts.approved})` },
+                    { id: "REJECTED", label: `Ditolak (${queueCounts.rejected})` },
+                  ].map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setQueueFilter(pill.id)}
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                        queueFilter === pill.id
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      )}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full md:w-80 shrink-0">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={queueSearch}
+                    onChange={(e) => setQueueSearch(e.target.value)}
+                    placeholder="Cari kode (AUD-...), kategori, zona, pengaju..."
+                    className="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-500 transition"
+                  />
+                  {queueSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setQueueSearch("")}
+                      aria-label="Hapus pencarian"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {loadingQueue ? (
@@ -701,13 +750,16 @@ export default function AuditReportsPage() {
                 </div>
               ) : filteredQueueItems.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
-                  Belum ada pengajuan Laporan Audit K3 pada status ini.
+                  {queueSearch.trim()
+                    ? `Tidak ada Laporan Audit K3 yang cocok dengan pencarian "${queueSearch.trim()}".`
+                    : "Belum ada pengajuan Laporan Audit K3 pada status ini."}
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {filteredQueueItems.map((item) => {
                     const fSummary =
                       item.filter_summary || buildAuditFilterSummary(item.filter_scope as any);
+                    const reportCode = getAuditReportCode(item);
                     return (
                       <div
                         key={item.id}
@@ -716,6 +768,9 @@ export default function AuditReportsPage() {
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                              {reportCode}
+                            </span>
                             <span className="font-bold text-slate-900 text-sm">
                               {item.category_label || CATEGORY_LABELS[item.category] || item.category} &bull; Zona{" "}
                               {item.area_zone === "ALL" ? "Semua Zona" : item.area_zone}
@@ -883,6 +938,11 @@ export default function AuditReportsPage() {
                       <div className="space-y-1">
                         <div className="text-[11px] text-slate-500 font-semibold">Target Laporan Audit</div>
                         <div className="flex items-center gap-2 flex-wrap">
+                          {report?.id && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white text-slate-800 border border-slate-300">
+                              {getAuditReportCode(report)}
+                            </span>
+                          )}
                           <span className="text-sm font-bold text-slate-900">
                             {CATEGORY_LABELS[scopeCategory] || scopeCategory.toUpperCase()} &bull; Zona{" "}
                             {scopeZone === "ALL" ? "Semua Zona" : scopeZone}

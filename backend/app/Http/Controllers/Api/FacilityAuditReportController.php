@@ -165,12 +165,22 @@ class FacilityAuditReportController extends Controller
         };
     }
 
+    private function formatReportCode(FacilityAuditReport $report): string
+    {
+        $monthDigits = preg_replace('/[^0-9]/', '', (string) ($report->report_month ?? ''));
+        if ($monthDigits === '') {
+            $monthDigits = '000000';
+        }
+        return 'AUD-' . $monthDigits . '-' . str_pad((string) $report->id, 4, '0', STR_PAD_LEFT);
+    }
+
     private function serializeReport(FacilityAuditReport $report, bool $includeSnapshot = false): array
     {
         $data = $report->toArray();
         if (!$includeSnapshot) {
             unset($data['snapshot_data']);
         }
+        $data['report_code'] = $this->formatReportCode($report);
         $data['category_label'] = $this->formatCategoryLabel($report->category);
         $data['filter_summary'] = $this->buildFilterSummary($report->filter_scope);
         $data['submitted_by_safety_officer'] =
