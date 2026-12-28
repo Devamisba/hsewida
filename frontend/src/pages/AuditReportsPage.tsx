@@ -63,8 +63,9 @@ function normalizeCat(raw?: string | null): string {
 function getAuditReportCode(r?: Pick<FacilityAuditReport, "id" | "report_month" | "report_code"> | null): string {
   if (!r || !r.id) return "-";
   if (r.report_code) return r.report_code;
-  const digits = String(r.report_month || "").replace(/\D/g, "") || "000000";
-  return `AUD-${digits}-${String(r.id).padStart(4, "0")}`;
+  const digits = String(r.report_month || "").replace(/\D/g, "");
+  const monthCode = digits.length === 6 ? `${digits.slice(4, 6)}${digits.slice(0, 4)}` : "000000";
+  return `AUD-${monthCode}-${String(r.id).padStart(4, "0")}`;
 }
 
 function getCurrentLocalMonth(): string {
