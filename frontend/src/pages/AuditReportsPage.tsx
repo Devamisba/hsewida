@@ -21,6 +21,7 @@ import {
   ArrowLeft,
   Plus,
   Filter,
+  Flame,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,14 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   CATEGORY_OPTIONS.map((opt) => [opt.value, opt.label])
 );
+
+const INFO_GRID_COLS_CLASS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+  5: "grid-cols-2 sm:grid-cols-5",
+};
 
 function normalizeCat(raw?: string | null): string {
   const val = String(raw || "all").trim().toLowerCase();
@@ -153,9 +162,11 @@ export default function AuditReportsPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  const roleCode = (auth.getRole() || "").toLowerCase();
+  const isInspectorRole = roleCode === "inspektor";
   const canSubmitReport =
     auth.hasPermission("monitoring.reports.create") &&
-    (auth.getRole() || "").toLowerCase() !== "hse_section_head";
+    roleCode !== "hse_section_head";
   const canApproveSafetyOfficer = auth.hasPermission("monitoring.reports.approve_safety_officer");
   const canApproveSectionHead = auth.hasPermission("monitoring.reports.approve_section_head");
 
@@ -344,6 +355,13 @@ export default function AuditReportsPage() {
   };
 
   const handleSubmitReport = async () => {
+    if (isInspectorRole && !actionNotes.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Catatan Pengajuan Laporan wajib diisi oleh Inspektor.",
+      });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -461,6 +479,7 @@ export default function AuditReportsPage() {
         zoneLabel: fullReport.area_zone,
         month: fullReport.report_month,
         hasActiveFilter: hasCustomAuditFilter(effectiveScope),
+        inspectorNotes: !isSoSubmit ? fullReport.submit_notes : null,
         signatures: {
           submittedByName: isSoSubmit ? null : fullReport.submitted_by_name,
           submittedAt: isSoSubmit ? null : fullReport.submitted_at,
@@ -582,6 +601,86 @@ export default function AuditReportsPage() {
       findings,
     };
   }, [reportUnits]);
+
+  const unitInfoCardStats = useMemo(() => {
+    const scopedUnits =
+      unitCatFilter === "all"
+        ? reportUnits
+        : reportUnits.filter(
+            (row) => normalizeCat(row?.category || row?.facility?.category) === unitCatFilter
+          );
+
+    const cCounts = { total: 0, aman: 0, h_1tahun: 0, h_6bulan: 0, h_3bulan: 0, kadaluarsa: 0 };
+    const kCounts = { total: 0, baik: 0, rusak: 0, terlewat: 0 };
+
+    scopedUnits.forEach((row) => {
+      const fac = row?.facility || row || {};
+      const cat = normalizeCat(row?.category || fac.category);
+      const tipe = String(
+        fac.tipe_item || row?.tipe_item || (cat === "apar" || cat === "p3k" ? "CONSUMABLE" : "KONDISI")
+      ).toUpperCase();
+      const calc = String(fac.calculated_status || row?.calculated_status || fac.status || "").toUpperCase();
+
+      if (tipe === "CONSUMABLE") {
+        cCounts.total += 1;
+        const days = fac.days_until_expired;
+        if (days !== null && days !== undefined) {
+          if (days < 0) cCounts.kadaluarsa += 1;
+          else if (days <= 90) cCounts.h_3bulan += 1;
+          else if (days <= 180) cCounts.h_6bulan += 1;
+          else if (days <= 365) cCounts.h_1tahun += 1;
+          else cCounts.aman += 1;
+        } else if (calc === "KADALUARSA" || calc === "EXPIRED") {
+          cCounts.kadaluarsa += 1;
+        } else if (calc === "H_3BULAN" || calc === "MENDEKATI_KADALUARSA" || calc === "H_1BULAN") {
+          cCounts.h_3bulan += 1;
+        } else if (calc === "H_6BULAN" || calc === "H_5BULAN") {
+          cCounts.h_6bulan += 1;
+        } else if (calc === "H_1TAHUN") {
+          cCounts.h_1tahun += 1;
+        } else {
+          cCounts.aman += 1;
+        }
+      } else {
+        kCounts.total += 1;
+        const isOverdue = Boolean(fac.is_overdue);
+        if (calc === "JADWAL_TERLEWAT" || isOverdue) {
+          kCounts.terlewat += 1;
+        } else if (
+          calc === "RUSAK" ||
+          calc === "CRITICAL" ||
+          calc === "PERLU_PERHATIAN" ||
+          calc === "NEEDS ATTENTION" ||
+          isRowFinding(row)
+        ) {
+          kCounts.rusak += 1;
+        } else {
+          kCounts.baik += 1;
+        }
+      }
+    });
+
+    const consumableItems = [
+      { key: "aman", label: "Aman", sub: "> 1 Thn", count: cCounts.aman, cardCls: "bg-emerald-50/70 border-emerald-100", dotCls: "bg-emerald-500", textCls: "text-emerald-700", subCls: "text-emerald-600" },
+      { key: "h_1tahun", label: "H-1 Thn", sub: "6-12 Bln", count: cCounts.h_1tahun, cardCls: "bg-yellow-50/70 border-yellow-100", dotCls: "bg-yellow-500", textCls: "text-yellow-800", subCls: "text-yellow-700" },
+      { key: "h_6bulan", label: "H-6 Bln", sub: "3-6 Bln", count: cCounts.h_6bulan, cardCls: "bg-amber-50/70 border-amber-100", dotCls: "bg-amber-500", textCls: "text-amber-800", subCls: "text-amber-700" },
+      { key: "h_3bulan", label: "H-3 Bln", sub: "< 3 Bln", count: cCounts.h_3bulan, cardCls: "bg-orange-50/70 border-orange-100", dotCls: "bg-orange-500", textCls: "text-orange-800", subCls: "text-orange-700" },
+      { key: "kadaluarsa", label: "Expired", sub: "< 0 Hari", count: cCounts.kadaluarsa, cardCls: "bg-red-50/70 border-red-100", dotCls: "bg-red-500", textCls: "text-red-700", subCls: "text-red-600" },
+    ].filter((x) => x.count > 0);
+
+    const kondisiItems = [
+      { key: "baik", label: "Baik", sub: "Normal / Siap", count: kCounts.baik, cardCls: "bg-emerald-50/70 border-emerald-100", dotCls: "bg-emerald-500", textCls: "text-emerald-700", subCls: "text-emerald-600" },
+      { key: "rusak", label: "Rusak", sub: "Perbaikan", count: kCounts.rusak, cardCls: "bg-red-50/70 border-red-100", dotCls: "bg-red-500", textCls: "text-red-700", subCls: "text-red-600" },
+      { key: "terlewat", label: "Terlewat", sub: "Jadwal Lewat", count: kCounts.terlewat, cardCls: "bg-slate-50 border-slate-200", dotCls: "bg-slate-400", textCls: "text-slate-700", subCls: "text-slate-600" },
+    ].filter((x) => x.count > 0);
+
+    return {
+      consumableTotal: cCounts.total,
+      kondisiTotal: kCounts.total,
+      consumableItems,
+      kondisiItems,
+    };
+  }, [reportUnits, unitCatFilter]);
 
   const filteredReportUnits = useMemo(() => {
     const q = unitSearch.trim().toLowerCase();
@@ -1054,6 +1153,16 @@ export default function AuditReportsPage() {
                       </div>
                     </div>
 
+                    {report && !report.submitted_by_safety_officer && report.submit_notes && (
+                      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                        <div className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                          <FileText size={13} className="text-slate-500" />
+                          Catatan Pengajuan Laporan (Inspektor)
+                        </div>
+                        <p className="text-xs text-slate-800 whitespace-pre-line">{report.submit_notes}</p>
+                      </div>
+                    )}
+
                     {report?.status === "REJECTED" && (
                       <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-1 text-rose-900">
                         <div className="font-bold flex items-center gap-1.5">
@@ -1148,15 +1257,32 @@ export default function AuditReportsPage() {
                       <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-xl space-y-2.5">
                         <div className="font-bold text-blue-950">
                           {report?.status === "APPROVED"
-                            ? "Ajukan Pembaruan Laporan Baru (Opsional jika ada cek unit terbaru)"
-                            : `Pengajuan Laporan (${unitCheckStats.total} Unit Terpilih)`}
+                            ? `Catatan Pengajuan Pembaruan Laporan (${unitCheckStats.total} Unit Terpilih)`
+                            : `Catatan Pengajuan Laporan (${unitCheckStats.total} Unit Terpilih)`}{" "}
+                          {isInspectorRole ? (
+                            <span className="text-rose-600">* (Wajib diisi)</span>
+                          ) : (
+                            <span className="text-slate-500 font-normal">(Opsional)</span>
+                          )}
                         </div>
                         <textarea
                           rows={2}
                           value={actionNotes}
-                          onChange={(e) => setActionNotes(e.target.value)}
-                          placeholder="Catatan pengajuan laporan ini (opsional)..."
-                          className="w-full p-2.5 border border-blue-200 rounded-lg bg-white text-xs focus:outline-none focus:border-blue-500"
+                          onChange={(e) => {
+                            setActionNotes(e.target.value);
+                            if (feedback?.type === "error") setFeedback(null);
+                          }}
+                          placeholder={
+                            isInspectorRole
+                              ? "Tuliskan catatan pengajuan laporan ini (wajib diisi, akan dicetak di PDF)..."
+                              : "Catatan pengajuan laporan ini (opsional)..."
+                          }
+                          className={cn(
+                            "w-full p-2.5 border rounded-lg bg-white text-xs focus:outline-none",
+                            isInspectorRole && feedback?.type === "error" && !actionNotes.trim()
+                              ? "border-rose-400 focus:border-rose-600"
+                              : "border-blue-200 focus:border-blue-500"
+                          )}
                         />
                         <div className="flex justify-end">
                           <button
@@ -1213,6 +1339,129 @@ export default function AuditReportsPage() {
                           {downloadingPdf ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
                           <span>{downloadingPdf ? "Membuat PDF..." : "Download Laporan PDF Resmi"}</span>
                         </button>
+                      </div>
+                    )}
+
+                    {(unitInfoCardStats.consumableItems.length > 0 ||
+                      unitInfoCardStats.kondisiItems.length > 0) && (
+                      <div
+                        className={cn(
+                          "grid gap-4",
+                          unitInfoCardStats.consumableItems.length > 0 &&
+                            unitInfoCardStats.kondisiItems.length > 0
+                            ? "grid-cols-1 lg:grid-cols-2"
+                            : "grid-cols-1"
+                        )}
+                      >
+                        {unitInfoCardStats.consumableItems.length > 0 && (
+                          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                              <div className="flex items-center gap-2.5">
+                                <div className="p-2 rounded-lg bg-red-50 text-red-600">
+                                  <Flame size={18} />
+                                </div>
+                                <div>
+                                  <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                                    Item Consumable (Masa Berlaku)
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500">APAR &amp; Obat-obatan P3K</p>
+                                </div>
+                              </div>
+                              <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                                Total: {unitInfoCardStats.consumableTotal} Unit
+                              </span>
+                            </div>
+
+                            <div
+                              className={cn(
+                                "grid gap-2 mt-3 text-center",
+                                INFO_GRID_COLS_CLASS[unitInfoCardStats.consumableItems.length] || "grid-cols-2 sm:grid-cols-5"
+                              )}
+                            >
+                              {unitInfoCardStats.consumableItems.map((item) => (
+                                <div
+                                  key={item.key}
+                                  className={cn(
+                                    "p-2.5 rounded-xl border text-center flex flex-col justify-between",
+                                    item.cardCls
+                                  )}
+                                >
+                                  <div
+                                    className={cn(
+                                      "flex items-center justify-center gap-1 text-[11px] font-bold mb-0.5 whitespace-nowrap",
+                                      item.textCls
+                                    )}
+                                  >
+                                    <span className={cn("w-1.5 h-1.5 rounded-full inline-block", item.dotCls)} />
+                                    <span className="truncate">{item.label}</span>
+                                  </div>
+                                  <p className={cn("text-lg sm:text-xl font-black my-0.5", item.textCls)}>
+                                    {item.count}
+                                  </p>
+                                  <span className={cn("text-[10px] font-semibold whitespace-nowrap block", item.subCls)}>
+                                    {item.sub}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {unitInfoCardStats.kondisiItems.length > 0 && (
+                          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                              <div className="flex items-center gap-2.5">
+                                <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+                                  <ShieldCheck size={18} />
+                                </div>
+                                <div>
+                                  <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                                    Item Kondisi Fisik (Inspeksi Berkala)
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500">
+                                    Hydrant, Emergency Door, Safety Mirror, Assembly Point
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                                Total: {unitInfoCardStats.kondisiTotal} Unit
+                              </span>
+                            </div>
+
+                            <div
+                              className={cn(
+                                "grid gap-2 mt-3 text-center",
+                                INFO_GRID_COLS_CLASS[unitInfoCardStats.kondisiItems.length] || "grid-cols-1 sm:grid-cols-3"
+                              )}
+                            >
+                              {unitInfoCardStats.kondisiItems.map((item) => (
+                                <div
+                                  key={item.key}
+                                  className={cn(
+                                    "p-2.5 rounded-xl border text-center flex flex-col justify-between",
+                                    item.cardCls
+                                  )}
+                                >
+                                  <div
+                                    className={cn(
+                                      "flex items-center justify-center gap-1 text-[11px] font-bold mb-0.5 whitespace-nowrap",
+                                      item.textCls
+                                    )}
+                                  >
+                                    <span className={cn("w-1.5 h-1.5 rounded-full inline-block", item.dotCls)} />
+                                    <span className="truncate">{item.label}</span>
+                                  </div>
+                                  <p className={cn("text-lg sm:text-xl font-black my-0.5", item.textCls)}>
+                                    {item.count}
+                                  </p>
+                                  <span className={cn("text-[10px] font-semibold whitespace-nowrap block", item.subCls)}>
+                                    {item.sub}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 

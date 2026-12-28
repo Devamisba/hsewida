@@ -312,6 +312,14 @@ class FacilityAuditReportController extends Controller
             ], 403);
         }
 
+        $submittedNotes = trim((string) ($validated['notes'] ?? ''));
+        if ($roleCode === 'inspektor' && $submittedNotes === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Catatan Pengajuan Laporan wajib diisi oleh Inspektor.',
+            ], 422);
+        }
+
         $isSafetyOfficerSubmit = $roleCode !== 'admin' && $user->hasPermission('monitoring.reports.approve_safety_officer');
         $month = trim($validated['report_month']);
         $category = $this->normalizeCategory($validated['category'] ?? 'all');

@@ -26,6 +26,7 @@ export interface AuditReportExportOptions {
   skipImages?: boolean; // Useful for headless verification tests
   signatures?: AuditReportSignatures;
   hasActiveFilter?: boolean; // Skip empty category sheets when specific sub-filters are applied
+  inspectorNotes?: string | null; // Submitted note by Inspektor (printed under Detail)
 }
 
 interface CategoryConfig {
@@ -343,6 +344,7 @@ function renderCategoryPage(
     widatraBytes: Uint8Array | null;
     k3Bytes: Uint8Array | null;
     signatures?: AuditReportSignatures;
+    inspectorNotes?: string | null;
   }
 ) {
   // A4 portrait: 210 x 297 mm
@@ -523,80 +525,118 @@ function renderCategoryPage(
 
   y += 5;
 
-  // Detail Header
-  pdf.setLineWidth(0.25);
-  pdf.rect(innerX, y, innerW, rowH);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(9.5);
-  pdf.text("Detail :", innerX + 2.5, y + rowH * 0.66);
-  y += rowH;
-
-  // Detail Body (with clean automatic continuation if findings exceed 1 page)
   const sigTotalH = rowH + 18 + rowH; // Dibuat Oleh + box + Jabatan (~32.4mm)
   const bottomMarginPad = 6;
   const maxPageBottomY = 297 - 14 - bottomMarginPad;
-
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
   const lineHeight = 4.4;
-  const allWrapped = pdf.splitTextToSize(stats.detailText, innerW - 5) as string[];
-  let lineIdx = 0;
+  const trimmedInspectorNotes = String(meta.inspectorNotes || "").trim();
 
-  while (lineIdx < allWrapped.length || lineIdx === 0) {
-    const remainingLines = allWrapped.slice(lineIdx);
-    const spaceBeforeSig = maxPageBottomY - y - sigTotalH - 7;
-    const minBoxH = 28;
-    const maxLinesFitHere = Math.max(1, Math.floor((spaceBeforeSig - 5) / lineHeight));
+  const drawPagedTextBox = (
+    headerLabel: string,
+    continuationLabel: string,
+    text: string,
+    minBoxH: number,
+    reserveAfterMm: number
+  ) => {
+    const startPageIfTight = () => {
+      if (y + rowH + minBoxH + reserveAfterMm > maxPageBottomY) {
+        const contBoxEndY = y + bottomMarginPad;
+        pdf.setLineWidth(0.7);
+        pdf.setDrawColor(0, 0, 0);
+        pdf.rect(boxX, boxY, boxW, contBoxEndY - boxY);
+        drawFormFootnote(contBoxEndY);
 
-    if (remainingLines.length <= maxLinesFitHere) {
-      const boxH = Math.max(minBoxH, remainingLines.length * lineHeight + 5);
-      pdf.setLineWidth(0.25);
-      pdf.rect(innerX, y, innerW, boxH);
-      let textY = y + 4.8;
-      for (const ln of remainingLines) {
-        pdf.text(ln, innerX + 2.5, textY);
-        textY += lineHeight;
+        pdf.addPage();
+        y = drawFormHeader(boxY + 6);
+        pdf.setDrawColor(0, 0, 0);
+        pdf.setTextColor(0, 0, 0);
       }
-      y += boxH;
-      break;
-    } else {
-      // Spill part onto this page inside outer box, then continue cleanly on next A4 page
-      const spaceFullPage = maxPageBottomY - y;
-      const linesThisPage = Math.max(1, Math.floor((spaceFullPage - 5) / lineHeight));
-      const chunk = remainingLines.slice(0, linesThisPage);
-      const boxH = chunk.length * lineHeight + 5;
+    };
 
-      pdf.setLineWidth(0.25);
-      pdf.rect(innerX, y, innerW, boxH);
-      let textY = y + 4.8;
-      for (const ln of chunk) {
-        pdf.text(ln, innerX + 2.5, textY);
-        textY += lineHeight;
+    startPageIfTight();
+
+    pdf.setLineWidth(0.25);
+    pdf.rect(innerX, y, innerW, rowH);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(9.5);
+    pdf.text(headerLabel, innerX + 2.5, y + rowH * 0.66);
+    y += rowH;
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9);
+    const allWrapped = pdf.splitTextToSize(text, innerW - 5) as string[];
+    let lineIdx = 0;
+
+    while (lineIdx < allWrapped.length || lineIdx === 0) {
+      const remainingLines = allWrapped.slice(lineIdx);
+      const spaceRemaining = maxPageBottomY - y - reserveAfterMm;
+      const maxLinesFitHere = Math.max(1, Math.floor((spaceRemaining - 5) / lineHeight));
+
+      if (remainingLines.length <= maxLinesFitHere) {
+        const boxH = Math.max(minBoxH, remainingLines.length * lineHeight + 5);
+        pdf.setLineWidth(0.25);
+        pdf.rect(innerX, y, innerW, boxH);
+        let textY = y + 4.8;
+        for (const ln of remainingLines) {
+          pdf.text(ln, innerX + 2.5, textY);
+          textY += lineHeight;
+        }
+        y += boxH;
+        break;
+      } else {
+        const spaceFullPage = maxPageBottomY - y;
+        const linesThisPage = Math.max(1, Math.floor((spaceFullPage - 5) / lineHeight));
+        const chunk = remainingLines.slice(0, linesThisPage);
+        const boxH = chunk.length * lineHeight + 5;
+
+        pdf.setLineWidth(0.25);
+        pdf.rect(innerX, y, innerW, boxH);
+        let textY = y + 4.8;
+        for (const ln of chunk) {
+          pdf.text(ln, innerX + 2.5, textY);
+          textY += lineHeight;
+        }
+        y += boxH;
+
+        const contBoxEndY = y + bottomMarginPad;
+        pdf.setLineWidth(0.7);
+        pdf.rect(boxX, boxY, boxW, contBoxEndY - boxY);
+        drawFormFootnote(contBoxEndY);
+
+        pdf.addPage();
+        y = drawFormHeader(boxY + 6);
+        pdf.setDrawColor(0, 0, 0);
+        pdf.setTextColor(0, 0, 0);
+        pdf.setLineWidth(0.25);
+        pdf.rect(innerX, y, innerW, rowH);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(9.5);
+        pdf.text(continuationLabel, innerX + 2.5, y + rowH * 0.66);
+        y += rowH;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+
+        lineIdx += chunk.length;
       }
-      y += boxH;
-
-      // Close outer box on current page
-      const contBoxEndY = y + bottomMarginPad;
-      pdf.setLineWidth(0.7);
-      pdf.rect(boxX, boxY, boxW, contBoxEndY - boxY);
-      drawFormFootnote(contBoxEndY);
-
-      // Next continuation page
-      pdf.addPage();
-      y = drawFormHeader(boxY + 6);
-      pdf.setDrawColor(0, 0, 0);
-      pdf.setTextColor(0, 0, 0);
-      pdf.setLineWidth(0.25);
-      pdf.rect(innerX, y, innerW, rowH);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9.5);
-      pdf.text("Detail (Lanjutan) :", innerX + 2.5, y + rowH * 0.66);
-      y += rowH;
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(9);
-
-      lineIdx += chunk.length;
     }
+  };
+
+  // Detail section (always shown; reserves bottom space for Catatan if present, else signature block)
+  const reserveAfterDetail = trimmedInspectorNotes
+    ? 4 + rowH + 14 + 7 + sigTotalH
+    : 7 + sigTotalH;
+  drawPagedTextBox("Detail :", "Detail (Lanjutan) :", stats.detailText, 28, reserveAfterDetail);
+
+  // Catatan section (only from Inspektor submission note, placed directly below Detail)
+  if (trimmedInspectorNotes) {
+    y += 4;
+    drawPagedTextBox(
+      "Catatan :",
+      "Catatan (Lanjutan) :",
+      trimmedInspectorNotes,
+      14,
+      7 + sigTotalH
+    );
   }
 
   y += 7;
@@ -755,6 +795,7 @@ export async function buildAuditReportPdf(
       widatraBytes,
       k3Bytes,
       signatures: options.signatures,
+      inspectorNotes: options.inspectorNotes,
     });
   });
 

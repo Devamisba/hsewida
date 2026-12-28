@@ -60,11 +60,16 @@ export function SubmitAuditReportConfirmModal({
   const normCat = normalizeCat(category);
   const filterSummary = buildAuditFilterSummary(filterScope);
   const roleCode = (auth.getRole() || "").toLowerCase();
+  const isInspectorRole = roleCode === "inspektor";
   const isSafetyOfficer =
     roleCode !== "admin" && auth.hasPermission("monitoring.reports.approve_safety_officer");
   const nextApproverLabel = isSafetyOfficer ? "HSE Section Head" : "Safety Officer";
 
   const handleConfirmSubmit = async () => {
+    if (isInspectorRole && !notes.trim()) {
+      setErrorMsg("Catatan Pengajuan Laporan wajib diisi.");
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -151,15 +156,31 @@ export function SubmitAuditReportConfirmModal({
 
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
-              Catatan Pengajuan (Opsional)
+              Catatan Pengajuan Laporan{" "}
+              {isInspectorRole ? (
+                <span className="text-rose-600 font-bold">* (Wajib diisi)</span>
+              ) : (
+                <span className="text-slate-400 font-normal">(Opsional)</span>
+              )}
             </label>
             <textarea
               rows={2}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
               disabled={submitting}
-              placeholder="Tambahkan keterangan pengajuan..."
-              className="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-slate-500"
+              placeholder={
+                isInspectorRole
+                  ? "Tuliskan catatan pengajuan laporan ini (wajib diisi)..."
+                  : "Tambahkan keterangan pengajuan..."
+              }
+              className={`w-full p-2.5 border rounded-xl text-xs focus:outline-none ${
+                isInspectorRole && errorMsg && !notes.trim()
+                  ? "border-rose-400 focus:border-rose-600 bg-rose-50/30"
+                  : "border-slate-200 focus:border-slate-500"
+              }`}
             />
           </div>
 
