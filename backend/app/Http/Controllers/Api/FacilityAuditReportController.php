@@ -248,7 +248,7 @@ class FacilityAuditReportController extends Controller
      */
     public function lookup(Request $request)
     {
-        $month = trim((string) $request->input('month', now()->format('Y-m')));
+        $month = trim((string) $request->input('month', now('Asia/Jakarta')->format('Y-m')));
         $category = $this->normalizeCategory($request->input('category', 'all'));
         $zone = $this->normalizeZone($request->input('area_zone', 'ALL'));
         $filterScope = $this->normalizeFilterScope($request->all());
@@ -415,14 +415,14 @@ class FacilityAuditReportController extends Controller
                 'summary_stats' => $summaryStats,
                 'submitted_by' => $user->id,
                 'submitted_by_name' => $user->name,
-                'submitted_at' => now(),
+                'submitted_at' => now('Asia/Jakarta'),
                 'submit_notes' => $notes,
             ];
 
             if ($isSafetyOfficerSubmit) {
                 $payload['safety_officer_id'] = $user->id;
                 $payload['safety_officer_name'] = $user->name;
-                $payload['safety_officer_approved_at'] = now();
+                $payload['safety_officer_approved_at'] = now('Asia/Jakarta');
                 $payload['safety_officer_notes'] = $notes;
             }
 
@@ -482,7 +482,7 @@ class FacilityAuditReportController extends Controller
                     'status' => 'PENDING_HSE_HEAD',
                     'safety_officer_id' => $user->id,
                     'safety_officer_name' => $user->name,
-                    'safety_officer_approved_at' => now(),
+                    'safety_officer_approved_at' => now('Asia/Jakarta'),
                     'safety_officer_notes' => $notes,
                 ]);
 
@@ -502,7 +502,7 @@ class FacilityAuditReportController extends Controller
                     'status' => 'APPROVED',
                     'section_head_id' => $user->id,
                     'section_head_name' => $user->name,
-                    'section_head_approved_at' => now(),
+                    'section_head_approved_at' => now('Asia/Jakarta'),
                     'section_head_notes' => $notes,
                 ]);
 
@@ -590,7 +590,7 @@ class FacilityAuditReportController extends Controller
                 'rejected_by' => $user->id,
                 'rejected_by_name' => $user->name,
                 'rejected_stage' => $prevStage,
-                'rejected_at' => now(),
+                'rejected_at' => now('Asia/Jakarta'),
                 'reject_reason' => $reason,
             ]);
 

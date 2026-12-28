@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { parseLocalDate } from "@/lib/utils";
 
 export type AuditCategoryKey =
   | "apar"
@@ -151,8 +152,8 @@ function formatDateSlash(date: Date): string {
 function formatSignatureDate(dateStr?: string | null): string {
   if (!dateStr) return "";
   try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return String(dateStr);
+    const d = parseLocalDate(dateStr);
+    if (!d) return String(dateStr);
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   } catch {

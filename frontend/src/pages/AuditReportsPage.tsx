@@ -24,7 +24,7 @@ import {
   Flame,
 } from "lucide-react";
 import { Header } from "@/components/Header";
-import { cn } from "@/lib/utils";
+import { cn, parseLocalDate } from "@/lib/utils";
 import { api, FacilityAuditReport } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
@@ -85,8 +85,8 @@ function getCurrentLocalMonth(): string {
 function formatTs(ts?: string | null): string {
   if (!ts) return "-";
   try {
-    const d = new Date(ts);
-    if (isNaN(d.getTime())) return ts;
+    const d = parseLocalDate(ts);
+    if (!d) return ts;
     return d.toLocaleDateString("id-ID", {
       day: "numeric",
       month: "short",

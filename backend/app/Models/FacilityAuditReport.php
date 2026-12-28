@@ -42,10 +42,10 @@ class FacilityAuditReport extends Model
         'filter_scope' => 'array',
         'snapshot_data' => 'array',
         'summary_stats' => 'array',
-        'submitted_at' => 'datetime',
-        'safety_officer_approved_at' => 'datetime',
-        'section_head_approved_at' => 'datetime',
-        'rejected_at' => 'datetime',
+        'submitted_at' => 'datetime:Y-m-d H:i:s',
+        'safety_officer_approved_at' => 'datetime:Y-m-d H:i:s',
+        'section_head_approved_at' => 'datetime:Y-m-d H:i:s',
+        'rejected_at' => 'datetime:Y-m-d H:i:s',
     ];
 
     public function submitter(): BelongsTo
