@@ -1260,7 +1260,7 @@ export default function AuditReportsPage() {
                             ? `Catatan Pengajuan Pembaruan Laporan (${unitCheckStats.total} Unit Terpilih)`
                             : `Catatan Pengajuan Laporan (${unitCheckStats.total} Unit Terpilih)`}{" "}
                           {isInspectorRole ? (
-                            <span className="text-rose-600">* (Wajib diisi)</span>
+                            <span className="text-rose-600">*</span>
                           ) : (
                             <span className="text-slate-500 font-normal">(Opsional)</span>
                           )}
@@ -1274,7 +1274,7 @@ export default function AuditReportsPage() {
                           }}
                           placeholder={
                             isInspectorRole
-                              ? "Tuliskan catatan pengajuan laporan ini (wajib diisi, akan dicetak di PDF)..."
+                              ? "Tuliskan catatan pengajuan laporan ini (akan dicetak di PDF)..."
                               : "Catatan pengajuan laporan ini (opsional)..."
                           }
                           className={cn(

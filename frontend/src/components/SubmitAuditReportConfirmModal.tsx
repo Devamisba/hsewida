@@ -158,7 +158,7 @@ export function SubmitAuditReportConfirmModal({
             <label className="block font-semibold text-slate-700 mb-1">
               Catatan Pengajuan Laporan{" "}
               {isInspectorRole ? (
-                <span className="text-rose-600 font-bold">* (Wajib diisi)</span>
+                <span className="text-rose-600 font-bold">*</span>
               ) : (
                 <span className="text-slate-400 font-normal">(Opsional)</span>
               )}
@@ -173,7 +173,7 @@ export function SubmitAuditReportConfirmModal({
               disabled={submitting}
               placeholder={
                 isInspectorRole
-                  ? "Tuliskan catatan pengajuan laporan ini (wajib diisi)..."
+                  ? "Tuliskan catatan pengajuan laporan ini..."
                   : "Tambahkan keterangan pengajuan..."
               }
               className={`w-full p-2.5 border rounded-xl text-xs focus:outline-none ${
