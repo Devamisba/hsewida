@@ -152,7 +152,7 @@ export const NAVIGATION_CONFIG: NavItem[] = [
         permissions: ["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"],
       },
       {
-        name: "Laporan Audit K3",
+        name: "Laporan PDF",
         href: "/laporan-audit",
         icon: FileText,
         roles: ["admin", "hse", "inspektor", "hse_section_head"],

@@ -225,8 +225,8 @@ const MATRIX_MODULES: MatrixModuleDef[] = [
       },
       {
         id: "mon_reports",
-        name: "Laporan Audit K3 & Persetujuan",
-        description: "Membuat laporan audit (Create), verifikasi Safety Officer (Approve), & pengesahan HSE Section Head (Manage)",
+        name: "Laporan PDF & Persetujuan",
+        description: "Membuat pengajuan Laporan PDF (Create), verifikasi Safety Officer (Approve), & pengesahan HSE Section Head (Manage)",
         actions: {
           view: "monitoring.reports.view",
           create: "monitoring.reports.create",

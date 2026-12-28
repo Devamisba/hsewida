@@ -623,7 +623,7 @@ export default function AuditReportsPage() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-slate-50 overflow-hidden font-sans">
-      <Header title="Laporan Audit K3 (PDF)" />
+      <Header title="Laporan PDF" />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="max-w-6xl mx-auto space-y-5">
@@ -636,8 +636,8 @@ export default function AuditReportsPage() {
               <div>
                 <h1 className="text-lg md:text-xl font-bold text-slate-900 tracking-tight">
                   {viewMode === "list"
-                    ? "Daftar & Antrean Approval Laporan Audit K3 (PDF)"
-                    : "Status & Pengajuan Laporan Audit K3 (PDF)"}
+                    ? "Daftar & Antrean Approval Laporan PDF"
+                    : "Status & Pengajuan Laporan PDF"}
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Alur resmi: Inspektor / Safety Unit Head &rarr; Safety Officer &rarr; HSE Section Head
@@ -752,8 +752,8 @@ export default function AuditReportsPage() {
               ) : filteredQueueItems.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
                   {queueSearch.trim()
-                    ? `Tidak ada Laporan Audit K3 yang cocok dengan pencarian "${queueSearch.trim()}".`
-                    : "Belum ada pengajuan Laporan Audit K3 pada status ini."}
+                    ? `Tidak ada Laporan PDF yang cocok dengan pencarian "${queueSearch.trim()}".`
+                    : "Belum ada pengajuan Laporan PDF pada status ini."}
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -1196,7 +1196,7 @@ export default function AuditReportsPage() {
                           <div className="font-bold text-emerald-900">
                             {report.status === "APPROVED"
                               ? "Laporan Sudah Disetujui Lengkap"
-                              : "Unduh PDF Laporan Audit K3 (Akses HSE Section Head)"}
+                              : "Unduh Laporan PDF (Akses HSE Section Head)"}
                           </div>
                           <p className="text-[11px] text-emerald-800">
                             {report.status === "APPROVED"
