@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -12,7 +13,9 @@ import {
   Flame,
   Layers,
   MapPin,
+  Search,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -62,8 +65,39 @@ interface K3MonitoringSummarySectionProps {
 
 export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySectionProps) {
   const navigate = useNavigate();
+  const [attentionModalOpen, setAttentionModalOpen] = useState(false);
+  const [attentionTab, setAttentionTab] = useState<"ALL" | "EXPIRED" | "REFILL" | "FINDING">("ALL");
+  const [attentionSearch, setAttentionSearch] = useState("");
 
   const canViewSummary = auth.hasAnyPermission(MONITORING_DASHBOARD_PERMISSIONS);
+
+  const data = monitoring || {};
+  const rawAttentionItems: any[] = Array.isArray(data.attentionItems) ? data.attentionItems : [];
+  const filteredAttentionItems = useMemo(() => {
+    const q = attentionSearch.trim().toLowerCase();
+    return rawAttentionItems.filter((item) => {
+      if (attentionTab === "EXPIRED" && !item?.is_expired) return false;
+      if (attentionTab === "REFILL" && !item?.is_refill) return false;
+      if (attentionTab === "FINDING" && !item?.is_finding) return false;
+      if (q) {
+        const hay = [
+          item?.code,
+          item?.name,
+          item?.category,
+          item?.area_zone,
+          item?.location_name,
+          item?.note,
+          ...(Array.isArray(item?.issue_labels) ? item.issue_labels : []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rawAttentionItems, attentionTab, attentionSearch]);
+
   if (!canViewSummary || !monitoring) return null;
 
   const canViewFacilities = auth.hasAnyPermission([
@@ -85,7 +119,6 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
   ]);
   const canViewGis = auth.hasAnyPermission(["monitoring.gis.view", "monitoring.gis.edit", "monitoring.gis.manage"]);
 
-  const data = monitoring || {};
   const facilitiesTarget = canViewFacilities ? "/monitoring" : canViewInspections ? "/inspeksi" : null;
   const inspectionsTarget = canViewInspections ? "/inspeksi" : facilitiesTarget;
 
@@ -232,13 +265,19 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
 
         {/* Card 4: Perhatian, Refill & Temuan Aktif */}
         <div
-          onClick={() => facilitiesTarget && navigate(facilitiesTarget)}
+          onClick={() => {
+            if (!facilitiesTarget && !inspectionsTarget) return;
+            setAttentionTab("ALL");
+            setAttentionSearch("");
+            setAttentionModalOpen(true);
+          }}
+          title="Klik untuk melihat rincian unit kadaluarsa, antrean isi ulang, & temuan aktif"
           className={cn(
             "p-4 rounded-xl border transition-all group",
             hasAttention
               ? "bg-gradient-to-br from-rose-50 to-amber-50/70 border-rose-300 ring-1 ring-rose-200/80 shadow-xs"
               : "bg-gradient-to-br from-emerald-50/60 to-teal-50/40 border-emerald-200",
-            facilitiesTarget &&
+            (facilitiesTarget || inspectionsTarget) &&
               (hasAttention ? "hover:border-rose-400 cursor-pointer" : "hover:border-emerald-300 cursor-pointer")
           )}
         >
@@ -266,11 +305,184 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
             {attentionTotal.toLocaleString()}{" "}
             <span className="text-xs font-normal text-gray-500">Unit</span>
           </div>
-          <p className={cn("text-[11px] font-semibold mt-2 truncate", hasAttention ? "text-rose-800" : "text-emerald-700")}>
-            {expiredCount} kadaluarsa · {refillQueueCount} isi ulang · {findingsCount} temuan
+          <p className={cn("text-[11px] font-semibold mt-2 truncate flex items-center justify-between gap-1", hasAttention ? "text-rose-800" : "text-emerald-700")}>
+            <span className="truncate">
+              {expiredCount} kadaluarsa · {refillQueueCount} isi ulang · {findingsCount} temuan
+            </span>
+            <ChevronRight size={12} className="shrink-0" />
           </p>
         </div>
       </div>
+
+      {/* Modal Rincian Perhatian, Refill, & Temuan Aktif */}
+      {attentionModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setAttentionModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0", hasAttention ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700")}>
+                  {hasAttention ? <ShieldAlert size={18} /> : <CheckCircle2 size={18} />}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Rincian Fasilitas Perhatian &amp; Refill ({attentionTotal} Unit)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {expiredCount} kadaluarsa · {refillQueueCount} antrean isi ulang · {findingsCount} temuan aktif
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttentionModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 rounded-lg cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-4 border-b border-slate-200 space-y-3 bg-white">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: "ALL" as const, label: `Semua (${rawAttentionItems.length})` },
+                    { id: "FINDING" as const, label: `Temuan (${findingsCount})` },
+                    { id: "REFILL" as const, label: `Isi Ulang (${refillQueueCount})` },
+                    { id: "EXPIRED" as const, label: `Kadaluarsa (${expiredCount})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setAttentionTab(tab.id)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                        attentionTab === tab.id
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-56 shrink-0">
+                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={attentionSearch}
+                    onChange={(e) => setAttentionSearch(e.target.value)}
+                    placeholder="Cari kode, nama, lokasi..."
+                    className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-slate-500"
+                  />
+                  {attentionSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setAttentionSearch("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2 text-xs bg-slate-50/50">
+              {filteredAttentionItems.length === 0 ? (
+                <div className="py-10 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
+                  {rawAttentionItems.length === 0
+                    ? "Semua fasilitas K3 aman. Tidak ada item kadaluarsa, antrean refill, maupun temuan aktif."
+                    : "Tidak ada unit yang cocok pada filter ini."}
+                </div>
+              ) : (
+                filteredAttentionItems.map((item) => {
+                  const theme = getFacilityCategoryTheme(item.category);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setAttentionModalOpen(false);
+                        if (item.is_finding && inspectionsTarget) {
+                          navigate(inspectionsTarget);
+                        } else if (facilitiesTarget) {
+                          navigate(facilitiesTarget);
+                        }
+                      }}
+                      className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer transition"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-900">{item.code}</span>
+                          {theme && (
+                            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", theme.badgeClass)}>
+                              {theme.label}
+                            </span>
+                          )}
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                            {item.area_zone || "-"}
+                          </span>
+                        </div>
+                        <div className="text-slate-700 font-medium truncate">
+                          {item.name} &bull;{" "}
+                          <span className="text-slate-500 font-normal">{item.location_name || "-"}</span>
+                        </div>
+                        {item.note && (
+                          <p className="text-[11px] text-rose-700 font-medium">{item.note}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap shrink-0">
+                        {(item.issue_labels || []).map((lbl: string, i: number) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"
+                          >
+                            {lbl}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+              {canViewInspections && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttentionModalOpen(false);
+                    navigate("/inspeksi");
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  Buka Inspeksi K3
+                </button>
+              )}
+              {facilitiesTarget && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttentionModalOpen(false);
+                    navigate(facilitiesTarget);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <span>Kelola di Monitoring K3</span>
+                  <ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

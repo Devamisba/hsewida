@@ -494,6 +494,7 @@ class DashboardController extends Controller
     private function getMonitoringSummary(): array
     {
         $jakartaNow = Carbon::now('Asia/Jakarta');
+        $jakartaToday = $jakartaNow->copy()->startOfDay();
         $today = $jakartaNow->toDateString();
         $monitoringData = [
             'totalFacilities' => 0,
@@ -512,60 +513,125 @@ class DashboardController extends Controller
             'refillQueueCount' => 0,
             'findingsCount' => 0,
             'attentionCount' => 0,
+            'attentionItems' => [],
         ];
 
         try {
             $currentMonthStart = $jakartaNow->copy()->startOfMonth();
             $currentMonthEnd = $jakartaNow->copy()->endOfMonth();
 
-            $totalFacilities = SafetyFacility::where('status_aktif', true)->count();
-            $aparCount = SafetyFacility::where('status_aktif', true)->where('category', 'apar')->count();
-            $hydrantCount = SafetyFacility::where('status_aktif', true)->where('category', 'hydrant')->count();
-            $p3kCount = SafetyFacility::where('status_aktif', true)->where('category', 'p3k')->count();
-            $emergencyDoorCount = SafetyFacility::where('status_aktif', true)->where('category', 'emergency_door')->count();
-            $safetyMirrorCount = SafetyFacility::where('status_aktif', true)->where('category', 'safety_mirror')->count();
-            $assemblyPointCount = SafetyFacility::where('status_aktif', true)->where('category', 'assembly_point')->count();
+            $facilities = SafetyFacility::with([
+                'facilityLocation:id,name',
+                'location:id,name',
+                'consumableCycle:id,facility_id,expired_at,threshold_warning_hari',
+                'latestInspection',
+            ])
+                ->where('status_aktif', true)
+                ->get();
+
+            $totalFacilities = $facilities->count();
+            $aparCount = $facilities->where('category', 'apar')->count();
+            $hydrantCount = $facilities->where('category', 'hydrant')->count();
+            $p3kCount = $facilities->where('category', 'p3k')->count();
+            $emergencyDoorCount = $facilities->where('category', 'emergency_door')->count();
+            $safetyMirrorCount = $facilities->where('category', 'safety_mirror')->count();
+            $assemblyPointCount = $facilities->where('category', 'assembly_point')->count();
             $otherCount = $emergencyDoorCount + $safetyMirrorCount + $assemblyPointCount;
 
             // Checked this month
             $checkedThisMonth = SafetyFacility::where('status_aktif', true)
-                ->whereHas('inspections', function($q) use ($currentMonthStart, $currentMonthEnd) {
+                ->whereHas('inspections', function ($q) use ($currentMonthStart, $currentMonthEnd) {
                     $q->whereBetween('inspection_date', [$currentMonthStart, $currentMonthEnd]);
                 })->count();
             $uncheckedThisMonth = max(0, $totalFacilities - $checkedThisMonth);
             $inspectionPercentage = $totalFacilities > 0 ? round(($checkedThisMonth / $totalFacilities) * 100, 1) : 0;
 
-            // Expired items (unique active consumable facilities)
-            $expiredFacilityIds = SafetyFacility::where('status_aktif', true)
-                ->where('tipe_item', 'CONSUMABLE')
-                ->whereHas('consumableCycle', function ($q) use ($today) {
-                    $q->where('expired_at', '<', $today);
-                })
-                ->pluck('id')
-                ->all();
+            $expiredCount = 0;
+            $refillQueueCount = 0;
+            $findingsCount = 0;
+            $attentionItems = [];
 
-            // Refill queue (unique active facilities marked refill or overdue consumable)
-            $refillFacilityIds = SafetyFacility::where('status_aktif', true)
-                ->where(function ($q) {
-                    $q->where('status', 'REFILL_REQUESTED')
-                        ->orWhere('specifications->is_refill_queue', true)
-                        ->orWhereHas('inspections', fn ($iq) => $iq->where('verification_status', 'REFILL_REQUESTED'));
-                })
-                ->pluck('id')
-                ->all();
+            foreach ($facilities as $fac) {
+                $specs = is_array($fac->specifications) ? $fac->specifications : [];
+                $latestInsp = $fac->latestInspection;
+                $cycle = $fac->consumableCycle;
 
-            // Active findings (unique active facilities having failed inspection)
-            $findingFacilityIds = SafetyFacility::where('status_aktif', true)
-                ->whereHas('inspections', function ($q) {
-                    $q->where('result_status', 'Fail');
-                })
-                ->pluck('id')
-                ->all();
+                $isExpired = $fac->tipe_item === 'CONSUMABLE'
+                    && $cycle
+                    && $cycle->expired_at
+                    && Carbon::parse($cycle->expired_at)->startOfDay()->lt($jakartaToday);
 
-            $expiredCount = count($expiredFacilityIds);
-            $refillQueueCount = count($refillFacilityIds);
-            $findingsCount = count($findingFacilityIds);
-            $attentionCount = count(array_unique(array_merge($expiredFacilityIds, $refillFacilityIds, $findingFacilityIds)));
+                $isRefill = !empty($specs['is_refill_queue'])
+                    || strtoupper((string) $fac->status) === 'REFILL_REQUESTED'
+                    || strtoupper((string) ($latestInsp?->verification_status ?? '')) === 'REFILL_REQUESTED'
+                    || (in_array($fac->category, ['apar', 'p3k'], true) && $isExpired);
+
+                $facStatusUpper = strtoupper((string) $fac->status);
+                $isUnitDamaged = in_array($facStatusUpper, ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'NEEDS ATTENTION'], true);
+                $isLatestInspFail = $latestInsp && strtolower((string) $latestInsp->result_status) === 'fail';
+                $isFinding = $isUnitDamaged || $isLatestInspFail;
+
+                if ($isExpired) {
+                    $expiredCount++;
+                }
+                if ($isRefill) {
+                    $refillQueueCount++;
+                }
+                if ($isFinding) {
+                    $findingsCount++;
+                }
+
+                if ($isExpired || $isRefill || $isFinding) {
+                    $issueLabels = [];
+                    if ($isExpired) {
+                        $issueLabels[] = 'Kadaluarsa';
+                    }
+                    if ($isRefill) {
+                        $issueLabels[] = 'Antrean Isi Ulang';
+                    }
+                    if ($isUnitDamaged) {
+                        $issueLabels[] = 'Unit Rusak';
+                    } elseif ($isLatestInspFail) {
+                        $issueLabels[] = 'Temuan Inspeksi';
+                    }
+
+                    $noteParts = [];
+                    if ($isExpired && $cycle?->expired_at) {
+                        $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at)->format('d/m/Y');
+                    }
+                    if ($isLatestInspFail && !empty($latestInsp->notes)) {
+                        $noteParts[] = trim((string) $latestInsp->notes);
+                    } elseif ($isLatestInspFail && is_array($latestInsp->checklist_results)) {
+                        $failedChecks = array_values(array_filter(array_map(
+                            fn ($c) => empty($c['passed']) ? ($c['label'] ?? $c['parameter'] ?? null) : null,
+                            $latestInsp->checklist_results
+                        )));
+                        if (!empty($failedChecks)) {
+                            $noteParts[] = 'Gagal cek: ' . implode(', ', array_slice($failedChecks, 0, 3));
+                        }
+                    }
+
+                    $locationName = $fac->facilityLocation?->name
+                        ?: ($fac->location?->name ?: ($specs['lokasi_detail'] ?? '-'));
+
+                    $attentionItems[] = [
+                        'id' => $fac->id,
+                        'code' => $fac->code,
+                        'name' => $fac->nama_item ?: $fac->code,
+                        'category' => $fac->category,
+                        'area_zone' => $fac->area_zone ?: '-',
+                        'location_name' => $locationName,
+                        'is_expired' => $isExpired,
+                        'is_refill' => $isRefill,
+                        'is_finding' => $isFinding,
+                        'issue_labels' => $issueLabels,
+                        'note' => implode(' • ', $noteParts),
+                        'inspected_at' => $latestInsp?->inspection_date
+                            ? Carbon::parse($latestInsp->inspection_date)->format('Y-m-d')
+                            : ($fac->last_inspected_at ? Carbon::parse($fac->last_inspected_at)->format('Y-m-d') : null),
+                    ];
+                }
+            }
 
             $monitoringData = [
                 'totalFacilities' => $totalFacilities,
@@ -583,7 +649,8 @@ class DashboardController extends Controller
                 'expiredCount' => $expiredCount,
                 'refillQueueCount' => $refillQueueCount,
                 'findingsCount' => $findingsCount,
-                'attentionCount' => $attentionCount,
+                'attentionCount' => count($attentionItems),
+                'attentionItems' => $attentionItems,
             ];
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Dashboard monitoring query fallback: ' . $e->getMessage());
