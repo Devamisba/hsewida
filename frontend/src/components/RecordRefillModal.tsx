@@ -88,68 +88,71 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col border border-slate-100 animate-in zoom-in-95">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-100 animate-in zoom-in-95">
         
         {/* Header */}
-        <div className={`p-4 border-b border-slate-100 flex items-center justify-between ${isP3k ? 'bg-emerald-50/70' : 'bg-slate-50'}`}>
-          <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isP3k ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
+        <div className={`px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 ${isP3k ? 'bg-emerald-50/70' : 'bg-slate-50'}`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isP3k ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
               <RefreshCw size={18} />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 truncate">
                 {isP3k ? "Catat Refill & Restock Kotak P3K" : "Catat Refill / Penggantian Media"}
               </h3>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[11px] text-slate-500 font-medium truncate">
                 Unit: <span className="font-bold text-slate-700">{facility.code}</span> • {facility.nama_item || (isP3k ? 'Kotak P3K' : 'APAR')}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-white/80 rounded-lg transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        {error && (
-          <div className="mx-5 mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
-            <AlertTriangle size={15} /> {error}
-          </div>
-        )}
-
-        {isP3k && (
-          <div className="mx-5 mt-4 p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl text-xs flex items-start gap-2.5 text-emerald-900">
-            <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Standar 21 Item Kotak P3K</p>
-              <p className="text-[11px] text-emerald-700 mt-0.5">
-                Pengisian ulang ini akan merestock item yang kurang/habis dan memulihkan status unit menjadi <span className="font-bold">AMAN</span>.
-              </p>
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5 text-xs">
+          {error && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+              <AlertTriangle size={15} className="shrink-0" /> <span>{error}</span>
             </div>
-          </div>
-        )}
+          )}
 
-        {isP3k && failedItems.length > 0 && (
-          <div className="mx-5 mt-3 p-3 bg-rose-50/90 border border-rose-200 rounded-xl text-xs space-y-1.5 text-rose-950">
-            <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
-              <AlertTriangle size={14} className="shrink-0" />
-              <span>Item yang Harus Diisi Ulang ({failedItems.length} Item Merah):</span>
+          {isP3k && (
+            <div className="p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl text-xs flex items-start gap-2.5 text-emerald-900">
+              <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Standar 21 Item Kotak P3K</p>
+                <p className="text-[11px] text-emerald-700 mt-0.5">
+                  Pengisian ulang ini akan merestock item yang kurang/habis dan memulihkan status unit menjadi <span className="font-bold">AMAN</span>.
+                </p>
+              </div>
             </div>
-            <ul className="list-disc list-inside space-y-0.5 text-[11px]">
-              {failedItems.map((fi: any, idx: number) => (
-                <li key={fi.id || idx}>
-                  <span className="font-bold">{fi.label}</span> ({fi.jawaban})
-                  {fi.damage_description ? ` — ${fi.damage_description}` : ""}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          )}
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+          {isP3k && failedItems.length > 0 && (
+            <div className="p-3 bg-rose-50/90 border border-rose-200 rounded-xl text-xs space-y-1.5 text-rose-950">
+              <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
+                <AlertTriangle size={14} className="shrink-0" />
+                <span>Item yang Harus Diisi Ulang ({failedItems.length} Item Merah):</span>
+              </div>
+              <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                {failedItems.map((fi: any, idx: number) => (
+                  <li key={fi.id || idx}>
+                    <span className="font-bold">{fi.label}</span> ({fi.jawaban})
+                    {fi.damage_description ? ` — ${fi.damage_description}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <form id="record-refill-form" onSubmit={handleSubmit} className="space-y-3.5">
           {/* Quick Extension Buttons */}
           <div>
             <label className="block font-bold text-slate-700 uppercase mb-1.5">
@@ -270,26 +273,29 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
             />
           </div>
 
-          {/* Footer */}
-          <div className="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className={`px-4 py-2 text-white font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-60 cursor-pointer ${
-                isP3k ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
-              }`}
-            >
-              <CheckCircle2 size={14} /> {isP3k ? "Simpan Restock P3K" : "Simpan Penggantian Baru"}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/80 flex justify-end gap-2.5 shrink-0 text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="record-refill-form"
+            disabled={loading}
+            className={`px-4 py-2 text-white font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-60 cursor-pointer ${
+              isP3k ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+            }`}
+          >
+            <CheckCircle2 size={14} /> {isP3k ? "Simpan Restock P3K" : "Simpan Penggantian Baru"}
+          </button>
+        </div>
 
       </div>
     </div>
