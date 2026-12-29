@@ -81,34 +81,34 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-slate-100 overflow-hidden">
         
         {/* Header (Screen only) */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-transparent print:hidden">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/30">
-              <RefreshCw size={20} />
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/90 print:hidden">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+              <RefreshCw size={18} />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <span>Daftar Antrean Refill & Restock Fasilitas</span>
-                <span className="bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-bold">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
+                <span>Daftar Antrean Refill &amp; Restock</span>
+                <span className="bg-slate-200/80 text-slate-800 text-xs px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
                   {data?.total_refill_needed || 0} Unit
                 </span>
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                Monitoring APAR &amp; P3K dengan masa berlaku ≤ H-1 Tahun (365 hari), kadaluarsa, atau item P3K bermasalah
+                APAR &amp; P3K dengan masa berlaku ≤ H-1 Tahun (365 hari), kadaluarsa, atau item P3K bermasalah
               </p>
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handlePrintList}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer whitespace-nowrap"
             >
               <Printer size={14} /> Cetak Daftar
             </button>
             <button
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+              className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-200/70 transition cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -116,11 +116,11 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           
           {loading ? (
             <div className="py-20 text-center space-y-3">
-              <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <div className="w-9 h-9 border-4 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
               <p className="text-xs font-bold text-slate-600">Memuat data antrean refill & restock...</p>
             </div>
           ) : (
@@ -148,20 +148,34 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
               </div>
 
               {/* Filters & Search Toolbar (Screen only) */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 print:hidden">
-                <div className="relative flex-1 max-w-sm">
-                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Cari kode unit / lokasi antrean..."
-                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
-                  />
+              <div className="space-y-2.5 print:hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="relative w-full sm:w-80">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Cari kode unit, jenis media, atau lokasi..."
+                      className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
+                    />
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchTerm("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+                    Menampilkan <strong className="text-slate-800">{filteredList.length}</strong> dari {data?.total_refill_needed || 0} unit
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
+                  <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1 shrink-0">
                     <Filter size={12} /> Zona:
                   </span>
                   {["ALL", ...zoneOptions].map((z) => (
@@ -169,9 +183,9 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                       key={z}
                       type="button"
                       onClick={() => setSelectedZone(z)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                         selectedZone === z 
-                          ? "bg-amber-600 text-white shadow-sm" 
+                          ? "bg-slate-900 text-white shadow-xs" 
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
                     >
@@ -184,14 +198,14 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
               {/* Table of Refill Queue */}
               <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[640px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="px-4 py-3 font-extrabold text-slate-700">Kode & Tag</th>
-                      <th className="px-4 py-3 font-extrabold text-slate-700">Zona & Lokasi</th>
-                      <th className="px-4 py-3 font-extrabold text-slate-700">Spesifikasi &amp; Detail Refill</th>
-                      <th className="px-4 py-3 font-extrabold text-slate-700">Batas Kadaluarsa</th>
-                      <th className="px-4 py-3 font-extrabold text-slate-700 text-right print:hidden">Aksi</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700 whitespace-nowrap">Kode &amp; Tag</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700">Zona &amp; Lokasi</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700">Spesifikasi &amp; Item Refill</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700 whitespace-nowrap">Batas Kadaluarsa</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700 text-right whitespace-nowrap print:hidden">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -210,19 +224,31 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                         const unitLabel = isP3k ? "P3K" : "APAR";
                         const days = item.days_until_expired;
                         const failedItems: any[] = Array.isArray(item.failed_checklist_items) ? item.failed_checklist_items : [];
-                        const reasons: string[] = Array.isArray(item.refill_reasons) ? item.refill_reasons : [];
 
                         const expBadgeCls =
                           days !== null && days !== undefined && days < 0
                             ? "text-rose-700 bg-rose-50 border-rose-200"
-                            : days !== null && days !== undefined && days <= 365
-                            ? "text-amber-800 bg-amber-50 border-amber-200"
-                            : "text-slate-700 bg-slate-50 border-slate-200";
+                            : days !== null && days !== undefined && days <= 90
+                            ? "text-orange-700 bg-orange-50 border-orange-200"
+                            : "text-slate-700 bg-slate-100 border-slate-200";
+
+                        const horizonLabel =
+                          days === null || days === undefined
+                            ? null
+                            : days < 0
+                            ? `Kadaluarsa • lewat ${Math.abs(days)} hari`
+                            : days <= 90
+                            ? `H-3 Bln • ${days} hari lagi`
+                            : days <= 180
+                            ? `H-6 Bln • ${days} hari lagi`
+                            : days <= 365
+                            ? `H-1 Thn • ${days} hari lagi`
+                            : `${days} hari lagi`;
 
                         return (
-                          <tr key={item.id} className="hover:bg-slate-50/80 transition align-top">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                          <tr key={item.id} className="hover:bg-slate-50/70 transition align-middle">
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
                                 <span className="font-extrabold text-slate-900 text-xs">{item.code}</span>
                                 <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold uppercase">
                                   {unitLabel}
@@ -236,7 +262,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                               <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold uppercase mb-0.5">
                                 {item.area_zone || "ZONA"}
                               </span>
-                              <div className="text-slate-800 font-medium truncate max-w-[200px]">
+                              <div className="text-slate-800 font-medium truncate max-w-[190px]" title={locName || "-"}>
                                 {locName || "-"}
                               </div>
                             </td>
@@ -245,50 +271,37 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                                 {isP3k ? (specs.box_type || "Kotak P3K Standar") : (specs.type || "Dry Chemical Powder")}
                               </span>
                               <span className="text-slate-500 text-[11px] block">
-                                {isP3k ? `Unit: ${item.nama_item || "Kotak P3K"}` : `Kapasitas: ${specs.capacity || "3 Kg"}`}
+                                {isP3k ? (item.nama_item || "Kotak P3K") : `Kapasitas: ${specs.capacity || "3 Kg"}`}
                               </span>
 
-                              {reasons.length > 0 && (
-                                <div className="flex flex-wrap gap-1 mt-1">
-                                  {reasons.map((r, rIdx) => (
-                                    <span
-                                      key={rIdx}
-                                      className="inline-block px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold"
-                                    >
-                                      {r}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-
                               {failedItems.length > 0 && (
-                                <div className="mt-1.5 p-2 rounded-lg bg-rose-50/80 border border-rose-200 space-y-0.5">
-                                  <span className="text-[10px] font-extrabold text-rose-800 flex items-center gap-1">
+                                <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50/70 border border-rose-200 space-y-0.5">
+                                  <span className="text-[10px] font-bold text-rose-800 flex items-center gap-1">
                                     <AlertTriangle size={10} className="shrink-0" />
-                                    Item Perlu Refill:
+                                    Item Perlu Refill ({failedItems.length}):
                                   </span>
                                   <ul className="text-[10px] text-rose-900 space-y-0.5 list-disc list-inside">
                                     {failedItems.map((fi, idx) => (
                                       <li key={fi.id || idx}>
                                         <span className="font-bold">{fi.label}</span> ({fi.jawaban})
-                                        {fi.damage_description ? `: ${fi.damage_description}` : ""}
+                                        {fi.damage_description ? ` — ${fi.damage_description}` : ""}
                                       </li>
                                     ))}
                                   </ul>
                                 </div>
                               )}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3 whitespace-nowrap">
                               <span className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded border text-[11px] ${expBadgeCls}`}>
                                 <Clock size={12} /> {expDate}
                               </span>
-                              {days !== null && days !== undefined && (
-                                <span className="block text-[10px] text-slate-500 mt-0.5 font-medium">
-                                  {days < 0 ? `Lewat ${Math.abs(days)} hari` : `${days} hari lagi`}
+                              {horizonLabel && (
+                                <span className="block text-[10px] text-slate-500 mt-1 font-medium">
+                                  {horizonLabel}
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-right print:hidden">
+                            <td className="px-4 py-3 text-right whitespace-nowrap print:hidden">
                               {onSelectFacilityForRefill && auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]) && (
                                 <button
                                   type="button"
@@ -296,7 +309,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                                     onSelectFacilityForRefill(item);
                                     onClose();
                                   }}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition whitespace-nowrap cursor-pointer"
                                 >
                                   <CheckCircle2 size={13} />
                                   <span>Catat Refill</span>
