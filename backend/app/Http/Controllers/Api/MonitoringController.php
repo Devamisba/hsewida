@@ -1455,8 +1455,18 @@ class MonitoringController extends Controller
         $facility->specifications = $specs;
 
         $facility->status = 'Good';
-        $facility->last_inspected_at = now()->toDateString();
+        $facility->last_inspected_at = now('Asia/Jakarta')->toDateString();
         $facility->save();
+
+        // Jika inspeksi terakhir unit ini sempat Fail sebelum refill/restock, pulihkan ke Pass setelah refill selesai
+        $latestInsp = $facility->latestInspection;
+        if ($latestInsp && strtolower((string) $latestInsp->result_status) === 'fail') {
+            $latestInsp->update([
+                'result_status' => 'Pass',
+                'verification_status' => 'VERIFIED',
+                'verification_notes' => trim(($latestInsp->verification_notes ? $latestInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock selesai.'),
+            ]);
+        }
 
         return response()->json([
             'success' => true,
@@ -1565,6 +1575,32 @@ class MonitoringController extends Controller
 
         $capa->status = 'Closed';
         $capa->save();
+
+        // Pulihkan kondisi fasilitas menjadi Good/BAIK saat perbaikan CAPA ditutup
+        $inspection = $capa->inspection;
+        if ($inspection) {
+            if (strtolower((string) $inspection->result_status) === 'fail') {
+                $inspection->update([
+                    'result_status' => 'Pass',
+                    'verification_status' => 'VERIFIED',
+                    'verification_notes' => trim(($inspection->verification_notes ? $inspection->verification_notes . ' | ' : '') . 'Temuan CAPA telah diperbaiki & ditutup.'),
+                ]);
+            }
+            $facility = $inspection->facility;
+            if ($facility) {
+                $specs = is_array($facility->specifications) ? $facility->specifications : [];
+                $specs['is_refill_queue'] = false;
+                $facility->specifications = $specs;
+                $facility->status = 'Good';
+                $facility->save();
+
+                if ($facility->conditionSchedule) {
+                    $facility->conditionSchedule->update([
+                        'status_kondisi_terakhir' => 'BAIK',
+                    ]);
+                }
+            }
+        }
 
         return response()->json([
             'success' => true,

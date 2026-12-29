@@ -1718,21 +1718,13 @@ function FacilityDataTable({
 
                     {/* Status K3 */}
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex flex-col items-start gap-1">
-                        <MonitoringStatusBadge
-                          status={
-                            !isConsumable && hasFacilityActiveFinding(facility)
-                              ? "RUSAK"
-                              : (facility.expiry_tier || facility.calculated_status || facility.status)
-                          }
-                        />
-                        {isConsumable && hasFacilityActiveFinding(facility) && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                            <AlertTriangle size={10} />
-                            ADA TEMUAN / RUSAK
-                          </span>
-                        )}
-                      </div>
+                      <MonitoringStatusBadge
+                        status={
+                          hasFacilityActiveFinding(facility)
+                            ? "RUSAK"
+                            : (facility.expiry_tier || facility.calculated_status || facility.status)
+                        }
+                      />
                     </td>
 
                     {/* Action Buttons: Detail (Primary) + Titik Tiga (Menu: Cetak QR, Edit, Hapus) */}
@@ -1900,20 +1892,14 @@ function FacilityDataTable({
                     </span>
                   </div>
 
-                  <div className="shrink-0 flex flex-col items-end gap-1">
+                  <div className="shrink-0">
                     <MonitoringStatusBadge
                       status={
-                        !isConsumable && hasFacilityActiveFinding(facility)
+                        hasFacilityActiveFinding(facility)
                           ? "RUSAK"
                           : (facility.expiry_tier || facility.calculated_status || facility.status)
                       }
                     />
-                    {isConsumable && hasFacilityActiveFinding(facility) && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                        <AlertTriangle size={10} />
-                        ADA TEMUAN / RUSAK
-                      </span>
-                    )}
                   </div>
                 </div>
 
