@@ -12,6 +12,7 @@ use App\Models\PpeOption;
 use App\Models\SafetyFacility;
 use App\Models\Vendor;
 use App\Models\SafetyOfficer;
+use App\Support\ActivityLogger;
 use App\Models\SystemSetting;
 use Illuminate\Support\Facades\DB;
 
@@ -695,6 +696,16 @@ class MasterDataController extends Controller
         if (!isset($settingsMap['company_name'])) {
             $settingsMap['company_name'] = 'PT WIDATRA BHAKTI';
         }
+
+        $changedKeys = array_map(fn ($item) => $item['key'], $validated['settings']);
+        ActivityLogger::record(
+            $request->user(),
+            'master_data',
+            'update_settings',
+            'Pengaturan Sistem & Geofence',
+            'Memperbarui pengaturan sistem: ' . implode(', ', array_slice($changedKeys, 0, 5)) . (count($changedKeys) > 5 ? ' (+lainnya)' : '') . '.',
+            ['metadata' => ['keys' => $changedKeys]]
+        );
 
         return response()->json([
             'success' => true,

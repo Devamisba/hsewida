@@ -1,14 +1,31 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
-import { Clock, Users, Building, Building2, FileCheck, CheckCircle2, ChevronRight, ChevronDown, ArrowRight, FileText, Loader2 } from "lucide-react";
+import {
+  Clock,
+  Users,
+  Building,
+  Building2,
+  FileCheck,
+  CheckCircle2,
+  ChevronRight,
+  ChevronDown,
+  ArrowRight,
+  FileText,
+  Loader2,
+  History,
+  KeyRound,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { cn } from "@/lib/utils";
+import { cn, parseLocalDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { getActivityActionMeta, getActivityModuleMeta } from "@/utils/activityLogMeta";
 
 const PERMIT_CHART_SUBTITLES: Record<'daily' | 'weekly' | 'monthly' | 'yearly', string> = {
   daily: 'Tren izin kerja 7 hari terakhir',
@@ -512,6 +529,174 @@ export default function DashboardGAPage() {
                 </ResponsiveContainer>
               </div>
             </div>
+            </div>
+          )}
+
+          {/* Panel Khusus Admin: Log Aktivitas & Kontrol Hak Akses */}
+          {isAdminRole && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              {/* Kiri (2 cols): Log Aktivitas Terbaru */}
+              <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+                <div className="p-4 md:p-5 border-b border-gray-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                      <History size={16} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-gray-900">Log Aktivitas Terbaru (Audit K3)</h3>
+                      <p className="text-xs text-gray-500">
+                        Rekaman persetujuan, penolakan izin, perubahan data fasilitas, &amp; akses beserta jam WIB
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/activity-logs")}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0"
+                  >
+                    <span>Lihat Semua Log</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
+
+                <div className="divide-y divide-gray-100">
+                  {Array.isArray(dashboardData.recentActivityLogs) && dashboardData.recentActivityLogs.length > 0 ? (
+                    dashboardData.recentActivityLogs.map((log: any) => {
+                      const d = parseLocalDate(log.created_at);
+                      const timeStr = d
+                        ? d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) +
+                          ", " +
+                          `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")} WIB`
+                        : log.created_at || "-";
+                      const actMeta = getActivityActionMeta(log.action);
+                      const modMeta = getActivityModuleMeta(log.module);
+                      return (
+                        <div key={log.id} className="p-3.5 md:px-5 hover:bg-slate-50/70 transition flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border", actMeta.badgeClass)}>
+                                {actMeta.label}
+                              </span>
+                              <span className={cn("px-2 py-0.5 rounded text-[10px] font-semibold border", modMeta.badgeClass)}>
+                                {modMeta.label}
+                              </span>
+                              {log.target_label && (
+                                <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
+                                  {log.target_label}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-800 leading-snug">{log.description}</p>
+                            <div className="text-[11px] text-gray-500">
+                              Pelaku: <strong className="text-gray-800">{log.actor_name}</strong>
+                              {log.actor_role ? ` (${log.actor_role})` : ""}
+                            </div>
+                          </div>
+                          <div className="text-[11px] font-mono font-semibold text-gray-500 whitespace-nowrap shrink-0">
+                            {timeStr}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="p-8 text-center text-gray-400 text-xs">
+                      <History size={28} className="mx-auto mb-1.5 opacity-30" />
+                      <p className="font-semibold text-gray-600">Belum ada aktivitas baru tercatat.</p>
+                      <p className="mt-0.5">Approval izin kerja, perubahan data fasilitas, &amp; akses akan muncul otomatis di sini.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Kanan (1 col): Kontrol Hak Akses & Ringkasan Akun */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+                <div className="p-4 md:p-5 border-b border-gray-100 bg-purple-50/50 flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-purple-700 text-white">
+                    <KeyRound size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900">Kontrol Hak Akses</h3>
+                    <p className="text-xs text-gray-500">Ringkasan user, role &amp; kendali akses</p>
+                  </div>
+                </div>
+
+                <div className="p-4 md:p-5 space-y-4 text-xs">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                      <div className="text-lg font-black text-emerald-700">
+                        {dashboardData.rbacSummary?.activeUsers ?? 0}
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-800">User Aktif</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-lg font-black text-slate-700">
+                        {dashboardData.rbacSummary?.inactiveUsers ?? 0}
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-600">Nonaktif</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200">
+                      <div className="text-lg font-black text-purple-700">
+                        {dashboardData.rbacSummary?.totalRoles ?? 0}
+                      </div>
+                      <div className="text-[10px] font-bold text-purple-800">Role RBAC</div>
+                    </div>
+                  </div>
+
+                  {Array.isArray(dashboardData.rbacSummary?.roles) && dashboardData.rbacSummary.roles.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                        Distribusi Akun per Role
+                      </div>
+                      <div className="max-h-44 overflow-y-auto pr-1 space-y-1">
+                        {dashboardData.rbacSummary.roles.map((r: any) => (
+                          <div
+                            key={r.id}
+                            className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80"
+                          >
+                            <span className="font-semibold text-gray-700 truncate">{r.name}</span>
+                            <span className="font-mono font-bold text-gray-900 bg-white px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                              {r.users_count}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-gray-100 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/master-data?tab=users_roles&sub=roles")}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <ShieldCheck size={15} /> Atur Matriks Hak Akses (RBAC)
+                      </span>
+                      <ChevronRight size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/master-data?tab=users_roles&sub=users")}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Users size={15} className="text-blue-600" /> Kelola Akun User
+                      </span>
+                      <ChevronRight size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/master-data?tab=policy_settings")}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <SlidersHorizontal size={15} className="text-slate-600" /> Pengaturan Geofence &amp; Kebijakan
+                      </span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

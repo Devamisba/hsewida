@@ -20,6 +20,7 @@ import GisGeofencePage from '@/pages/GisGeofencePage';
 import AuditReportsPage from '@/pages/AuditReportsPage';
 import ProfilePage from '@/pages/Profile';
 import MasterDataPage from '@/pages/MasterData';
+import ActivityLogsPage from '@/pages/ActivityLogsPage';
 import PublicQrVerifyPage from '@/pages/PublicQrVerify';
 import AparScanPage from '@/pages/AparScanPage';
 
@@ -270,6 +271,14 @@ export default function App() {
                   ]}
                 >
                   <MasterDataPage />
+                </PermissionRoute>
+              }
+            />
+            <Route
+              path="activity-logs"
+              element={
+                <PermissionRoute permissions={['rbac.roles.view']}>
+                  <ActivityLogsPage />
                 </PermissionRoute>
               }
             />

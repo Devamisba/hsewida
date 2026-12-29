@@ -741,6 +741,29 @@ export const api = {
     const query = params?.period ? `?period=${encodeURIComponent(params.period)}` : '';
     return apiRequest(`/dashboard/ga${query}`);
   },
+
+  // 12. System Activity / Audit Logs (Admin & RBAC)
+  getActivityLogs: async (params?: {
+    module?: string;
+    action?: string;
+    user_id?: string;
+    date_from?: string;
+    date_to?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+  }) => {
+    const q = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '' && v !== 'all') {
+          q.append(k, String(v));
+        }
+      });
+    }
+    const qs = q.toString();
+    return apiRequest(`/audit-logs${qs ? '?' + qs : ''}`);
+  },
 };
 
 export interface ConsumableCycle {
@@ -878,5 +901,20 @@ export interface AlertsSummary {
     jadwal_terlewat?: number;
   };
   alerts: any[];
+}
+
+export interface ActivityLogItem {
+  id: number;
+  user_id?: number | null;
+  actor_name: string;
+  actor_role?: string | null;
+  module: string;
+  action: string;
+  target_type?: string | null;
+  target_id?: number | null;
+  target_label?: string | null;
+  description: string;
+  ip_address?: string | null;
+  created_at: string;
 }
 

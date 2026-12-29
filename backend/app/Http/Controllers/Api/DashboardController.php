@@ -10,7 +10,11 @@ use App\Models\PermitWorker;
 use App\Models\Vendor;
 use App\Models\SafetyFacility;
 use App\Models\FacilityInspection;
+use App\Models\ActivityLog;
+use App\Models\Role;
+use App\Models\User;
 use App\Services\WorkPermitService;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -357,6 +361,30 @@ class DashboardController extends Controller
         $period = strtolower((string) $request->query('period', 'monthly'));
         $activityChart = $this->buildPermitActivityChart(fn() => WorkPermit::query(), $period);
 
+        $recentActivityLogs = [];
+        $rbacSummary = null;
+        if ($roleCode === 'admin') {
+            try {
+                if (Schema::hasTable('activity_logs')) {
+                    $recentActivityLogs = ActivityLog::orderByDesc('id')->limit(8)->get();
+                }
+                $roles = Role::withCount('users')->orderBy('id')->get();
+                $rbacSummary = [
+                    'activeUsers' => User::count(),
+                    'inactiveUsers' => User::onlyTrashed()->count(),
+                    'totalRoles' => $roles->count(),
+                    'roles' => $roles->map(fn ($r) => [
+                        'id' => $r->id,
+                        'code' => $r->code,
+                        'name' => $r->name,
+                        'users_count' => (int) $r->users_count,
+                    ])->values(),
+                ];
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Admin dashboard summary fallback: ' . $e->getMessage());
+            }
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -391,6 +419,8 @@ class DashboardController extends Controller
                     'status' => 'In Area',
                 ]),
                 'monitoring' => $this->hasMonitoringModuleAccess($user) ? $this->getMonitoringSummary() : null,
+                'recentActivityLogs' => $recentActivityLogs,
+                'rbacSummary' => $rbacSummary,
             ],
         ]);
     }

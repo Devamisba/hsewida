@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\ActivityLogger;
 
 class FacilityAuditReportController extends Controller
 {
@@ -430,11 +431,21 @@ class FacilityAuditReportController extends Controller
         });
 
         $catLabel = $this->formatCategoryLabel($category);
+        $reportCode = $this->formatReportCode($report);
         if ($isSafetyOfficerSubmit) {
             $this->notifyHolders(
                 'monitoring.reports.approve_section_head',
                 $report->id,
                 "Laporan Audit K3 ({$catLabel} - {$zone}, periode {$month}) telah diajukan oleh Safety Officer ({$user->name}) dan menunggu persetujuan final HSE Section Head."
+            );
+
+            ActivityLogger::record(
+                $user,
+                'audit_report',
+                'submit',
+                $reportCode,
+                "Mengajukan Laporan PDF {$reportCode} ({$catLabel} - {$zone}, periode {$month}) langsung ke HSE Section Head.",
+                ['target_type' => 'facility_audit_report', 'target_id' => $report->id]
             );
 
             return response()->json([
@@ -448,6 +459,15 @@ class FacilityAuditReportController extends Controller
             'monitoring.reports.approve_safety_officer',
             $report->id,
             "Laporan Audit K3 ({$catLabel} - {$zone}, periode {$month}) telah diajukan oleh {$user->name} dan menunggu persetujuan Safety Officer."
+        );
+
+        ActivityLogger::record(
+            $user,
+            'audit_report',
+            'submit',
+            $reportCode,
+            "Mengajukan Laporan PDF {$reportCode} ({$catLabel} - {$zone}, periode {$month}) ke Safety Officer.",
+            ['target_type' => 'facility_audit_report', 'target_id' => $report->id]
         );
 
         return response()->json([
@@ -528,6 +548,7 @@ class FacilityAuditReportController extends Controller
 
         $report = $result['report'];
         $catLabel = $this->formatCategoryLabel($report->category);
+        $reportCode = $this->formatReportCode($report);
 
         if ($result['stage'] === 'safety_officer') {
             $this->notifyHolders(
@@ -544,6 +565,17 @@ class FacilityAuditReportController extends Controller
                 'is_read' => false,
             ]);
         }
+
+        ActivityLogger::record(
+            $user,
+            'audit_report',
+            'approve',
+            $reportCode,
+            $result['stage'] === 'safety_officer'
+                ? "Menyetujui Tahap 1 Laporan PDF {$reportCode} ({$catLabel} - {$report->area_zone}) dan meneruskan ke HSE Section Head."
+                : "Menyetujui Final Laporan PDF {$reportCode} ({$catLabel} - {$report->area_zone}).",
+            ['target_type' => 'facility_audit_report', 'target_id' => $report->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -606,6 +638,7 @@ class FacilityAuditReportController extends Controller
 
         $report = $result['report'];
         $catLabel = $this->formatCategoryLabel($report->category);
+        $reportCode = $this->formatReportCode($report);
         if ($report->submitted_by) {
             Notification::create([
                 'user_id' => $report->submitted_by,
@@ -615,6 +648,15 @@ class FacilityAuditReportController extends Controller
                 'is_read' => false,
             ]);
         }
+
+        ActivityLogger::record(
+            $user,
+            'audit_report',
+            'reject',
+            $reportCode,
+            "Menolak Laporan PDF {$reportCode} ({$catLabel} - {$report->area_zone}). Alasan: {$reason}",
+            ['target_type' => 'facility_audit_report', 'target_id' => $report->id, 'metadata' => ['reason' => $reason]]
+        );
 
         return response()->json([
             'success' => true,

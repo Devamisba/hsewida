@@ -17,6 +17,7 @@ use App\Models\AreaZone;
 use App\Models\FacilityLocation;
 use App\Models\Location;
 use App\Services\WorkPermitService;
+use App\Support\ActivityLogger;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -717,6 +718,15 @@ class MonitoringController extends Controller
             ]);
         }
 
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'create',
+            $facility->code,
+            "Menambahkan fasilitas K3 baru {$facility->code} ({$facility->nama_item}) di zona {$facility->area_zone}.",
+            ['target_type' => 'safety_facility', 'target_id' => $facility->id]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Fasilitas K3 berhasil didaftarkan.',
@@ -1041,10 +1051,25 @@ class MonitoringController extends Controller
             }
         });
 
+        $freshFacility = $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule', 'inspections']);
+        $afterLoc = $freshFacility?->facilityLocation?->name ?: ($freshFacility?->location?->name ?: '-');
+        $locNote = ($beforeSnapshot['location_name'] ?? '-') !== $afterLoc
+            ? " Lokasi: {$beforeSnapshot['location_name']} → {$afterLoc}."
+            : '';
+
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'update',
+            $facility->code,
+            "Memperbarui data fasilitas K3 {$facility->code} ({$facility->nama_item}).{$locNote}",
+            ['target_type' => 'safety_facility', 'target_id' => $facility->id]
+        );
+
         return response()->json([
             'success' => true,
             'message' => "Data fasilitas {$facility->code} berhasil diperbarui.",
-            'data' => $facility->fresh(['location', 'facilityLocation', 'consumableCycle', 'conditionSchedule', 'inspections']),
+            'data' => $freshFacility,
         ]);
     }
 
@@ -1060,6 +1085,15 @@ class MonitoringController extends Controller
         $facility->status_aktif = false;
         $facility->save();
         $facility->delete();
+
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'delete',
+            $code,
+            "Menghapus / menonaktifkan fasilitas K3 {$code} ({$facility->nama_item}).",
+            ['target_type' => 'safety_facility', 'target_id' => $facility->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -1109,6 +1143,15 @@ class MonitoringController extends Controller
                 $validated['relocation_reason'] ?? null
             );
         });
+
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'relocate',
+            $facility->code,
+            "Memperbarui titik GPS GIS fasilitas {$facility->code} ({$facility->nama_item}) di zona {$facility->area_zone}.",
+            ['target_type' => 'safety_facility', 'target_id' => $facility->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -1385,6 +1428,15 @@ class MonitoringController extends Controller
             ]);
         }
 
+        ActivityLogger::record(
+            $user,
+            'inspection',
+            'inspect',
+            $facility->code,
+            "Melakukan inspeksi unit {$facility->code} ({$facility->nama_item}) dengan hasil: {$resultStatus} ({$hasilStatus}).",
+            ['target_type' => 'facility_inspection', 'target_id' => $inspection->id]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Inspeksi fasilitas berhasil disimpan.',
@@ -1467,6 +1519,15 @@ class MonitoringController extends Controller
                 'verification_notes' => trim(($latestInsp->verification_notes ? $latestInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock selesai.'),
             ]);
         }
+
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'refill',
+            $facility->code,
+            "Mencatat refill/restock unit {$facility->code} ({$facility->nama_item}) dengan masa berlaku baru s/d {$validated['new_expired_at']}.",
+            ['target_type' => 'safety_facility', 'target_id' => $facility->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -1601,6 +1662,15 @@ class MonitoringController extends Controller
                 }
             }
         }
+
+        ActivityLogger::record(
+            $request->user(),
+            'facility',
+            'close_capa',
+            $capa->inspection?->facility?->code ?: "CAPA #{$capa->id}",
+            "Menutup temuan CAPA #{$capa->id} (" . ($capa->inspection?->facility?->code ?: 'Fasilitas K3') . ") dan memulihkan status menjadi Aman/Baik.",
+            ['target_type' => 'inspection_capa', 'target_id' => $capa->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -1960,6 +2030,15 @@ class MonitoringController extends Controller
                 ]);
             }
 
+            ActivityLogger::record(
+                $request->user('sanctum'),
+                'inspection',
+                'inspect',
+                $facility->code,
+                "Inspeksi lapangan QR pada {$facility->code} ({$facility->nama_item}) oleh {$validated['inspector_name']} dengan hasil: " . ($allPassed ? 'Baik' : 'Rusak / Temuan') . ".",
+                ['target_type' => 'facility_inspection', 'target_id' => $inspection->id, 'actor_name' => $validated['inspector_name']]
+            );
+
             return response()->json([
                 'success' => true,
                 'message' => "Inspeksi oleh {$validated['inspector_name']} berhasil disimpan. Menunggu verifikasi Safety Officer.",
@@ -2061,6 +2140,15 @@ class MonitoringController extends Controller
                     'status_kondisi_terakhir' => ($validated['verification_status'] === 'VERIFIED') ? 'BAIK' : 'RUSAK',
                 ]);
             }
+
+            ActivityLogger::record(
+                $request->user('sanctum'),
+                'inspection',
+                'verify',
+                $facility->code,
+                "Memverifikasi hasil inspeksi {$facility->code} ({$facility->nama_item}) dengan status: {$validated['verification_status']}.",
+                ['target_type' => 'safety_facility', 'target_id' => $facility->id, 'actor_name' => $validated['pic_name']]
+            );
 
             return response()->json([
                 'success' => true,

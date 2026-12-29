@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use App\Models\User;
 use App\Models\Role;
+use App\Support\ActivityLogger;
 
 class UserController extends Controller
 {
@@ -70,10 +71,21 @@ class UserController extends Controller
             'phone_number' => $validated['phone_number'] ?? null,
         ]);
 
+        $user->load('role:id,code,name');
+
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'create_user',
+            "User: {$user->name}",
+            "Mendaftarkan akun baru {$user->name} ({$user->email}) dengan role " . ($user->role?->name ?: '-') . ".",
+            ['target_type' => 'user', 'target_id' => $user->id]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Pengguna berhasil didaftarkan.',
-            'data' => $user->load('role:id,code,name'),
+            'data' => $user,
         ], 201);
     }
 
@@ -102,11 +114,21 @@ class UserController extends Controller
         }
 
         $user->update($validated);
+        $user->load('role:id,code,name');
+
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'update_user',
+            "User: {$user->name}",
+            "Memperbarui data akun {$user->name} ({$user->email}) • Role: " . ($user->role?->name ?: '-') . ".",
+            ['target_type' => 'user', 'target_id' => $user->id]
+        );
 
         return response()->json([
             'success' => true,
             'message' => 'Data pengguna berhasil diperbarui.',
-            'data' => $user->load('role:id,code,name'),
+            'data' => $user,
         ]);
     }
 
@@ -122,6 +144,15 @@ class UserController extends Controller
         $user = User::findOrFail($id);
         $user->password = Hash::make($request->new_password);
         $user->save();
+
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'reset_password',
+            "User: {$user->name}",
+            "Mereset password akun {$user->name} ({$user->email}).",
+            ['target_type' => 'user', 'target_id' => $user->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -144,11 +175,23 @@ class UserController extends Controller
             ], 422);
         }
 
+        $targetName = $user->name;
+        $targetEmail = $user->email;
+        $targetId = $user->id;
         $user->delete();
+
+        ActivityLogger::record(
+            auth()->user(),
+            'rbac',
+            'delete_user',
+            "User: {$targetName}",
+            "Menghapus / menonaktifkan akun {$targetName} ({$targetEmail}).",
+            ['target_type' => 'user', 'target_id' => $targetId]
+        );
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengguna ' . $user->name . ' berhasil dinonaktifkan.',
+            'message' => 'Pengguna ' . $targetName . ' berhasil dinonaktifkan.',
         ]);
     }
 }

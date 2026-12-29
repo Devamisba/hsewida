@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RolePermissionController;
+use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\MasterDataController;
 use App\Http\Controllers\Api\MasterChecklistController;
 use App\Http\Controllers\Api\WorkPermitController;
@@ -223,5 +224,9 @@ Route::prefix('v1')->group(function () {
         // 9. Notifications
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+
+        // 10. System Activity / Audit Logs (Admin & RBAC Control)
+        Route::get('/audit-logs', [ActivityLogController::class, 'index'])
+            ->middleware('permission:rbac.roles.view|rbac.users.view');
     });
 });

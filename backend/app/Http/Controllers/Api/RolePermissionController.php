@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Role;
 use App\Models\Permission;
+use App\Support\ActivityLogger;
 
 class RolePermissionController extends Controller
 {
@@ -48,6 +49,15 @@ class RolePermissionController extends Controller
             $role->permissions()->sync($validated['permission_ids']);
         }
 
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'create',
+            "Role: {$role->name}",
+            "Membuat role baru {$role->name} ({$role->code}).",
+            ['target_type' => 'role', 'target_id' => $role->id]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Role berhasil ditambahkan.',
@@ -75,6 +85,15 @@ class RolePermissionController extends Controller
         if (isset($validated['permission_ids'])) {
             $role->permissions()->sync($validated['permission_ids']);
         }
+
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'update',
+            "Role: {$role->name}",
+            "Memperbarui profil role {$role->name} ({$role->code}).",
+            ['target_type' => 'role', 'target_id' => $role->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -122,6 +141,15 @@ class RolePermissionController extends Controller
 
         $role->permissions()->sync($permissionIds);
 
+        ActivityLogger::record(
+            $request->user(),
+            'rbac',
+            'update_permissions',
+            "Role: {$role->name}",
+            "Mengubah matriks hak akses role {$role->name} (" . count($permissionIds) . " izin aktif).",
+            ['target_type' => 'role', 'target_id' => $role->id, 'metadata' => ['permission_count' => count($permissionIds)]]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Hak akses role berhasil diperbarui.',
@@ -151,11 +179,23 @@ class RolePermissionController extends Controller
             ], 422);
         }
 
+        $roleName = $role->name;
+        $roleCode = $role->code;
+        $roleId = $role->id;
         $role->delete();
+
+        ActivityLogger::record(
+            auth()->user(),
+            'rbac',
+            'delete',
+            "Role: {$roleName}",
+            "Menghapus role kustom {$roleName} ({$roleCode}).",
+            ['target_type' => 'role', 'target_id' => $roleId]
+        );
 
         return response()->json([
             'success' => true,
-            'message' => 'Role ' . $role->name . ' berhasil dihapus.',
+            'message' => 'Role ' . $roleName . ' berhasil dihapus.',
         ]);
     }
 }

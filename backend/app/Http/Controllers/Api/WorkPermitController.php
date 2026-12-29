@@ -16,6 +16,7 @@ use App\Models\SafetyOfficer;
 use App\Models\Notification;
 use App\Models\SystemSetting;
 use App\Services\WorkPermitService;
+use App\Support\ActivityLogger;
 
 class WorkPermitController extends Controller
 {
@@ -766,6 +767,17 @@ class WorkPermitController extends Controller
                 ]);
             }
 
+            ActivityLogger::record(
+                $user,
+                'work_permit',
+                $validated['requestType'] === 'Perpanjangan' ? 'extend' : 'submit',
+                $permitNumber,
+                ($validated['requestType'] === 'Perpanjangan'
+                    ? "Mengajukan perpanjangan izin kerja {$permitNumber}"
+                    : "Mengajukan izin kerja baru {$permitNumber}") . " ({$permit->job_title})",
+                ['target_type' => 'work_permit', 'target_id' => $permit->id]
+            );
+
             return response()->json([
                 'success' => true,
                 'message' => 'Izin kerja berhasil diajukan dengan nomor ' . $permitNumber,
@@ -966,6 +978,15 @@ class WorkPermitController extends Controller
             'message' => 'Izin kerja ' . $permit->permit_number . ' telah disetujui ke tahap: ' . $nextStatus,
         ]);
 
+        ActivityLogger::record(
+            $user,
+            'work_permit',
+            'approve',
+            $permit->permit_number,
+            "Menyetujui izin kerja {$permit->permit_number} ({$permit->job_title}) → Status: {$nextStatus}",
+            ['target_type' => 'work_permit', 'target_id' => $permit->id, 'metadata' => ['from_status' => $currentStageStatus, 'to_status' => $nextStatus]]
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Izin kerja berhasil disetujui ke tahap ' . $nextStatus . '.',
@@ -1034,6 +1055,15 @@ class WorkPermitController extends Controller
             'reference_id' => $permit->id,
             'message' => 'Izin kerja ' . $permit->permit_number . ' ditolak pada tahap ' . $permit->status . '. Alasan: ' . $request->reject_reason,
         ]);
+
+        ActivityLogger::record(
+            $user,
+            'work_permit',
+            'reject',
+            $permit->permit_number,
+            "Menolak izin kerja {$permit->permit_number} ({$permit->job_title}). Alasan: {$request->reject_reason}",
+            ['target_type' => 'work_permit', 'target_id' => $permit->id, 'metadata' => ['reason' => $request->reject_reason]]
+        );
 
         return response()->json([
             'success' => true,
@@ -1317,6 +1347,15 @@ class WorkPermitController extends Controller
             'reference_id' => $permit->id,
             'message' => 'Izin kerja ' . $permit->permit_number . ' telah resmi diselesaikan & ditutup oleh Tim K3 (HSE).',
         ]);
+
+        ActivityLogger::record(
+            $user,
+            'work_permit',
+            'close',
+            $permit->permit_number,
+            "Menutup izin kerja {$permit->permit_number} ({$permit->job_title}) dengan status Selesai.",
+            ['target_type' => 'work_permit', 'target_id' => $permit->id]
+        );
 
         return response()->json([
             'success' => true,

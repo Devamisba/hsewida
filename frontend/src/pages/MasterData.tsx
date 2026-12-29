@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { 
   ShieldCheck, 
@@ -153,7 +154,13 @@ export default function MasterDataPage() {
   const canTabBranding = auth.hasPermission("master.settings.view");
   const canTabChecklists = auth.hasPermission("master.checklists.view");
 
+  const [searchParams] = useSearchParams();
   const resolveInitialTab = (): MainTab => {
+    const qTab = searchParams.get("tab") as MainTab | null;
+    if (qTab === "users_roles" && canTabUsersRoles) return qTab;
+    if (qTab === "policy_settings" && canTabPolicy) return qTab;
+    if (qTab === "locations_vendors" && canTabLocVendors) return qTab;
+    if (qTab === "checklists" && canTabChecklists) return qTab;
     if (canTabUsersRoles) return "users_roles";
     if (canTabPermitTypes) return "permit_types";
     if (canTabPpe) return "ppe";
@@ -166,9 +173,25 @@ export default function MasterDataPage() {
   };
 
   const [activeTab, setActiveTab] = useState<MainTab>(resolveInitialTab);
-  const [userSubTab, setUserSubTab] = useState<"users" | "roles">(
-    auth.hasPermission("rbac.users.view") ? "users" : "roles"
-  );
+  const [userSubTab, setUserSubTab] = useState<"users" | "roles">(() => {
+    const qSub = searchParams.get("sub");
+    if (qSub === "roles" && auth.hasPermission("rbac.roles.view")) return "roles";
+    if (qSub === "users" && auth.hasPermission("rbac.users.view")) return "users";
+    return auth.hasPermission("rbac.users.view") ? "users" : "roles";
+  });
+
+  useEffect(() => {
+    const qTab = searchParams.get("tab") as MainTab | null;
+    const qSub = searchParams.get("sub");
+    if (qTab && ["users_roles", "permit_types", "ppe", "workflow", "locations_vendors", "policy_settings", "branding", "checklists"].includes(qTab)) {
+      setActiveTab(qTab);
+    }
+    if (qSub === "roles" && auth.hasPermission("rbac.roles.view")) {
+      setUserSubTab("roles");
+    } else if (qSub === "users" && auth.hasPermission("rbac.users.view")) {
+      setUserSubTab("users");
+    }
+  }, [searchParams]);
   const [locVendorSubTab, setLocVendorSubTab] = useState<"locations" | "facility_locations" | "area_zones" | "vendors" | "safety_officers">("locations");
 
   // Checklist Master Data States

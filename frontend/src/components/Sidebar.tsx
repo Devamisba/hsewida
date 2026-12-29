@@ -17,7 +17,8 @@ import {
   Keyboard,
   MapPin,
   ChevronDown,
-  ClipboardCheck
+  ClipboardCheck,
+  History
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { auth } from "@/lib/auth";
@@ -178,6 +179,15 @@ export const NAVIGATION_CONFIG: NavItem[] = [
       "master.loc_vendor.view", "master.settings.view",
       "master.checklists.view",
     ],
+  },
+
+  // 4b. Log Aktivitas (Khusus Admin / RBAC Control)
+  {
+    name: "Log Aktivitas",
+    href: "/activity-logs",
+    icon: History,
+    roles: ["admin"],
+    permissions: ["rbac.roles.view"],
   },
 
   // 5. Profil (Standalone)
