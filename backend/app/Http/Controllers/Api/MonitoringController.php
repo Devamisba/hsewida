@@ -1904,13 +1904,16 @@ class MonitoringController extends Controller
                 'sgl' => 'nullable|boolean',                  // Param 4 (legacy support)
                 'lev' => 'nullable|boolean',                  // Param 5 (legacy support)
                 'checklist_results' => 'nullable|array',      // Dynamic checklist results
-                'foto_bukti' => 'nullable|string',            // Real-time camera photo
+                'foto_bukti' => 'required|string|min:20',     // Wajib foto kamera realtime
                 'latitude' => 'nullable|numeric',
                 'longitude' => 'nullable|numeric',
                 'accuracy' => 'nullable|numeric',
                 'is_plant_geofence_valid' => 'nullable|boolean',
                 'is_facility_geofence_valid' => 'nullable|boolean',
                 'is_camera_realtime' => 'nullable|boolean',
+            ], [
+                'foto_bukti.required' => 'Foto Bukti Fisik Lapangan wajib diambil melalui kamera realtime.',
+                'foto_bukti.min' => 'Foto Bukti Fisik Lapangan tidak valid.',
             ]);
 
             $rawCategory = strtolower(trim($facility->category ?? 'apar'));

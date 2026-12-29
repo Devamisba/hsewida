@@ -378,7 +378,17 @@ class HseWorkflowTest extends TestCase
             'threshold_warning_hari' => 30,
         ]);
 
-        // 1. Petugas field inspection with failed parameter -> status Critical, NOT in Refill Queue
+        // 1. Petugas field inspection: rejected (422) without foto_bukti; succeeds (200) with foto_bukti -> status Critical, NOT in Refill Queue
+        $this->actingAs($inspektor)->postJson("/api/v1/monitoring/scan/{$apar->code}/petugas", [
+            'inspector_name' => 'Inspektor Lapangan Test',
+            'notes' => 'Selang tabung retak saat cek lapangan.',
+            'tbg' => true,
+            'slg' => false,
+            'nozz' => true,
+            'sgl' => true,
+            'lev' => true,
+        ])->assertStatus(422);
+
         $petugasRes = $this->actingAs($inspektor)->postJson("/api/v1/monitoring/scan/{$apar->code}/petugas", [
             'inspector_name' => 'Inspektor Lapangan Test',
             'notes' => 'Selang tabung retak saat cek lapangan.',
@@ -387,8 +397,10 @@ class HseWorkflowTest extends TestCase
             'nozz' => true,
             'sgl' => true,
             'lev' => true,
+            'foto_bukti' => 'data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         ]);
         $petugasRes->assertStatus(200);
+        $this->assertNotEmpty($petugasRes->json('data.inspection.foto_bukti'));
         $inspId = $petugasRes->json('data.inspection.id');
         $apar->refresh();
         $this->assertEquals('Critical', $apar->status);

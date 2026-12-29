@@ -479,6 +479,7 @@ export default function AparScanPage() {
     if (user?.name && !petugasName) {
       setPetugasName(user.name);
     }
+    setCapturedPhoto(null);
     setPetugasSubmitted(false);
     setViewMode("PENGECEKAN");
   };
@@ -668,6 +669,16 @@ export default function AparScanPage() {
           return;
         }
       }
+    }
+
+    // Validasi wajib foto bukti fisik lapangan
+    if (!capturedPhoto) {
+      showSystemAlert({
+        variant: "warning",
+        title: "Foto Bukti Diperlukan",
+        message: "Silakan ambil Foto Bukti Fisik Lapangan menggunakan kamera realtime sebelum menyimpan hasil pengecekan.",
+      });
+      return;
     }
 
     // Susun catatan akhir secara cerdas
@@ -1614,7 +1625,7 @@ export default function AparScanPage() {
                   {/* Foto Lapangan Menggunakan Kamera Realtime */}
                   <div className="space-y-1.5 border-t border-slate-200 pt-3">
                     <label className="block font-semibold text-slate-700">
-                      Foto Bukti Fisik Lapangan
+                      Foto Bukti Fisik Lapangan <span className="text-rose-600 font-bold">*</span>
                     </label>
 
                     {!capturedPhoto ? (
