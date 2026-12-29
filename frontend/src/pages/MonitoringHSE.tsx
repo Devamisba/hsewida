@@ -57,6 +57,29 @@ import { SubmitAuditReportConfirmModal } from "@/components/SubmitAuditReportCon
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
 import { hasCustomAuditFilter, matchesAdditionalMonitoringFilters, normalizeAuditFilterScope } from "@/utils/auditReportFilter";
 
+const DAMAGED_FACILITY_STATUSES = [
+  "RUSAK",
+  "CRITICAL",
+  "PERLU_PERHATIAN",
+  "PERLU_PERBAIKAN",
+  "NEEDS ATTENTION",
+];
+
+function hasFacilityActiveFinding(f: SafetyFacility): boolean {
+  const st = String(f.status || "").toUpperCase();
+  const cst = String(f.calculated_status || "").toUpperCase();
+  const condSt = String((f.condition_schedule as any)?.status_kondisi_terakhir || "").toUpperCase();
+  if (
+    DAMAGED_FACILITY_STATUSES.includes(st) ||
+    DAMAGED_FACILITY_STATUSES.includes(cst) ||
+    DAMAGED_FACILITY_STATUSES.includes(condSt)
+  ) {
+    return true;
+  }
+  const latestInsp = Array.isArray(f.inspections) && f.inspections.length > 0 ? f.inspections[0] : null;
+  return String(latestInsp?.result_status || "").toLowerCase() === "fail";
+}
+
 const MirrorIcon = ({ size = 14, className = "" }: { size?: number; className?: string }) => (
   <svg
     width={size}
@@ -301,8 +324,9 @@ export default function MonitoringHSEPage() {
       const cat = TAB_TO_CATEGORY[activeTab] || "all";
       const scope = normalizeAuditFilterScope({
         check_status: monthCheckFilter,
+        result_status: statusFilter === "TEMUAN" ? "Fail" : "ALL",
         tipe_item: typeFilter,
-        status_k3: statusFilter || "ALL",
+        status_k3: statusFilter === "TEMUAN" ? "ALL" : statusFilter || "ALL",
         search: searchTerm,
       });
       const res = await api.getAllInspections({
@@ -310,6 +334,7 @@ export default function MonitoringHSEPage() {
         area_zone: zoneFilter || "ALL",
         month: curMonth,
         check_status: scope.check_status,
+        result_status: scope.result_status,
         search: scope.search,
         per_page: 0,
         active_only: true,
@@ -885,8 +910,9 @@ export default function MonitoringHSEPage() {
         areaZone={zoneFilter || "ALL"}
         filterScope={{
           check_status: monthCheckFilter,
+          result_status: statusFilter === "TEMUAN" ? "Fail" : "ALL",
           tipe_item: typeFilter,
-          status_k3: statusFilter || "ALL",
+          status_k3: statusFilter === "TEMUAN" ? "ALL" : statusFilter || "ALL",
           search: searchTerm,
         }}
         unitCount={
@@ -900,11 +926,15 @@ export default function MonitoringHSEPage() {
             ) {
               return false;
             }
-            const scope = normalizeAuditFilterScope({
-              tipe_item: typeFilter,
-              status_k3: statusFilter || "ALL",
-            });
-            if (!matchesAdditionalMonitoringFilters(f, scope)) return false;
+            if (statusFilter === "TEMUAN") {
+              if (!hasFacilityActiveFinding(f)) return false;
+            } else {
+              const scope = normalizeAuditFilterScope({
+                tipe_item: typeFilter,
+                status_k3: statusFilter || "ALL",
+              });
+              if (!matchesAdditionalMonitoringFilters(f, scope)) return false;
+            }
             if (searchTerm.trim()) {
               const t = searchTerm.trim().toLowerCase();
               const loc = getFacilityDetailLocation(f);
@@ -1122,6 +1152,7 @@ function FacilityDataTable({
   const totalUnits = facilities.length;
   const checkedThisMonth = useMemo(() => facilities.filter(f => Boolean(f.is_checked_this_month)).length, [facilities]);
   const uncheckedThisMonth = Math.max(0, totalUnits - checkedThisMonth);
+  const findingCount = useMemo(() => facilities.filter(hasFacilityActiveFinding).length, [facilities]);
   const monthlyProgress = totalUnits > 0 ? Math.round((checkedThisMonth / totalUnits) * 100) : 0;
 
   // Zone Breakdown across Master Data Zona Kawasan
@@ -1158,6 +1189,7 @@ function FacilityDataTable({
       case "PERLU_PERHATIAN":
       case "PERLU_PERBAIKAN":
       case "RUSAK": return "Rusak";
+      case "TEMUAN": return "Temuan / Rusak";
       case "JADWAL_TERLEWAT": return "Terlewat";
       default: return status;
     }
@@ -1211,9 +1243,11 @@ function FacilityDataTable({
       } else if (statusFilter === "PERLU_PERHATIAN") {
         const s = (f.calculated_status || f.status || "").toUpperCase();
         if (s !== "PERLU_PERHATIAN" && s !== "NEEDS ATTENTION") return false;
+      } else if (statusFilter === "TEMUAN") {
+        if (!hasFacilityActiveFinding(f)) return false;
       } else if (statusFilter === "RUSAK") {
         const s = (f.calculated_status || f.status || "").toUpperCase();
-        if (s !== "RUSAK" && s !== "CRITICAL" && s !== "PERLU_PERHATIAN" && s !== "NEEDS ATTENTION") return false;
+        if (s !== "RUSAK" && s !== "CRITICAL" && s !== "PERLU_PERHATIAN" && s !== "PERLU_PERBAIKAN" && s !== "NEEDS ATTENTION" && !hasFacilityActiveFinding(f)) return false;
       } else if (statusFilter === "JADWAL_TERLEWAT") {
         const s = (f.calculated_status || f.status || "").toUpperCase();
         if (s !== "JADWAL_TERLEWAT" && !f.is_overdue) return false;
@@ -1376,6 +1410,21 @@ function FacilityDataTable({
             >
               <Clock size={12} />
               <span>Belum Dicek ({uncheckedThisMonth})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onStatusFilterChange(statusFilter === "TEMUAN" ? null : "TEMUAN")}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 active:scale-95",
+                statusFilter === "TEMUAN"
+                  ? "bg-rose-500 text-white shadow-sm"
+                  : findingCount > 0
+                  ? "bg-rose-950/90 text-rose-200 hover:bg-rose-900 border border-rose-500/60"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
+              )}
+            >
+              <AlertTriangle size={12} />
+              <span>Temuan / Rusak ({findingCount})</span>
             </button>
           </div>
         </div>
@@ -1669,7 +1718,21 @@ function FacilityDataTable({
 
                     {/* Status K3 */}
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <MonitoringStatusBadge status={facility.expiry_tier || facility.calculated_status || facility.status} />
+                      <div className="flex flex-col items-start gap-1">
+                        <MonitoringStatusBadge
+                          status={
+                            !isConsumable && hasFacilityActiveFinding(facility)
+                              ? "RUSAK"
+                              : (facility.expiry_tier || facility.calculated_status || facility.status)
+                          }
+                        />
+                        {isConsumable && hasFacilityActiveFinding(facility) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                            <AlertTriangle size={10} />
+                            ADA TEMUAN / RUSAK
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     {/* Action Buttons: Detail (Primary) + Titik Tiga (Menu: Cetak QR, Edit, Hapus) */}
@@ -1837,8 +1900,20 @@ function FacilityDataTable({
                     </span>
                   </div>
 
-                  <div className="shrink-0">
-                    <MonitoringStatusBadge status={facility.expiry_tier || facility.calculated_status || facility.status} />
+                  <div className="shrink-0 flex flex-col items-end gap-1">
+                    <MonitoringStatusBadge
+                      status={
+                        !isConsumable && hasFacilityActiveFinding(facility)
+                          ? "RUSAK"
+                          : (facility.expiry_tier || facility.calculated_status || facility.status)
+                      }
+                    />
+                    {isConsumable && hasFacilityActiveFinding(facility) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                        <AlertTriangle size={10} />
+                        ADA TEMUAN / RUSAK
+                      </span>
+                    )}
                   </div>
                 </div>
 
