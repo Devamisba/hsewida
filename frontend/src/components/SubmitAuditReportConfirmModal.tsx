@@ -63,10 +63,11 @@ export function SubmitAuditReportConfirmModal({
   const isInspectorRole = roleCode === "inspektor";
   const isSafetyOfficer =
     roleCode !== "admin" && auth.hasPermission("monitoring.reports.approve_safety_officer");
+  const isNotesRequired = isInspectorRole || isSafetyOfficer;
   const nextApproverLabel = isSafetyOfficer ? "HSE Section Head" : "Safety Officer";
 
   const handleConfirmSubmit = async () => {
-    if (isInspectorRole && !notes.trim()) {
+    if (isNotesRequired && !notes.trim()) {
       setErrorMsg("Catatan Pengajuan Laporan wajib diisi.");
       return;
     }
@@ -157,7 +158,7 @@ export function SubmitAuditReportConfirmModal({
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
               Catatan Pengajuan Laporan{" "}
-              {isInspectorRole ? (
+              {isNotesRequired ? (
                 <span className="text-rose-600 font-bold">*</span>
               ) : (
                 <span className="text-slate-400 font-normal">(Opsional)</span>
@@ -172,12 +173,12 @@ export function SubmitAuditReportConfirmModal({
               }}
               disabled={submitting}
               placeholder={
-                isInspectorRole
-                  ? "Tuliskan catatan pengajuan laporan ini..."
+                isNotesRequired
+                  ? "Tuliskan catatan pengajuan laporan ini (akan dicetak di PDF)..."
                   : "Tambahkan keterangan pengajuan..."
               }
               className={`w-full p-2.5 border rounded-xl text-xs focus:outline-none ${
-                isInspectorRole && errorMsg && !notes.trim()
+                isNotesRequired && errorMsg && !notes.trim()
                   ? "border-rose-400 focus:border-rose-600 bg-rose-50/30"
                   : "border-slate-200 focus:border-slate-500"
               }`}

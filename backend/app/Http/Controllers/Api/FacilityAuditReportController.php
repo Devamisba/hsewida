@@ -313,15 +313,16 @@ class FacilityAuditReportController extends Controller
             ], 403);
         }
 
+        $isSafetyOfficerSubmit = $roleCode !== 'admin' && $user->hasPermission('monitoring.reports.approve_safety_officer');
         $submittedNotes = trim((string) ($validated['notes'] ?? ''));
-        if ($roleCode === 'inspektor' && $submittedNotes === '') {
+        if (($roleCode === 'inspektor' || $isSafetyOfficerSubmit) && $submittedNotes === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'Catatan Pengajuan Laporan wajib diisi oleh Inspektor.',
+                'message' => $isSafetyOfficerSubmit
+                    ? 'Catatan Pengajuan Laporan wajib diisi oleh Safety Officer.'
+                    : 'Catatan Pengajuan Laporan wajib diisi oleh Inspektor.',
             ], 422);
         }
-
-        $isSafetyOfficerSubmit = $roleCode !== 'admin' && $user->hasPermission('monitoring.reports.approve_safety_officer');
         $month = trim($validated['report_month']);
         $category = $this->normalizeCategory($validated['category'] ?? 'all');
         $zone = $this->normalizeZone($validated['area_zone'] ?? 'ALL');
@@ -485,10 +486,18 @@ class FacilityAuditReportController extends Controller
     public function approve(Request $request, $id)
     {
         $validated = $request->validate([
-            'notes' => 'nullable|string|max:1000',
+            'notes' => 'required|string|max:1000',
+        ], [
+            'notes.required' => 'Catatan persetujuan wajib diisi.',
         ]);
         $user = $request->user();
-        $notes = isset($validated['notes']) ? trim($validated['notes']) : null;
+        $notes = trim((string) $validated['notes']);
+        if ($notes === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Catatan persetujuan wajib diisi.',
+            ], 422);
+        }
 
         $result = DB::transaction(function () use ($id, $user, $notes) {
             $report = FacilityAuditReport::lockForUpdate()->findOrFail($id);

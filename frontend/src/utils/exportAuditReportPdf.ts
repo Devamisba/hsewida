@@ -28,6 +28,8 @@ export interface AuditReportExportOptions {
   signatures?: AuditReportSignatures;
   hasActiveFilter?: boolean; // Skip empty category sheets when specific sub-filters are applied
   inspectorNotes?: string | null; // Submitted note by Inspektor (printed under Detail)
+  safetyOfficerNotes?: string | null; // Approval note by Safety Officer (printed under Detail)
+  sectionHeadNotes?: string | null; // Final approval note by HSE Section Head (printed under Detail)
 }
 
 interface CategoryConfig {
@@ -346,6 +348,8 @@ function renderCategoryPage(
     k3Bytes: Uint8Array | null;
     signatures?: AuditReportSignatures;
     inspectorNotes?: string | null;
+    safetyOfficerNotes?: string | null;
+    sectionHeadNotes?: string | null;
   }
 ) {
   // A4 portrait: 210 x 297 mm
@@ -530,7 +534,19 @@ function renderCategoryPage(
   const bottomMarginPad = 6;
   const maxPageBottomY = 297 - 14 - bottomMarginPad;
   const lineHeight = 4.4;
-  const trimmedInspectorNotes = String(meta.inspectorNotes || "").trim();
+  const noteSegments: string[] = [];
+  const trimInsp = String(meta.inspectorNotes || "").trim();
+  const trimSo = String(meta.safetyOfficerNotes || "").trim();
+  const trimSh = String(meta.sectionHeadNotes || "").trim();
+
+  if (trimInsp && !trimSo && !trimSh) {
+    noteSegments.push(trimInsp);
+  } else {
+    if (trimInsp) noteSegments.push(`Inspektor : ${trimInsp}`);
+    if (trimSo) noteSegments.push(`Safety Officer : ${trimSo}`);
+    if (trimSh) noteSegments.push(`HSE Section Head : ${trimSh}`);
+  }
+  const combinedNotesText = noteSegments.join("\n");
 
   const drawPagedTextBox = (
     headerLabel: string,
@@ -623,18 +639,18 @@ function renderCategoryPage(
   };
 
   // Detail section (always shown; reserves bottom space for Catatan if present, else signature block)
-  const reserveAfterDetail = trimmedInspectorNotes
+  const reserveAfterDetail = combinedNotesText
     ? 4 + rowH + 14 + 7 + sigTotalH
     : 7 + sigTotalH;
   drawPagedTextBox("Detail :", "Detail (Lanjutan) :", stats.detailText, 28, reserveAfterDetail);
 
-  // Catatan section (only from Inspektor submission note, placed directly below Detail)
-  if (trimmedInspectorNotes) {
+  // Catatan section (placed directly below Detail)
+  if (combinedNotesText) {
     y += 4;
     drawPagedTextBox(
       "Catatan :",
       "Catatan (Lanjutan) :",
-      trimmedInspectorNotes,
+      combinedNotesText,
       14,
       7 + sigTotalH
     );
@@ -797,6 +813,8 @@ export async function buildAuditReportPdf(
       k3Bytes,
       signatures: options.signatures,
       inspectorNotes: options.inspectorNotes,
+      safetyOfficerNotes: options.safetyOfficerNotes,
+      sectionHeadNotes: options.sectionHeadNotes,
     });
   });
 

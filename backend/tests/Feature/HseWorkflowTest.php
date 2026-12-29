@@ -448,26 +448,42 @@ class HseWorkflowTest extends TestCase
         $reportId = $reportRes->json('data.id');
         $this->assertEquals('PENDING_SAFETY_OFFICER', $reportRes->json('data.status'));
 
-        // Stage 1: HSE Section Head & PIC K3 cannot approve Safety Officer stage (403); Safety Officer approves (200)
-        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
-            ->assertStatus(403);
-        $this->actingAs($picK3)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
-            ->assertStatus(403);
+        // Stage 1: HSE Section Head & PIC K3 cannot approve Safety Officer stage (403); empty notes rejected (422); Safety Officer approves (200)
+        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => 'Test',
+        ])->assertStatus(403);
+        $this->actingAs($picK3)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => 'Test',
+        ])->assertStatus(403);
+        $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => '',
+        ])->assertStatus(422);
 
         $stage1Res = $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
             'notes' => 'Sesuai hasil cek lapangan.',
         ])->assertStatus(200);
         $this->assertEquals('PENDING_HSE_HEAD', $stage1Res->json('data.status'));
 
-        // Stage 2: Safety Officer cannot approve final stage (403); HSE Section Head approves (APPROVED)
-        $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
-            ->assertStatus(403);
+        // Stage 2: Safety Officer cannot approve final stage (403); empty notes rejected (422); HSE Section Head approves (APPROVED)
+        $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => 'Test',
+        ])->assertStatus(403);
+        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => '',
+        ])->assertStatus(422);
         $stage2Res = $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
             'notes' => 'Disetujui final.',
         ])->assertStatus(200);
         $this->assertEquals('APPROVED', $stage2Res->json('data.status'));
 
-        // 5. Safety Officer Direct Submit skips Stage 1 -> PENDING_HSE_HEAD, then Reject Flow
+        // 5. Safety Officer Direct Submit requires notes (422), skips Stage 1 -> PENDING_HSE_HEAD, then Reject Flow
+        $this->actingAs($safetyOfficer)->postJson('/api/v1/monitoring/audit-reports/submit', [
+            'report_month' => $month,
+            'category' => 'hydrant',
+            'area_zone' => 'ALL',
+            'notes' => '',
+        ])->assertStatus(422);
+
         $soSubmitRes = $this->actingAs($safetyOfficer)->postJson('/api/v1/monitoring/audit-reports/submit', [
             'report_month' => $month,
             'category' => 'hydrant',

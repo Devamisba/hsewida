@@ -169,6 +169,8 @@ export default function AuditReportsPage() {
     roleCode !== "hse_section_head";
   const canApproveSafetyOfficer = auth.hasPermission("monitoring.reports.approve_safety_officer");
   const canApproveSectionHead = auth.hasPermission("monitoring.reports.approve_section_head");
+  const isSubmitNotesRequired =
+    isInspectorRole || (roleCode !== "admin" && canApproveSafetyOfficer);
 
   useEffect(() => {
     const onAuthUpdate = () => setAuthSyncTick((t) => t + 1);
@@ -355,10 +357,12 @@ export default function AuditReportsPage() {
   };
 
   const handleSubmitReport = async () => {
-    if (isInspectorRole && !actionNotes.trim()) {
+    if (isSubmitNotesRequired && !actionNotes.trim()) {
       setFeedback({
         type: "error",
-        text: "Catatan Pengajuan Laporan wajib diisi oleh Inspektor.",
+        text: isInspectorRole
+          ? "Catatan Pengajuan Laporan wajib diisi oleh Inspektor."
+          : "Catatan Pengajuan Laporan wajib diisi oleh Safety Officer.",
       });
       return;
     }
@@ -402,10 +406,17 @@ export default function AuditReportsPage() {
 
   const handleApproveReport = async () => {
     if (!report) return;
+    if (!actionNotes.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Catatan Persetujuan wajib diisi sebelum menyetujui laporan.",
+      });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
-      const res = await api.approveAuditReport(report.id, actionNotes.trim() || undefined);
+      const res = await api.approveAuditReport(report.id, actionNotes.trim());
       if (res?.success) {
         setReport(res.data);
         if (Array.isArray(res.data?.snapshot_data)) {
@@ -479,6 +490,10 @@ export default function AuditReportsPage() {
         month: fullReport.report_month,
         hasActiveFilter: hasCustomAuditFilter(effectiveScope),
         inspectorNotes: !isSoSubmit ? fullReport.submit_notes : null,
+        safetyOfficerNotes: isSoSubmit
+          ? (fullReport.safety_officer_notes || fullReport.submit_notes)
+          : fullReport.safety_officer_notes,
+        sectionHeadNotes: fullReport.section_head_notes,
         signatures: {
           submittedByName: isSoSubmit ? null : fullReport.submitted_by_name,
           submittedAt: isSoSubmit ? null : fullReport.submitted_at,
@@ -1190,14 +1205,22 @@ export default function AuditReportsPage() {
                           <>
                             <div>
                               <label className="block font-bold text-slate-700 mb-1">
-                                Catatan Persetujuan (Opsional)
+                                Catatan Persetujuan <span className="text-rose-600">*</span>
                               </label>
                               <textarea
                                 rows={2}
                                 value={actionNotes}
-                                onChange={(e) => setActionNotes(e.target.value)}
-                                placeholder="Tambahkan catatan pemeriksaan atau pengesahan..."
-                                className="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-xs focus:outline-none focus:border-slate-600"
+                                onChange={(e) => {
+                                  setActionNotes(e.target.value);
+                                  if (feedback?.type === "error") setFeedback(null);
+                                }}
+                                placeholder="Tuliskan catatan pemeriksaan atau pengesahan (wajib diisi dan akan dicetak di PDF)..."
+                                className={cn(
+                                  "w-full p-2.5 border rounded-lg bg-white text-xs focus:outline-none",
+                                  feedback?.type === "error" && !actionNotes.trim()
+                                    ? "border-rose-400 focus:border-rose-600 bg-rose-50/30"
+                                    : "border-slate-300 focus:border-slate-600"
+                                )}
                               />
                             </div>
                             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1270,7 +1293,7 @@ export default function AuditReportsPage() {
                           {report?.status === "APPROVED"
                             ? `Catatan Pengajuan Pembaruan Laporan (${unitCheckStats.total} Unit Terpilih)`
                             : `Catatan Pengajuan Laporan (${unitCheckStats.total} Unit Terpilih)`}{" "}
-                          {isInspectorRole ? (
+                          {isSubmitNotesRequired ? (
                             <span className="text-rose-600">*</span>
                           ) : (
                             <span className="text-slate-500 font-normal">(Opsional)</span>
@@ -1284,13 +1307,13 @@ export default function AuditReportsPage() {
                             if (feedback?.type === "error") setFeedback(null);
                           }}
                           placeholder={
-                            isInspectorRole
-                              ? "Tuliskan catatan pengajuan laporan ini (akan dicetak di PDF)..."
+                            isSubmitNotesRequired
+                              ? "Tuliskan catatan pengajuan laporan ini (wajib diisi dan akan dicetak di PDF)..."
                               : "Catatan pengajuan laporan ini (opsional)..."
                           }
                           className={cn(
                             "w-full p-2.5 border rounded-lg bg-white text-xs focus:outline-none",
-                            isInspectorRole && feedback?.type === "error" && !actionNotes.trim()
+                            isSubmitNotesRequired && feedback?.type === "error" && !actionNotes.trim()
                               ? "border-rose-400 focus:border-rose-600"
                               : "border-blue-200 focus:border-blue-500"
                           )}
