@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
-  AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   Clock,
@@ -12,8 +12,30 @@ import {
   Flame,
   Layers,
   MapPin,
+  ShieldAlert,
 } from "lucide-react";
 import { auth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+import { getFacilityCategoryTheme } from "@/utils/facilityCategoryTheme";
+
+const MirrorIcon = ({ size = 12, className = "" }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="10" r="7" />
+    <path d="M9 7.5a4 4 0 0 1 4-1.5" />
+    <path d="M12 17v4" />
+    <path d="M8 21h8" />
+  </svg>
+);
 
 export const MONITORING_DASHBOARD_PERMISSIONS = [
   "monitoring.facilities.view",
@@ -67,6 +89,24 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
   const facilitiesTarget = canViewFacilities ? "/monitoring" : canViewInspections ? "/inspeksi" : null;
   const inspectionsTarget = canViewInspections ? "/inspeksi" : facilitiesTarget;
 
+  const facilityBreakdown = [
+    { key: "apar", label: "APAR", count: Number(data.aparCount || 0), Icon: Flame },
+    { key: "hydrant", label: "Hydrant", count: Number(data.hydrantCount || 0), Icon: Droplet },
+    { key: "p3k", label: "P3K", count: Number(data.p3kCount || 0), Icon: Cross },
+    { key: "safety_mirror", label: "Mirror", count: Number(data.safetyMirrorCount || 0), Icon: MirrorIcon },
+    { key: "emergency_door", label: "Pintu Darurat", count: Number(data.emergencyDoorCount || 0), Icon: DoorOpen },
+    { key: "assembly_point", label: "Assembly Pt", count: Number(data.assemblyPointCount || 0), Icon: MapPin },
+  ];
+
+  const expiredCount = Number(data.expiredCount || 0);
+  const refillQueueCount = Number(data.refillQueueCount || 0);
+  const findingsCount = Number(data.findingsCount || 0);
+  const attentionTotal =
+    data.attentionCount !== undefined && data.attentionCount !== null
+      ? Number(data.attentionCount)
+      : expiredCount + refillQueueCount + findingsCount;
+  const hasAttention = attentionTotal > 0;
+
   return (
     <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-gray-100">
@@ -106,44 +146,37 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Fasilitas */}
+        {/* Card 1: Total Fasilitas (6 Kategori Lengkap) */}
         <div
           onClick={() => facilitiesTarget && navigate(facilitiesTarget)}
           className={`p-4 rounded-xl bg-gradient-to-br from-blue-50/60 to-indigo-50/40 border border-blue-100 transition-all group ${
             facilitiesTarget ? "hover:border-blue-200 cursor-pointer" : ""
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-semibold text-blue-800">Total Fasilitas K3</span>
             <Layers size={18} className="text-blue-600 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl font-black text-gray-900">
             {(data.totalFacilities || 0).toLocaleString()} <span className="text-xs font-normal text-gray-500">Unit</span>
           </div>
-          <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-gray-600 flex-wrap">
-            <span className="inline-flex items-center gap-1 hover:text-red-600 transition-colors" title={`APAR: ${data.aparCount || 0} Unit`}>
-              <Flame size={13} className="text-red-500" />
-              <span>{data.aparCount || 0}</span>
-            </span>
-            <span className="text-gray-300">·</span>
-            <span className="inline-flex items-center gap-1 hover:text-blue-600 transition-colors" title={`Hydrant: ${data.hydrantCount || 0} Unit`}>
-              <Droplet size={13} className="text-blue-500" />
-              <span>{data.hydrantCount || 0}</span>
-            </span>
-            <span className="text-gray-300">·</span>
-            <span className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors" title={`P3K: ${data.p3kCount || 0} Unit`}>
-              <Cross size={13} className="text-emerald-600" />
-              <span>{data.p3kCount || 0}</span>
-            </span>
-            {(data.otherCount || 0) > 0 && (
-              <>
-                <span className="text-gray-300">·</span>
-                <span className="inline-flex items-center gap-1 hover:text-amber-600 transition-colors" title={`Fasilitas Lainnya: ${data.otherCount || 0} Unit`}>
-                  <DoorOpen size={13} className="text-amber-500" />
-                  <span>{data.otherCount || 0}</span>
-                </span>
-              </>
-            )}
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 mt-2.5 text-[11px] font-semibold text-gray-700">
+            {facilityBreakdown.map(({ key, label, count, Icon }) => {
+              const theme = getFacilityCategoryTheme(key);
+              return (
+                <div
+                  key={key}
+                  className="flex items-center justify-between gap-1 bg-white/75 border border-blue-100/80 rounded-md px-2 py-0.5 min-w-0"
+                  title={`${theme?.label || label}: ${count} Unit`}
+                >
+                  <span className="inline-flex items-center gap-1 truncate text-gray-600">
+                    <Icon size={12} className={cn("shrink-0", theme?.iconClass)} />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  <span className="font-bold text-gray-900 shrink-0">{count}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -197,22 +230,44 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
           </p>
         </div>
 
-        {/* Card 4: Antrean Refill & Temuan */}
+        {/* Card 4: Perhatian, Refill & Temuan Aktif */}
         <div
           onClick={() => facilitiesTarget && navigate(facilitiesTarget)}
-          className={`p-4 rounded-xl bg-gradient-to-br from-rose-50/60 to-pink-50/40 border border-rose-100 transition-all group ${
-            facilitiesTarget ? "hover:border-rose-200 cursor-pointer" : ""
-          }`}
+          className={cn(
+            "p-4 rounded-xl border transition-all group",
+            hasAttention
+              ? "bg-gradient-to-br from-rose-50 to-amber-50/70 border-rose-300 ring-1 ring-rose-200/80 shadow-xs"
+              : "bg-gradient-to-br from-emerald-50/60 to-teal-50/40 border-emerald-200",
+            facilitiesTarget &&
+              (hasAttention ? "hover:border-rose-400 cursor-pointer" : "hover:border-emerald-300 cursor-pointer")
+          )}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-rose-800">Perhatian & Refill</span>
-            <AlertTriangle size={18} className="text-rose-600 group-hover:scale-110 transition-transform" />
+          <div className="flex items-center justify-between mb-2 gap-2">
+            <span className={cn("text-xs font-semibold", hasAttention ? "text-rose-900" : "text-emerald-800")}>
+              Perhatian &amp; Refill
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span
+                className={cn(
+                  "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                  hasAttention ? "bg-rose-600 text-white" : "bg-emerald-100 text-emerald-700"
+                )}
+              >
+                {hasAttention ? "Perlu Tindakan" : "Aman"}
+              </span>
+              {hasAttention ? (
+                <ShieldAlert size={18} className="text-rose-600 group-hover:scale-110 transition-transform" />
+              ) : (
+                <CheckCircle2 size={18} className="text-emerald-600 group-hover:scale-110 transition-transform" />
+              )}
+            </div>
           </div>
-          <div className="text-2xl font-black text-gray-900">
-            {(data.expiredCount || 0) + (data.refillQueueCount || 0)} <span className="text-xs font-normal text-gray-500">Unit</span>
+          <div className={cn("text-2xl font-black", hasAttention ? "text-rose-700" : "text-gray-900")}>
+            {attentionTotal.toLocaleString()}{" "}
+            <span className="text-xs font-normal text-gray-500">Unit</span>
           </div>
-          <p className="text-[11px] text-rose-700 font-medium mt-2 truncate">
-            {data.refillQueueCount || 0} antrean isi ulang · {data.findingsCount || 0} temuan
+          <p className={cn("text-[11px] font-semibold mt-2 truncate", hasAttention ? "text-rose-800" : "text-emerald-700")}>
+            {expiredCount} kadaluarsa · {refillQueueCount} isi ulang · {findingsCount} temuan
           </p>
         </div>
       </div>

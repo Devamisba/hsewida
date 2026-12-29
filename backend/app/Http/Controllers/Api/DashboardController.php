@@ -403,10 +403,13 @@ class DashboardController extends Controller
         $buckets = [];
         $periodSubtitle = 'Tren izin kerja 6 bulan terakhir';
 
+        $jakartaToday = Carbon::today('Asia/Jakarta');
+        $jakartaNow = Carbon::now('Asia/Jakarta');
+
         if ($period === 'daily') {
             $periodSubtitle = 'Tren izin kerja 7 hari terakhir';
             for ($i = 6; $i >= 0; $i--) {
-                $d = Carbon::today()->subDays($i);
+                $d = $jakartaToday->copy()->subDays($i);
                 $buckets[] = [
                     'name' => $d->locale('id')->isoFormat('ddd, DD/MM'),
                     'start' => $d->copy()->startOfDay(),
@@ -416,28 +419,28 @@ class DashboardController extends Controller
         } elseif ($period === 'weekly') {
             $periodSubtitle = 'Tren izin kerja 4 minggu terakhir';
             for ($i = 3; $i >= 0; $i--) {
-                $start = Carbon::today()->subWeeks($i)->startOfWeek();
+                $start = $jakartaToday->copy()->subWeeks($i)->startOfWeek();
                 $buckets[] = [
                     'name' => 'Mgg ' . (4 - $i) . ' (' . $start->format('d/m') . ')',
                     'start' => $start,
-                    'end' => Carbon::today()->subWeeks($i)->endOfWeek(),
+                    'end' => $jakartaToday->copy()->subWeeks($i)->endOfWeek(),
                 ];
             }
         } elseif ($period === 'yearly') {
             $periodSubtitle = 'Tren izin kerja 5 tahun terakhir';
-            $currentYear = (int) Carbon::now()->format('Y');
+            $currentYear = (int) $jakartaNow->format('Y');
             for ($i = 4; $i >= 0; $i--) {
                 $y = $currentYear - $i;
                 $buckets[] = [
                     'name' => (string) $y,
-                    'start' => Carbon::create($y, 1, 1, 0, 0, 0),
-                    'end' => Carbon::create($y, 12, 31, 23, 59, 59),
+                    'start' => Carbon::create($y, 1, 1, 0, 0, 0, 'Asia/Jakarta'),
+                    'end' => Carbon::create($y, 12, 31, 23, 59, 59, 'Asia/Jakarta'),
                 ];
             }
         } else {
             $indoMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             for ($i = 5; $i >= 0; $i--) {
-                $m = Carbon::now()->subMonths($i);
+                $m = $jakartaNow->copy()->subMonths($i);
                 $monthIndex = (int) $m->format('n') - 1;
                 $buckets[] = [
                     'name' => $indoMonths[$monthIndex] ?? $m->format('M'),
@@ -490,7 +493,8 @@ class DashboardController extends Controller
      */
     private function getMonitoringSummary(): array
     {
-        $today = Carbon::today()->toDateString();
+        $jakartaNow = Carbon::now('Asia/Jakarta');
+        $today = $jakartaNow->toDateString();
         $monitoringData = [
             'totalFacilities' => 0,
             'aparCount' => 0,
@@ -503,15 +507,16 @@ class DashboardController extends Controller
             'checkedThisMonth' => 0,
             'uncheckedThisMonth' => 0,
             'inspectionPercentage' => 0,
-            'daysLeftInMonth' => max(0, (int) Carbon::now()->diffInDays(Carbon::now()->endOfMonth())),
+            'daysLeftInMonth' => max(0, (int) $jakartaNow->diffInDays($jakartaNow->copy()->endOfMonth())),
             'expiredCount' => 0,
             'refillQueueCount' => 0,
             'findingsCount' => 0,
+            'attentionCount' => 0,
         ];
 
         try {
-            $currentMonthStart = Carbon::now()->startOfMonth();
-            $currentMonthEnd = Carbon::now()->endOfMonth();
+            $currentMonthStart = $jakartaNow->copy()->startOfMonth();
+            $currentMonthEnd = $jakartaNow->copy()->endOfMonth();
 
             $totalFacilities = SafetyFacility::where('status_aktif', true)->count();
             $aparCount = SafetyFacility::where('status_aktif', true)->where('category', 'apar')->count();
@@ -530,22 +535,37 @@ class DashboardController extends Controller
             $uncheckedThisMonth = max(0, $totalFacilities - $checkedThisMonth);
             $inspectionPercentage = $totalFacilities > 0 ? round(($checkedThisMonth / $totalFacilities) * 100, 1) : 0;
 
-            // Expired items
-            $expiredCount = SafetyFacility::where('status_aktif', true)
+            // Expired items (unique active consumable facilities)
+            $expiredFacilityIds = SafetyFacility::where('status_aktif', true)
                 ->where('tipe_item', 'CONSUMABLE')
-                ->whereHas('consumableCycle', function($q) use ($today) {
+                ->whereHas('consumableCycle', function ($q) use ($today) {
                     $q->where('expired_at', '<', $today);
-                })->count();
+                })
+                ->pluck('id')
+                ->all();
 
-            // Refill queue
-            $refillQueueCount = SafetyFacility::where('status_aktif', true)
-                ->where('category', 'apar')
-                ->whereHas('consumableCycle', function($q) use ($today) {
-                    $q->where('expired_at', '<', $today);
-                })->count();
+            // Refill queue (unique active facilities marked refill or overdue consumable)
+            $refillFacilityIds = SafetyFacility::where('status_aktif', true)
+                ->where(function ($q) {
+                    $q->where('status', 'REFILL_REQUESTED')
+                        ->orWhere('specifications->is_refill_queue', true)
+                        ->orWhereHas('inspections', fn ($iq) => $iq->where('verification_status', 'REFILL_REQUESTED'));
+                })
+                ->pluck('id')
+                ->all();
 
-            // Inspections findings
-            $findingsCount = FacilityInspection::where('result_status', 'Fail')->count();
+            // Active findings (unique active facilities having failed inspection)
+            $findingFacilityIds = SafetyFacility::where('status_aktif', true)
+                ->whereHas('inspections', function ($q) {
+                    $q->where('result_status', 'Fail');
+                })
+                ->pluck('id')
+                ->all();
+
+            $expiredCount = count($expiredFacilityIds);
+            $refillQueueCount = count($refillFacilityIds);
+            $findingsCount = count($findingFacilityIds);
+            $attentionCount = count(array_unique(array_merge($expiredFacilityIds, $refillFacilityIds, $findingFacilityIds)));
 
             $monitoringData = [
                 'totalFacilities' => $totalFacilities,
@@ -559,10 +579,11 @@ class DashboardController extends Controller
                 'checkedThisMonth' => $checkedThisMonth,
                 'uncheckedThisMonth' => $uncheckedThisMonth,
                 'inspectionPercentage' => $inspectionPercentage,
-                'daysLeftInMonth' => max(0, (int) Carbon::now()->diffInDays(Carbon::now()->endOfMonth())),
+                'daysLeftInMonth' => max(0, (int) $jakartaNow->diffInDays($jakartaNow->copy()->endOfMonth())),
                 'expiredCount' => $expiredCount,
                 'refillQueueCount' => $refillQueueCount,
                 'findingsCount' => $findingsCount,
+                'attentionCount' => $attentionCount,
             ];
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Dashboard monitoring query fallback: ' . $e->getMessage());

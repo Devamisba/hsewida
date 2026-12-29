@@ -25,6 +25,13 @@ import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPe
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { DashboardCameraModals, FloatingCameraScanButton } from "@/components/QuickCameraInspectionWidget";
 
+const PERMIT_CHART_SUBTITLES: Record<'daily' | 'weekly' | 'monthly' | 'yearly', string> = {
+  daily: 'Tren izin kerja 7 hari terakhir',
+  weekly: 'Tren izin kerja 4 minggu terakhir',
+  monthly: 'Tren izin kerja 6 bulan terakhir',
+  yearly: 'Tren izin kerja 5 tahun terakhir',
+};
+
 export default function DashboardPage() {
   const [, setAuthSyncTick] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -434,12 +441,7 @@ export default function DashboardPage() {
               <div className="mb-6">
                 <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  {dashboardData.periodSubtitle || (
-                    chartPeriod === 'daily' ? 'Tren izin kerja 7 hari terakhir' :
-                    chartPeriod === 'weekly' ? 'Tren izin kerja 4 minggu terakhir' :
-                    chartPeriod === 'yearly' ? 'Tren izin kerja 5 tahun terakhir' :
-                    'Tren izin kerja 6 bulan terakhir'
-                  )}
+                  {PERMIT_CHART_SUBTITLES[chartPeriod]}
                 </p>
               </div>
               

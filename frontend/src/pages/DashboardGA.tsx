@@ -10,6 +10,13 @@ import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySect
 import { WorkPermitDetailModal, mapApiToPermitDetail } from "@/components/WorkPermitDetailModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 
+const PERMIT_CHART_SUBTITLES: Record<'daily' | 'weekly' | 'monthly' | 'yearly', string> = {
+  daily: 'Tren izin kerja 7 hari terakhir',
+  weekly: 'Tren izin kerja 4 minggu terakhir',
+  monthly: 'Tren izin kerja 6 bulan terakhir',
+  yearly: 'Tren izin kerja 5 tahun terakhir',
+};
+
 export default function DashboardGAPage() {
   const [, setAuthSyncTick] = useState(0);
   const userRole = (auth.getRole() || "").toLowerCase().trim();
@@ -461,12 +468,7 @@ export default function DashboardGAPage() {
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {dashboardData.periodSubtitle || (
-                      chartPeriod === 'daily' ? 'Tren izin kerja 7 hari terakhir' :
-                      chartPeriod === 'weekly' ? 'Tren izin kerja 4 minggu terakhir' :
-                      chartPeriod === 'yearly' ? 'Tren izin kerja 5 tahun terakhir' :
-                      'Tren izin kerja 6 bulan terakhir'
-                    )}
+                    {PERMIT_CHART_SUBTITLES[chartPeriod]}
                   </p>
                 </div>
 
