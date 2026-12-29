@@ -73,6 +73,11 @@ export function getLatestFacilityInspection(facility: any): any | null {
  * Mengekstrak daftar parameter checklist yang gagal / merah dari 1 inspeksi.
  */
 export function extractFailedChecklistItems(inspection: any): FailedChecklistItem[] {
+  if (!inspection) return [];
+  // Jika inspeksi sudah berstatus Pass (termasuk setelah Catat Refill / penutupan CAPA), tidak ada item gagal aktif
+  if (String(inspection.result_status || "").toLowerCase() === "pass") {
+    return [];
+  }
   const results = Array.isArray(inspection?.checklist_results) ? inspection.checklist_results : [];
   return results
     .filter((r: any) => !isChecklistItemPassed(r))

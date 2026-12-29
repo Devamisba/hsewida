@@ -1521,12 +1521,18 @@ class MonitoringController extends Controller
         $facility->last_inspected_at = now('Asia/Jakarta')->toDateString();
         $facility->save();
 
-        if ($facility->category === 'p3k' && $latestInsp && strtolower((string) $latestInsp->result_status) === 'fail') {
-            $latestInsp->update([
-                'result_status' => 'Pass',
-                'verification_status' => 'VERIFIED',
-                'verification_notes' => trim(($latestInsp->verification_notes ? $latestInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock P3K selesai.'),
-            ]);
+        if ($facility->category === 'p3k') {
+            $openFailInspections = FacilityInspection::where('facility_id', $facility->id)
+                ->where('result_status', 'Fail')
+                ->get();
+
+            foreach ($openFailInspections as $failInsp) {
+                $failInsp->update([
+                    'result_status' => 'Pass',
+                    'verification_status' => 'VERIFIED',
+                    'verification_notes' => trim(($failInsp->verification_notes ? $failInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock P3K selesai.'),
+                ]);
+            }
         }
 
         ActivityLogger::record(

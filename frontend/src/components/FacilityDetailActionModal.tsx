@@ -167,10 +167,13 @@ export function FacilityDetailActionModal({
     }
 
     const latestInsp = monthInspections[0];
+    const isAlreadyPassed = String(latestInsp.result_status || "").toLowerCase() === "pass";
     const results = Array.isArray(latestInsp.checklist_results) ? latestInsp.checklist_results : [];
-    const hasDamage = latestInsp.overall_condition === "DAMAGED" ||
+    const hasDamage = !isAlreadyPassed && (
+      latestInsp.overall_condition === "DAMAGED" ||
       String(latestInsp.result_status || "").toLowerCase() === "fail" ||
-      results.some((r: any) => !isChecklistItemPassed(r));
+      results.some((r: any) => !isChecklistItemPassed(r))
+    );
 
     const isVerified = latestInsp.inspection_stage === "PIC_VERIFIED" || latestInsp.verification_status === "VERIFIED";
 
@@ -1325,6 +1328,9 @@ export function FacilityDetailActionModal({
                         const isVerified = insp.inspection_stage === "PIC_VERIFIED" || insp.verification_status === "VERIFIED";
                         const results = Array.isArray(insp.checklist_results) ? insp.checklist_results : [];
                         const photos = Array.isArray(insp.foto_bukti) ? insp.foto_bukti : [];
+                        const wasRecoveredByRefill =
+                          String(insp.result_status || "").toLowerCase() === "pass" &&
+                          results.some((r: any) => !isChecklistItemPassed(r));
 
                         return (
                           <div 
@@ -1378,9 +1384,16 @@ export function FacilityDetailActionModal({
                             {/* Baris 3: Parameter Fisik APAR */}
                             {results.length > 0 && (
                               <div className="pt-1">
-                                <span className="text-[10px] font-semibold text-slate-500 block mb-1">
-                                  Parameter Checklist ({results.length}):
-                                </span>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <span className="text-[10px] font-semibold text-slate-500">
+                                    Parameter Checklist ({results.length}):
+                                  </span>
+                                  {wasRecoveredByRefill && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                      Sudah Dipulihkan / Selesai Refill
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="flex flex-wrap gap-1">
                                   {results.map((r: any, rIdx: number) => {
                                     const isPass = isChecklistItemPassed(r);

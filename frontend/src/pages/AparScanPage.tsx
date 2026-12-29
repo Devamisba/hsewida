@@ -26,6 +26,7 @@ import { api, SafetyFacility } from "@/services/api";
 import { PLANT_CENTER, syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { auth } from "@/lib/auth";
 import { showSystemAlert } from "@/components/SystemAlertModal";
+import { isChecklistItemPassed } from "@/utils/facilityChecklist";
 
 type ViewMode = "CHOICE" | "PENGECEKAN";
 
@@ -281,29 +282,14 @@ export default function AparScanPage() {
 
     // Ambil inspeksi terbaru di bulan tersebut
     const latestInsp = inspections[0];
+    const isAlreadyPassed = String(latestInsp.result_status || "").toLowerCase() === "pass";
     const results = Array.isArray(latestInsp.checklist_results) ? latestInsp.checklist_results : [];
 
-    const hasDamage = latestInsp.overall_condition === "DAMAGED" ||
-      results.some((r: any) =>
-        r.passed === false ||
-        [
-          "Rusak",
-          "Karat / Rusak",
-          "Putus / Hilang",
-          "Expired",
-          "Berantakan",
-          "Kurang",
-          "Terhalang",
-          "Kotor",
-          "Mati",
-          "Pudar",
-          "Buram",
-          "Goyang",
-          "Retak",
-          "Macet",
-          "Terkunci",
-        ].includes(r.jawaban)
-      );
+    const hasDamage = !isAlreadyPassed && (
+      latestInsp.overall_condition === "DAMAGED" ||
+      String(latestInsp.result_status || "").toLowerCase() === "fail" ||
+      results.some((r: any) => !isChecklistItemPassed(r))
+    );
 
     const isVerified = latestInsp.inspection_stage === "PIC_VERIFIED" || latestInsp.verification_status === "VERIFIED";
 

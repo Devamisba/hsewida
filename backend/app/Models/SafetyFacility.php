@@ -249,6 +249,11 @@ class SafetyFacility extends Model
             return [];
         }
 
+        // Inspeksi yang sudah berstatus Pass (termasuk yang dipulihkan via Refill/CAPA) bukan temuan aktif
+        if (strtolower((string) $insp->result_status) === 'pass') {
+            return [];
+        }
+
         $failed = [];
         foreach ($insp->checklist_results as $row) {
             if (!is_array($row)) {
