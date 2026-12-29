@@ -6,11 +6,15 @@ use Tests\TestCase;
 use App\Models\User;
 use App\Models\WorkPermit;
 use App\Models\SafetyFacility;
+use App\Models\FacilityConsumableCycle;
+use App\Models\FacilityInspection;
 use App\Models\Location;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class HseWorkflowTest extends TestCase
 {
+    use DatabaseTransactions;
     /**
      * Test 1: Authentication login returns token and user permissions.
      */
@@ -38,24 +42,27 @@ class HseWorkflowTest extends TestCase
     }
 
     /**
-     * Test 2: Master data endpoints return active data.
+     * Test 2: Master data endpoints & RBAC isolation on roles management.
      */
     public function test_master_data_endpoints(): void
     {
-        $user = User::where('email', 'vendor@hse.com')->first();
+        $vendor = User::where('email', 'vendor@hse.com')->first();
+        $admin = User::where('email', 'admin@hse.com')->first();
 
         // Locations
-        $locResponse = $this->actingAs($user)->getJson('/api/v1/master/locations');
+        $locResponse = $this->actingAs($vendor)->getJson('/api/v1/master/locations');
         $locResponse->assertStatus(200);
         $this->assertGreaterThan(0, count($locResponse->json('data')));
 
         // Permit Types
-        $ptResponse = $this->actingAs($user)->getJson('/api/v1/master/permit-types');
+        $ptResponse = $this->actingAs($vendor)->getJson('/api/v1/master/permit-types');
         $ptResponse->assertStatus(200);
         $this->assertGreaterThan(0, count($ptResponse->json('data')));
 
-        // Roles & Permissions
-        $rolesResponse = $this->actingAs($user)->getJson('/api/v1/master/roles');
+        // Roles & Permissions: strictly forbidden for non-admin, allowed for admin
+        $this->actingAs($vendor)->getJson('/api/v1/master/roles')->assertStatus(403);
+
+        $rolesResponse = $this->actingAs($admin)->getJson('/api/v1/master/roles');
         $rolesResponse->assertStatus(200);
         $this->assertGreaterThan(0, count($rolesResponse->json('data')));
     }
@@ -89,8 +96,18 @@ class HseWorkflowTest extends TestCase
             'ppe' => ['Safety Helmet', 'Safety Shoes', 'Face Shield'],
             'workEquipment' => ['Mesin Las', 'Tangga'],
             'pekerja' => [
-                ['nama' => 'Pekerja 1', 'jabatan' => 'Welder', 'alamat' => 'Surabaya'],
-                ['nama' => 'Pekerja 2', 'jabatan' => 'Fitter', 'alamat' => 'Sidoarjo'],
+                [
+                    'nama' => 'Pekerja 1',
+                    'jabatan' => 'Welder',
+                    'alamat' => 'Surabaya',
+                    'id_card_photo' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                ],
+                [
+                    'nama' => 'Pekerja 2',
+                    'jabatan' => 'Fitter',
+                    'alamat' => 'Sidoarjo',
+                    'id_card_photo' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                ],
             ],
             'jsa' => [
                 [
@@ -142,5 +159,111 @@ class HseWorkflowTest extends TestCase
 
         $inspectRes->assertStatus(201);
         $this->assertEquals('Pass', $inspectRes->json('data.inspection.result_status'));
+    }
+
+    /**
+     * Test 5: APAR vs P3K refill queue triggers (H-1 Tahun <= 365 days & P3K red checklist recovery).
+     */
+    public function test_apar_vs_p3k_refill_queue_rules(): void
+    {
+        $hseUser = User::where('email', 'hse@hse.com')->first();
+        $location = Location::first();
+
+        $aparH1 = SafetyFacility::create([
+            'code' => 'PHPUNIT-APAR-H1',
+            'nama_item' => 'APAR H-1 Tahun',
+            'category' => 'apar',
+            'tipe_item' => 'CONSUMABLE',
+            'qr_code_id' => 'QR-PHPUNIT-APAR-H1',
+            'location_id' => $location->id,
+            'area_zone' => 'UMUM',
+            'specifications' => [],
+            'status' => 'Good',
+            'status_aktif' => true,
+        ]);
+        FacilityConsumableCycle::create([
+            'facility_id' => $aparH1->id,
+            'expired_at' => Carbon::today()->addDays(250)->toDateString(),
+            'threshold_warning_hari' => 30,
+        ]);
+
+        $aparDamaged = SafetyFacility::create([
+            'code' => 'PHPUNIT-APAR-DMG',
+            'nama_item' => 'APAR Rusak Fisik',
+            'category' => 'apar',
+            'tipe_item' => 'CONSUMABLE',
+            'qr_code_id' => 'QR-PHPUNIT-APAR-DMG',
+            'location_id' => $location->id,
+            'area_zone' => 'UMUM',
+            'specifications' => [],
+            'status' => 'Critical',
+            'status_aktif' => true,
+        ]);
+        FacilityConsumableCycle::create([
+            'facility_id' => $aparDamaged->id,
+            'expired_at' => Carbon::today()->addDays(900)->toDateString(),
+            'threshold_warning_hari' => 30,
+        ]);
+        FacilityInspection::create([
+            'facility_id' => $aparDamaged->id,
+            'inspector_id' => $hseUser->id,
+            'inspector_name' => 'Inspektor',
+            'inspection_date' => Carbon::today()->toDateString(),
+            'tipe_checklist' => 'CONSUMABLE_CHECK',
+            'checklist_results' => [
+                ['id' => 'slg', 'code' => 'SLG', 'label' => 'Selang (Hose)', 'passed' => false, 'jawaban' => 'Retak'],
+            ],
+            'result_status' => 'Fail',
+        ]);
+
+        $p3kRed = SafetyFacility::create([
+            'code' => 'PHPUNIT-P3K-RED',
+            'nama_item' => 'Kotak P3K Test',
+            'category' => 'p3k',
+            'tipe_item' => 'CONSUMABLE',
+            'qr_code_id' => 'QR-PHPUNIT-P3K-RED',
+            'location_id' => $location->id,
+            'area_zone' => 'FACTORY 1',
+            'specifications' => ['is_refill_queue' => true],
+            'status' => 'Critical',
+            'status_aktif' => true,
+        ]);
+        FacilityConsumableCycle::create([
+            'facility_id' => $p3kRed->id,
+            'expired_at' => Carbon::today()->addDays(600)->toDateString(),
+            'threshold_warning_hari' => 30,
+        ]);
+        FacilityInspection::create([
+            'facility_id' => $p3kRed->id,
+            'inspector_id' => $hseUser->id,
+            'inspector_name' => 'Inspektor',
+            'inspection_date' => Carbon::today()->toDateString(),
+            'tipe_checklist' => 'CONSUMABLE_CHECK',
+            'checklist_results' => [
+                ['id' => 'p3k_kasa_steril', 'code' => 'KASA', 'label' => 'Kasa Steril', 'passed' => false, 'jawaban' => 'Kurang'],
+            ],
+            'result_status' => 'Fail',
+        ]);
+
+        $summary = $this->actingAs($hseUser)->getJson('/api/v1/monitoring/refill-summary')->assertStatus(200);
+        $list = collect($summary->json('data.list'));
+        $codes = $list->pluck('code')->all();
+
+        $this->assertContains('PHPUNIT-APAR-H1', $codes);
+        $this->assertNotContains('PHPUNIT-APAR-DMG', $codes);
+        $this->assertContains('PHPUNIT-P3K-RED', $codes);
+
+        $p3kItem = $list->firstWhere('code', 'PHPUNIT-P3K-RED');
+        $this->assertEquals('Kasa Steril', $p3kItem['failed_checklist_items'][0]['label']);
+
+        // Record refill on P3K and verify full recovery
+        $this->actingAs($hseUser)->postJson("/api/v1/monitoring/facilities/{$p3kRed->id}/refill", [
+            'new_expired_at' => Carbon::today()->addDays(730)->toDateString(),
+            'vendor_name' => 'Klinik Widatra',
+            'notes' => 'Restock Kasa Steril selesai',
+        ])->assertStatus(200);
+
+        $afterRefill = $this->actingAs($hseUser)->getJson('/api/v1/monitoring/refill-summary')->assertStatus(200);
+        $this->assertNotContains('PHPUNIT-P3K-RED', collect($afterRefill->json('data.list'))->pluck('code')->all());
     }
 }
