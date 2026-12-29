@@ -27,6 +27,7 @@ import { SubmitAuditReportConfirmModal } from "@/components/SubmitAuditReportCon
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
 import { hasCustomAuditFilter, normalizeAuditFilterScope } from "@/utils/auditReportFilter";
+import { extractFailedChecklistItems, isChecklistItemPassed } from "@/utils/facilityChecklist";
 
 interface InspectionDataTableProps {
   onOpenFacilityDetail?: (facility: SafetyFacility) => void;
@@ -917,7 +918,7 @@ export function InspectionDataTable({
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-[9px] font-bold text-rose-800 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
                                   <AlertTriangle size={9} />
-                                  Temuan
+                                  {row.category === "p3k" ? "Perlu Refill" : "Temuan"}
                                 </span>
                               )}
                               <span 
@@ -928,6 +929,16 @@ export function InspectionDataTable({
                                 &lt;250m
                               </span>
                             </div>
+                            {!isPass && (() => {
+                              const failed = extractFailedChecklistItems(row);
+                              if (failed.length === 0) return null;
+                              const preview = failed.slice(0, 2).map((f) => f.label).join(", ");
+                              return (
+                                <div className="text-[10px] text-rose-700 font-semibold leading-snug max-w-[180px]" title={failed.map((f) => `${f.label} (${f.jawaban})`).join(", ")}>
+                                  {preview}{failed.length > 2 ? ` (+${failed.length - 2} lagi)` : ""}
+                                </div>
+                              );
+                            })()}
                           </div>
                         ) : (
                           <span className="text-[11px] text-slate-400 italic">Belum diperiksa</span>
@@ -1106,8 +1117,9 @@ export function InspectionDataTable({
               const results = Array.isArray(row.checklist_results) ? row.checklist_results : [];
               const photos = Array.isArray(row.foto_bukti) ? row.foto_bukti : [];
               const totalParams = results.length;
-              const passedParams = results.filter((r: any) => r.passed !== false && r.jawaban !== "Rusak" && r.jawaban !== "Karat / Rusak").length;
+              const passedParams = results.filter((r: any) => isChecklistItemPassed(r)).length;
               const allPassed = totalParams > 0 && passedParams === totalParams;
+              const failedMobile = !allPassed ? extractFailedChecklistItems(row) : [];
 
               return (
                 <div 
@@ -1190,10 +1202,18 @@ export function InspectionDataTable({
                               {passedParams}/{totalParams} Normal
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 mt-0.5">
-                              <AlertTriangle size={12} className="text-rose-600" />
-                              {totalParams - passedParams} Kendala
-                            </span>
+                            <div className="space-y-0.5 mt-0.5">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700">
+                                <AlertTriangle size={12} className="text-rose-600" />
+                                {totalParams - passedParams} {row.category === "p3k" ? "Perlu Refill" : "Kendala"}
+                              </span>
+                              {failedMobile.length > 0 && (
+                                <div className="text-[10px] text-rose-700 font-medium leading-tight">
+                                  {failedMobile.slice(0, 2).map((f) => f.label).join(", ")}
+                                  {failedMobile.length > 2 ? ` (+${failedMobile.length - 2})` : ""}
+                                </div>
+                              )}
+                            </div>
                           )
                         ) : (
                           <span className="text-slate-500 font-medium">-</span>

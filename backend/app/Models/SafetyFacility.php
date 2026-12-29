@@ -207,4 +207,162 @@ class SafetyFacility extends Model
         }
         return false;
     }
+
+    /**
+     * Evaluate whether a single checklist result entry passed.
+     */
+    public static function isChecklistItemPassed(array $item): bool
+    {
+        if (array_key_exists('passed', $item) && $item['passed'] === false) {
+            return false;
+        }
+
+        $answer = strtolower(trim((string) ($item['jawaban'] ?? '')));
+        if ($answer !== '') {
+            $failKeywords = [
+                'tidak', 'rendah', 'tinggi', 'false', 'expired', 'ada expired',
+                'putus', 'rusak', 'macet', 'terhalang', 'kurang', 'habis',
+                'kosong', 'berantakan', 'kotor', 'mati', 'pudar', 'buram',
+                'goyang', 'retak', 'terkunci', 'tergembok', 'pecah', 'buntu',
+                'tersumbat', 'drop', 'kritis', 'minor', 'perhatian', 'nok',
+            ];
+            foreach ($failKeywords as $kw) {
+                if ($answer === $kw || str_contains($answer, $kw)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Extract failed checklist items from the given or latest inspection.
+     */
+    public function extractFailedChecklistItems($inspection = null): array
+    {
+        $insp = $inspection ?? ($this->relationLoaded('latestInspection') ? $this->latestInspection : null);
+        if (!$insp && $this->relationLoaded('inspections')) {
+            $insp = $this->inspections->first();
+        }
+        if (!$insp || !is_array($insp->checklist_results)) {
+            return [];
+        }
+
+        $failed = [];
+        foreach ($insp->checklist_results as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            if (!self::isChecklistItemPassed($row)) {
+                $failed[] = [
+                    'id' => $row['id'] ?? null,
+                    'code' => $row['code'] ?? null,
+                    'label' => $row['label'] ?? ($row['item'] ?? ($row['code'] ?? 'Parameter')),
+                    'jawaban' => $row['jawaban'] ?? 'Tidak Sesuai',
+                    'damage_description' => $row['damage_description'] ?? null,
+                ];
+            }
+        }
+
+        return $failed;
+    }
+
+    /**
+     * Determine whether this consumable facility should appear in the Refill Queue.
+     * - APAR: triggered ONLY by expiry horizon <= H-1 Tahun (<= 365 hari).
+     *   Physical/checklist failures go to RUSAK instead.
+     * - P3K: triggered by expiry horizon <= H-1 Tahun (<= 365 hari)
+     *   OR any failed/red checklist item / explicit refill flag.
+     */
+    public function needsRefillQueue($latestInspection = null): bool
+    {
+        if (!$this->status_aktif || !in_array($this->category, ['apar', 'p3k'], true)) {
+            return false;
+        }
+
+        $days = $this->days_until_expired;
+        $isWithinOneYear = ($days !== null && $days <= 365);
+
+        if ($this->category === 'apar') {
+            return $isWithinOneYear;
+        }
+
+        // Category: p3k
+        if ($isWithinOneYear) {
+            return true;
+        }
+
+        $specs = is_array($this->specifications) ? $this->specifications : [];
+        if (!empty($specs['is_refill_queue'])) {
+            return true;
+        }
+
+        if (strtoupper((string) $this->status) === 'REFILL_REQUESTED') {
+            return true;
+        }
+
+        $insp = $latestInspection ?? ($this->relationLoaded('latestInspection') ? $this->latestInspection : null);
+        if (!$insp && $this->relationLoaded('inspections')) {
+            $insp = $this->inspections->first();
+        }
+
+        if ($insp) {
+            if (strtoupper((string) $insp->verification_status) === 'REFILL_REQUESTED') {
+                return true;
+            }
+            if (strtolower((string) $insp->result_status) === 'fail') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Human-readable trigger reasons why this unit is in the Refill Queue.
+     */
+    public function getRefillReasons($latestInspection = null): array
+    {
+        if (!$this->needsRefillQueue($latestInspection)) {
+            return [];
+        }
+
+        $reasons = [];
+        $days = $this->days_until_expired;
+        if ($days !== null) {
+            if ($days < 0) {
+                $reasons[] = 'Kadaluarsa (lewat ' . abs($days) . ' hari)';
+            } elseif ($days <= 90) {
+                $reasons[] = "Masa Berlaku H-3 Bulan (sisa {$days} hari)";
+            } elseif ($days <= 180) {
+                $reasons[] = "Masa Berlaku H-6 Bulan (sisa {$days} hari)";
+            } elseif ($days <= 365) {
+                $reasons[] = "Masa Berlaku H-1 Tahun (sisa {$days} hari)";
+            }
+        }
+
+        if ($this->category === 'p3k') {
+            $failedItems = $this->extractFailedChecklistItems($latestInspection);
+            $insp = $latestInspection ?? ($this->relationLoaded('latestInspection') ? $this->latestInspection : null);
+            if (!$insp && $this->relationLoaded('inspections')) {
+                $insp = $this->inspections->first();
+            }
+
+            if (count($failedItems) > 0) {
+                $reasons[] = 'Checklist Merah (' . count($failedItems) . ' item kurang/bermasalah)';
+            } elseif ($insp && strtolower((string) $insp->result_status) === 'fail') {
+                $reasons[] = 'Temuan Checklist P3K';
+            } elseif (
+                strtoupper((string) $this->status) === 'REFILL_REQUESTED'
+                || strtoupper((string) ($insp?->verification_status ?? '')) === 'REFILL_REQUESTED'
+            ) {
+                $reasons[] = 'Pengajuan Refill Safety Officer';
+            } elseif (empty($reasons) && !empty($this->specifications['is_refill_queue'])) {
+                $reasons[] = 'Antrean Restock P3K';
+            }
+        }
+
+        return $reasons;
+    }
 }

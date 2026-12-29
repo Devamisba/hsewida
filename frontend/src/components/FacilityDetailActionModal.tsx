@@ -20,6 +20,7 @@ import {
   Crosshair,
   Save,
   AlertCircle,
+  AlertTriangle,
   Edit3,
   Trash2,
   ChevronDown,
@@ -35,6 +36,11 @@ import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimel
 import { cn, parseLocalDate } from "@/lib/utils";
 import { QRCodeSVG } from "./QRCodeSVG";
 import { getFacilityCoordinates } from "@/utils/facilityCoordinates";
+import {
+  extractFailedChecklistItems,
+  getLatestFacilityInspection,
+  isChecklistItemPassed,
+} from "@/utils/facilityChecklist";
 
 const MONTHS_LIST = [
   { index: 0, short: "Jan", name: "Januari" },
@@ -163,26 +169,8 @@ export function FacilityDetailActionModal({
     const latestInsp = monthInspections[0];
     const results = Array.isArray(latestInsp.checklist_results) ? latestInsp.checklist_results : [];
     const hasDamage = latestInsp.overall_condition === "DAMAGED" ||
-      results.some((r: any) =>
-        r.passed === false ||
-        [
-          "Rusak",
-          "Karat / Rusak",
-          "Putus / Hilang",
-          "Expired",
-          "Berantakan",
-          "Kurang",
-          "Terhalang",
-          "Kotor",
-          "Mati",
-          "Pudar",
-          "Buram",
-          "Goyang",
-          "Retak",
-          "Macet",
-          "Terkunci",
-        ].includes(r.jawaban)
-      );
+      String(latestInsp.result_status || "").toLowerCase() === "fail" ||
+      results.some((r: any) => !isChecklistItemPassed(r));
 
     const isVerified = latestInsp.inspection_stage === "PIC_VERIFIED" || latestInsp.verification_status === "VERIFIED";
 
@@ -367,11 +355,77 @@ export function FacilityDetailActionModal({
   const expiredDate = cycle?.expired_at;
   const daysUntilExp = facility.days_until_expired;
   const isApar = facility.category === "apar";
+  const isP3k = facility.category === "p3k";
+
+  const latestInspection =
+    (Array.isArray(inspections) && inspections.length > 0 ? inspections[0] : null) ||
+    getLatestFacilityInspection(facility);
+  const failedItems = extractFailedChecklistItems(latestInspection);
+  const isLatestFailed =
+    failedItems.length > 0 ||
+    String(latestInspection?.result_status || "").toLowerCase() === "fail";
+  const isUnitDamaged = [
+    "RUSAK",
+    "CRITICAL",
+    "PERLU_PERHATIAN",
+    "PERLU_PERBAIKAN",
+    "NEEDS ATTENTION",
+  ].includes(String(facility.status || "").toUpperCase());
+  const isWithinOneYear =
+    isConsumable && daysUntilExp !== null && daysUntilExp !== undefined && daysUntilExp <= 365;
+  const isP3kRefillNeeded =
+    isP3k && (isLatestFailed || isUnitDamaged || !!(facility as any).specifications?.is_refill_queue || isWithinOneYear);
+  const isAparOrCondDamaged = !isP3k && (isLatestFailed || isUnitDamaged);
+
+  const statusDisplay = (() => {
+    if (isAparOrCondDamaged) {
+      return {
+        label: "RUSAK",
+        dotCls: "bg-rose-600",
+        textCls: "text-rose-700",
+      };
+    }
+    if (isP3k && (isLatestFailed || isUnitDamaged || !!(facility as any).specifications?.is_refill_queue)) {
+      return {
+        label: "PERLU REFILL",
+        dotCls: "bg-amber-600",
+        textCls: "text-amber-700",
+      };
+    }
+    if (isConsumable && daysUntilExp !== null && daysUntilExp !== undefined) {
+      if (daysUntilExp < 0) {
+        return { label: "KADALUARSA", dotCls: "bg-rose-600", textCls: "text-rose-700" };
+      }
+      if (daysUntilExp <= 90) {
+        return { label: "H-3 BULAN (REFILL)", dotCls: "bg-orange-600", textCls: "text-orange-700" };
+      }
+      if (daysUntilExp <= 180) {
+        return { label: "H-6 BULAN (REFILL)", dotCls: "bg-amber-600", textCls: "text-amber-700" };
+      }
+      if (daysUntilExp <= 365) {
+        return { label: "H-1 TAHUN (REFILL)", dotCls: "bg-yellow-600", textCls: "text-yellow-700" };
+      }
+    }
+    const raw = facility.calculated_status || facility.status || "AMAN";
+    return {
+      label: raw === "Good" ? "AMAN" : raw,
+      dotCls: "bg-emerald-600",
+      textCls: "text-emerald-700",
+    };
+  })();
 
   const getMediaText = () => {
-    if (facility.specifications?.media_pemadam) {
-      const kg = facility.specifications?.kapasitas_kg ? ` (${facility.specifications.kapasitas_kg} Kg)` : "";
-      return `${facility.specifications.media_pemadam}${kg}`;
+    if (isP3k) {
+      return facility.specifications?.box_type || "Kotak P3K Standar";
+    }
+    if (facility.specifications?.media_pemadam || facility.specifications?.type) {
+      const media = facility.specifications?.media_pemadam || facility.specifications?.type;
+      const kg = facility.specifications?.kapasitas_kg
+        ? ` (${facility.specifications.kapasitas_kg} Kg)`
+        : facility.specifications?.capacity
+        ? ` (${facility.specifications.capacity})`
+        : "";
+      return `${media}${kg}`;
     }
     return isConsumable ? "Media Pemadam APAR" : "Fasilitas Mekanis";
   };
@@ -518,12 +572,104 @@ export function FacilityDetailActionModal({
             </div>
             <div>
               <span className="text-[11px] text-slate-400 block">Status K3</span>
-              <span className="inline-flex items-center gap-1 font-bold text-emerald-700 text-xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-                {facility.calculated_status || facility.status || "AMAN"}
+              <span className={cn("inline-flex items-center gap-1 font-bold text-xs", statusDisplay.textCls)}>
+                <span className={cn("w-1.5 h-1.5 rounded-full", statusDisplay.dotCls)}></span>
+                {statusDisplay.label}
               </span>
             </div>
           </div>
+
+          {/* RINGKASAN TEMUAN CHECKLIST MERAH / KEBUTUHAN REFILL TERBARU */}
+          {(failedItems.length > 0 || isP3kRefillNeeded || isWithinOneYear) && (
+            <div
+              className={cn(
+                "rounded-xl border p-3.5 space-y-2.5",
+                isAparOrCondDamaged
+                  ? "bg-rose-50/80 border-rose-200 text-rose-950"
+                  : "bg-amber-50/80 border-amber-200 text-amber-950"
+              )}
+            >
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
+                      isAparOrCondDamaged ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-700"
+                    )}
+                  >
+                    {isAparOrCondDamaged ? <AlertTriangle size={15} /> : <RefreshCw size={15} />}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-extrabold leading-tight">
+                      {isP3k && failedItems.length > 0
+                        ? `Item P3K Perlu Refill / Restock (${failedItems.length} Item)`
+                        : isAparOrCondDamaged && failedItems.length > 0
+                        ? `Temuan Kerusakan Parameter (${failedItems.length} Parameter)`
+                        : isWithinOneYear && daysUntilExp !== null && daysUntilExp < 0
+                        ? "Unit Sudah Kadaluarsa — Wajib Refill"
+                        : isWithinOneYear
+                        ? `Memasuki Masa H-1 Tahun (${daysUntilExp} Hari Lagi) — Masuk Antrean Refill`
+                        : "Unit Masuk Antrean Refill / Restock"}
+                    </h4>
+                    {latestInspection && (
+                      <p className="text-[11px] opacity-80">
+                        Inspeksi {formatDate(latestInspection.created_at || latestInspection.inspection_date)}
+                        {latestInspection.inspector_name ? ` oleh ${latestInspection.inspector_name}` : ""}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {isConsumable && canRecordRefill && onRefill && (isP3kRefillNeeded || isWithinOneYear) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onRefill(facility);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition cursor-pointer shrink-0"
+                  >
+                    <RefreshCw size={12} />
+                    <span>{isP3k ? "Catat Refill / Restock P3K" : "Catat Refill"}</span>
+                  </button>
+                )}
+              </div>
+
+              {failedItems.length > 0 && (
+                <div className="bg-white/90 border border-black/10 rounded-lg p-2.5 space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">
+                    {isP3k
+                      ? "Daftar Item Checklist Merah yang Harus Diisi Ulang:"
+                      : "Parameter Checklist Bermasalah / Rusak:"}
+                  </span>
+                  <div className="space-y-1.5">
+                    {failedItems.map((fi, idx) => (
+                      <div
+                        key={fi.id || idx}
+                        className="flex items-start justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-b-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900">{fi.label}</span>
+                          {fi.damage_description && (
+                            <p className="text-[11px] text-slate-600 mt-0.5">{fi.damage_description}</p>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-bold shrink-0">
+                          {fi.jawaban}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {latestInspection?.notes && failedItems.length > 0 && (
+                <p className="text-[11px] opacity-90 italic">
+                  Catatan: "{latestInspection.notes}"
+                </p>
+              )}
+            </div>
+          )}
 
           {/* SECTION: QR CODE & CETAK STIKER LAPANGAN */}
           <div className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-purple-50/60 border border-purple-200 rounded-xl">
@@ -1233,22 +1379,24 @@ export function FacilityDetailActionModal({
                             {results.length > 0 && (
                               <div className="pt-1">
                                 <span className="text-[10px] font-semibold text-slate-500 block mb-1">
-                                  Parameter Fisik:
+                                  Parameter Checklist ({results.length}):
                                 </span>
                                 <div className="flex flex-wrap gap-1">
                                   {results.map((r: any, rIdx: number) => {
-                                    const isPass = r.passed !== false && r.jawaban !== "Rusak" && r.jawaban !== "Karat / Rusak";
+                                    const isPass = isChecklistItemPassed(r);
+                                    const displayLabel = r.label || r.item || r.code || "Parameter";
                                     return (
                                       <span
                                         key={rIdx}
                                         className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
                                           isPass 
                                             ? "bg-slate-50 text-slate-700 border-slate-200" 
-                                            : "bg-red-50 text-red-700 border-red-200"
+                                            : "bg-red-50 text-red-700 border-red-200 font-bold"
                                         }`}
-                                        title={`${r.label || r.code || r.item}: ${r.jawaban || (isPass ? "Baik" : "Rusak")}`}
+                                        title={`${displayLabel}: ${r.jawaban || (isPass ? "Baik" : "Rusak")}${r.damage_description ? ` (${r.damage_description})` : ""}`}
                                       >
-                                        {r.code || r.label || r.item}: {r.jawaban || (isPass ? "OK" : "NOK")}
+                                        {displayLabel}: {r.jawaban || (isPass ? "OK" : "NOK")}
+                                        {!isPass && r.damage_description ? ` — ${r.damage_description}` : ""}
                                       </span>
                                     );
                                   })}

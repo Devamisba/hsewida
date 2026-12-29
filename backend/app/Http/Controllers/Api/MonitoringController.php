@@ -95,6 +95,7 @@ class MonitoringController extends Controller
 
         foreach ($facilities as $facility) {
             $facility->is_checked_this_month = isset($inspectedSet[$facility->id]);
+            $facility->needs_refill_queue = $facility->needsRefillQueue($facility->inspections->first());
         }
 
         // Optional post-filter by calculated_status
@@ -1344,10 +1345,13 @@ class MonitoringController extends Controller
 
             $facility->status = ($resultStatus === 'Pass') ? 'Good' : 'Critical';
 
-            // Khusus P3K atau Consumable yang mengalami kekurangan/kerusakan -> masukkan ke antrean refill
+            // Khusus P3K yang mengalami kekurangan/kerusakan checklist -> masukkan ke antrean refill.
+            // Untuk APAR: checklist fisik yang gagal masuk ke status RUSAK, sedangkan refill hanya terpicu H-1 Tahun.
             $specs = $facility->specifications ?? [];
-            if ($hasIssue || $currentExpiryStatus === 'KADALUARSA') {
+            if ($facility->category === 'p3k' && $hasIssue) {
                 $specs['is_refill_queue'] = true;
+            } elseif ($facility->category === 'apar' && ($facility->days_until_expired === null || $facility->days_until_expired > 365)) {
+                $specs['is_refill_queue'] = false;
             }
             $facility->specifications = $specs;
         } else {
@@ -1506,17 +1510,22 @@ class MonitoringController extends Controller
             : "Refill Media Selesai (" . now()->format('d/m/Y') . ")";
         $facility->specifications = $specs;
 
-        $facility->status = 'Good';
+        // Jika inspeksi terakhir unit P3K sempat Fail sebelum refill/restock, pulihkan ke Pass setelah refill selesai.
+        // Untuk APAR: checklist fisik merah tetap berstatus RUSAK hingga ditindaklanjuti perbaikan/CAPA.
+        $latestInsp = $facility->latestInspection;
+        $hasUnresolvedAparDamage = $facility->category === 'apar'
+            && $latestInsp
+            && strtolower((string) $latestInsp->result_status) === 'fail';
+
+        $facility->status = $hasUnresolvedAparDamage ? 'Critical' : 'Good';
         $facility->last_inspected_at = now('Asia/Jakarta')->toDateString();
         $facility->save();
 
-        // Jika inspeksi terakhir unit ini sempat Fail sebelum refill/restock, pulihkan ke Pass setelah refill selesai
-        $latestInsp = $facility->latestInspection;
-        if ($latestInsp && strtolower((string) $latestInsp->result_status) === 'fail') {
+        if ($facility->category === 'p3k' && $latestInsp && strtolower((string) $latestInsp->result_status) === 'fail') {
             $latestInsp->update([
                 'result_status' => 'Pass',
                 'verification_status' => 'VERIFIED',
-                'verification_notes' => trim(($latestInsp->verification_notes ? $latestInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock selesai.'),
+                'verification_notes' => trim(($latestInsp->verification_notes ? $latestInsp->verification_notes . ' | ' : '') . 'Dipulihkan setelah refill/restock P3K selesai.'),
             ]);
         }
 
@@ -1806,7 +1815,7 @@ class MonitoringController extends Controller
                 'latest_pic_name' => $latestInspection?->pic_name ?? ($specs['last_pic_name'] ?? null),
                 'inspection_stage' => $latestInspection?->inspection_stage ?? ($specs['inspection_stage'] ?? 'INITIAL'),
                 'inspection_status_label' => $specs['inspection_status_label'] ?? null,
-                'is_refill_queue' => $specs['is_refill_queue'] ?? ($facility->calculated_status === 'KADALUARSA'),
+                'is_refill_queue' => $facility->needsRefillQueue($latestInspection),
                 'total_inspections' => $facility->inspections_count ?? count($facility->inspections ?? []),
                 'stats' => [
                     'total_apar' => $totalApar,
@@ -2013,9 +2022,12 @@ class MonitoringController extends Controller
                 $specs['gps_accuracy'] = $request->filled('accuracy') ? "±{$request->accuracy}m" : "±3m";
             }
 
-            // Jika ada parameter yang gagal/kurang/habis pada fasilitas consumable (P3K atau APAR), tandai antrean refill
-            if (!$allPassed && in_array($category, ['apar', 'p3k'])) {
+            // Khusus P3K yang parameter checklist-nya merah/kurang -> tandai antrean refill.
+            // Untuk APAR: parameter fisik yang gagal masuk ke RUSAK (refill hanya terpicu H-1 Tahun).
+            if (!$allPassed && $category === 'p3k') {
                 $specs['is_refill_queue'] = true;
+            } elseif ($category === 'apar' && ($facility->days_until_expired === null || $facility->days_until_expired > 365)) {
+                $specs['is_refill_queue'] = false;
             }
 
             $facility->specifications = $specs;
@@ -2127,7 +2139,7 @@ class MonitoringController extends Controller
             $specs['inspection_status_label'] = "Diverifikasi oleh Safety Officer {$validated['pic_name']} (Inspektor: {$inspectorName})";
             $specs['pic_plant_geofence_valid'] = $request->boolean('pic_plant_geofence_valid', true);
 
-            if ($validated['verification_status'] === 'REFILL_REQUESTED') {
+            if ($validated['verification_status'] === 'REFILL_REQUESTED' && $facility->category === 'p3k') {
                 $specs['is_refill_queue'] = true;
             }
 
@@ -2172,12 +2184,12 @@ class MonitoringController extends Controller
     }
 
     /**
-     * Get Refill Tracker summary (27 units or any active refill queues).
+     * Get Refill Tracker summary (H-1 Tahun <= 365 hari for APAR/P3K, plus failed checklist for P3K).
      */
     public function getRefillSummary(Request $request)
     {
         $category = $request->query('category');
-        $query = SafetyFacility::with(['location', 'facilityLocation', 'consumableCycle', 'refillHistories'])
+        $query = SafetyFacility::with(['location', 'facilityLocation', 'consumableCycle', 'refillHistories', 'latestInspection'])
             ->where('status_aktif', true);
 
         if ($category && in_array($category, ['apar', 'p3k'])) {
@@ -2189,21 +2201,33 @@ class MonitoringController extends Controller
         $facilities = $query->get();
 
         $refillList = $facilities->filter(function ($item) {
-            $specs = $item->specifications ?? [];
-            return !empty($specs['is_refill_queue']) || $item->calculated_status === 'KADALUARSA';
+            return $item->needsRefillQueue($item->latestInspection);
         })->sort(function ($a, $b) {
             $aKadaluarsa = $a->calculated_status === 'KADALUARSA' ? 1 : 0;
             $bKadaluarsa = $b->calculated_status === 'KADALUARSA' ? 1 : 0;
             if ($aKadaluarsa !== $bKadaluarsa) {
                 return $bKadaluarsa <=> $aKadaluarsa;
             }
-            $aDate = $a->consumableCycle?->expired_at ? strtotime($a->consumableCycle->expired_at) : 0;
-            $bDate = $b->consumableCycle?->expired_at ? strtotime($b->consumableCycle->expired_at) : 0;
-            if ($aDate !== $bDate) {
-                return $aDate <=> $bDate;
+            $aFailP3k = ($a->category === 'p3k' && count($a->extractFailedChecklistItems($a->latestInspection)) > 0) ? 1 : 0;
+            $bFailP3k = ($b->category === 'p3k' && count($b->extractFailedChecklistItems($b->latestInspection)) > 0) ? 1 : 0;
+            if ($aFailP3k !== $bFailP3k) {
+                return $bFailP3k <=> $aFailP3k;
+            }
+            $aDays = $a->days_until_expired ?? PHP_INT_MAX;
+            $bDays = $b->days_until_expired ?? PHP_INT_MAX;
+            if ($aDays !== $bDays) {
+                return $aDays <=> $bDays;
             }
             return $b->id <=> $a->id;
-        })->values();
+        })->values()->map(function ($item) {
+            $latestInsp = $item->latestInspection;
+            $item->setAttribute('refill_reasons', $item->getRefillReasons($latestInsp));
+            $item->setAttribute('failed_checklist_items', $item->category === 'p3k' ? $item->extractFailedChecklistItems($latestInsp) : []);
+            $item->setAttribute('latest_inspection_notes', $latestInsp?->notes);
+            $item->setAttribute('latest_inspection_date', $latestInsp?->inspection_date?->format('Y-m-d'));
+            $item->setAttribute('latest_inspector_name', $latestInsp?->inspector_name);
+            return $item;
+        });
 
         // Breakdown by category + media type/capacity for APAR, or box type for P3K
         $breakdown = [];

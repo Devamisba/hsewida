@@ -1,6 +1,11 @@
 import { useState, useEffect } from "react";
 import { X, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { api } from "@/services/api";
+import {
+  extractFailedChecklistItems,
+  getDaysUntilDate,
+  getLatestFacilityInspection,
+} from "@/utils/facilityChecklist";
 
 interface RecordRefillModalProps {
   isOpen: boolean;
@@ -21,7 +26,7 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
     return d.toISOString().slice(0, 10);
   };
 
-  const [newExpiredAt, setNewExpiredAt] = useState(defaultNewExp(12));
+  const [newExpiredAt, setNewExpiredAt] = useState(defaultNewExp(24));
   const [vendorName, setVendorName] = useState("");
   const [sealNumber, setSealNumber] = useState("");
   const [notes, setNotes] = useState("");
@@ -32,18 +37,23 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
         setVendorName("Klinik PT Widatra Bhakti / Tim K3");
         setSealNumber(facility.specifications?.seal_number || "");
         setNotes("Pengisian ulang item obat & perlengkapan yang kurang/habis sesuai standar 21 item P3K.");
-        setNewExpiredAt(defaultNewExp(12));
+        setNewExpiredAt(defaultNewExp(24));
       } else {
         setVendorName("PT Servvo Fire Safety");
         setSealNumber("");
         setNotes("Penggantian isi media tabung baru dan uji tekanan.");
-        setNewExpiredAt(defaultNewExp(12));
+        setNewExpiredAt(defaultNewExp(24));
       }
       setError("");
     }
   }, [facility, isOpen, isP3k]);
 
   if (!isOpen || !facility) return null;
+
+  const failedItems = Array.isArray(facility.failed_checklist_items) && facility.failed_checklist_items.length > 0
+    ? facility.failed_checklist_items
+    : extractFailedChecklistItems(getLatestFacilityInspection(facility));
+  const selectedDaysLeft = getDaysUntilDate(newExpiredAt);
 
   const setExtensionMonths = (months: number) => {
     const d = new Date();
@@ -122,6 +132,23 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
           </div>
         )}
 
+        {isP3k && failedItems.length > 0 && (
+          <div className="mx-5 mt-3 p-3 bg-rose-50/90 border border-rose-200 rounded-xl text-xs space-y-1.5 text-rose-950">
+            <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>Item yang Harus Diisi Ulang ({failedItems.length} Item Merah):</span>
+            </div>
+            <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+              {failedItems.map((fi: any, idx: number) => (
+                <li key={fi.id || idx}>
+                  <span className="font-bold">{fi.label}</span> ({fi.jawaban})
+                  {fi.damage_description ? ` — ${fi.damage_description}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           {/* Quick Extension Buttons */}
           <div>
@@ -193,6 +220,11 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
               onChange={(e) => setNewExpiredAt(e.target.value)}
               className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-900"
             />
+            {selectedDaysLeft !== null && selectedDaysLeft >= 0 && selectedDaysLeft <= 365 && (
+              <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                Info: Masa berlaku ≤ 1 tahun ({selectedDaysLeft} hari) akan langsung masuk kategori <strong>H-1 Tahun</strong> dan tetap tampil di Antrean Refill.
+              </p>
+            )}
           </div>
 
           {/* Vendor / Petugas Pengisi */}

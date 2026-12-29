@@ -591,15 +591,13 @@ class DashboardController extends Controller
                     && $cycle->expired_at
                     && Carbon::parse($cycle->expired_at)->startOfDay()->lt($jakartaToday);
 
-                $isRefill = !empty($specs['is_refill_queue'])
-                    || strtoupper((string) $fac->status) === 'REFILL_REQUESTED'
-                    || strtoupper((string) ($latestInsp?->verification_status ?? '')) === 'REFILL_REQUESTED'
-                    || (in_array($fac->category, ['apar', 'p3k'], true) && $isExpired);
+                $isRefill = $fac->needsRefillQueue($latestInsp);
 
                 $facStatusUpper = strtoupper((string) $fac->status);
                 $isUnitDamaged = in_array($facStatusUpper, ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'NEEDS ATTENTION'], true);
                 $isLatestInspFail = $latestInsp && strtolower((string) $latestInsp->result_status) === 'fail';
-                $isFinding = $isUnitDamaged || $isLatestInspFail;
+                // Untuk P3K, checklist merah masuk ke antrean Refill (bukan Temuan Rusak)
+                $isFinding = ($fac->category !== 'p3k') && ($isUnitDamaged || $isLatestInspFail);
 
                 if ($isExpired) {
                     $expiredCount++;
@@ -617,27 +615,33 @@ class DashboardController extends Controller
                         $issueLabels[] = 'Kadaluarsa';
                     }
                     if ($isRefill) {
-                        $issueLabels[] = 'Antrean Isi Ulang';
+                        $daysRem = $fac->days_until_expired;
+                        if ($daysRem !== null && $daysRem >= 0 && $daysRem <= 365) {
+                            $issueLabels[] = "Isi Ulang (H-1 Thn • {$daysRem} hr)";
+                        } else {
+                            $issueLabels[] = 'Antrean Isi Ulang';
+                        }
                     }
-                    if ($isUnitDamaged) {
-                        $issueLabels[] = 'Unit Rusak';
-                    } elseif ($isLatestInspFail) {
-                        $issueLabels[] = 'Temuan Inspeksi';
+                    if ($isFinding) {
+                        if ($isUnitDamaged) {
+                            $issueLabels[] = 'Unit Rusak';
+                        } elseif ($isLatestInspFail) {
+                            $issueLabels[] = 'Temuan Inspeksi';
+                        }
                     }
 
                     $noteParts = [];
                     if ($isExpired && $cycle?->expired_at) {
                         $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at)->format('d/m/Y');
                     }
-                    if ($isLatestInspFail && !empty($latestInsp->notes)) {
-                        $noteParts[] = trim((string) $latestInsp->notes);
-                    } elseif ($isLatestInspFail && is_array($latestInsp->checklist_results)) {
-                        $failedChecks = array_values(array_filter(array_map(
-                            fn ($c) => empty($c['passed']) ? ($c['label'] ?? $c['parameter'] ?? null) : null,
-                            $latestInsp->checklist_results
-                        )));
-                        if (!empty($failedChecks)) {
-                            $noteParts[] = 'Gagal cek: ' . implode(', ', array_slice($failedChecks, 0, 3));
+                    if (($isFinding || $fac->category === 'p3k') && $isLatestInspFail) {
+                        $failedItems = $fac->extractFailedChecklistItems($latestInsp);
+                        if (!empty($failedItems)) {
+                            $failedNames = array_map(fn ($c) => $c['label'] . (!empty($c['jawaban']) ? " ({$c['jawaban']})" : ''), $failedItems);
+                            $prefix = $fac->category === 'p3k' ? 'Perlu refill: ' : 'Gagal cek: ';
+                            $noteParts[] = $prefix . implode(', ', array_slice($failedNames, 0, 4));
+                        } elseif (!empty($latestInsp->notes)) {
+                            $noteParts[] = trim((string) $latestInsp->notes);
                         }
                     }
 

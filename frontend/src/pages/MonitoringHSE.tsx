@@ -65,7 +65,22 @@ const DAMAGED_FACILITY_STATUSES = [
   "NEEDS ATTENTION",
 ];
 
+function hasP3kRefillIssue(f: SafetyFacility): boolean {
+  if (f.category !== "p3k") return false;
+  const st = String(f.status || "").toUpperCase();
+  const cst = String(f.calculated_status || "").toUpperCase();
+  const latestInsp = Array.isArray(f.inspections) && f.inspections.length > 0 ? f.inspections[0] : null;
+  return (
+    DAMAGED_FACILITY_STATUSES.includes(st) ||
+    DAMAGED_FACILITY_STATUSES.includes(cst) ||
+    Boolean(f.specifications?.is_refill_queue) ||
+    String(latestInsp?.result_status || "").toLowerCase() === "fail"
+  );
+}
+
 function hasFacilityActiveFinding(f: SafetyFacility): boolean {
+  // Khusus P3K: checklist merah masuk ke status PERLU REFILL, bukan RUSAK
+  if (f.category === "p3k") return false;
   const st = String(f.status || "").toUpperCase();
   const cst = String(f.calculated_status || "").toUpperCase();
   const condSt = String((f.condition_schedule as any)?.status_kondisi_terakhir || "").toUpperCase();
@@ -1722,6 +1737,8 @@ function FacilityDataTable({
                         status={
                           hasFacilityActiveFinding(facility)
                             ? "RUSAK"
+                            : hasP3kRefillIssue(facility)
+                            ? "PERLU_REFILL"
                             : (facility.expiry_tier || facility.calculated_status || facility.status)
                         }
                       />
@@ -1897,6 +1914,8 @@ function FacilityDataTable({
                       status={
                         hasFacilityActiveFinding(facility)
                           ? "RUSAK"
+                          : hasP3kRefillIssue(facility)
+                          ? "PERLU_REFILL"
                           : (facility.expiry_tier || facility.calculated_status || facility.status)
                       }
                     />
@@ -2280,6 +2299,14 @@ export function MonitoringStatusBadge({ status }: { status: string }) {
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
         KONDISI BAIK
+      </span>
+    );
+  }
+  if (s === "PERLU_REFILL" || s === "REFILL_REQUESTED") {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+        PERLU REFILL
       </span>
     );
   }

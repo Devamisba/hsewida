@@ -805,11 +805,22 @@ export interface SafetyFacility {
   expiry_tier?: string;
   is_overdue?: boolean;
   is_checked_this_month?: boolean;
+  needs_refill_queue?: boolean;
+  refill_reasons?: string[];
+  failed_checklist_items?: {
+    id?: string | null;
+    code?: string | null;
+    label: string;
+    jawaban: string;
+    damage_description?: string | null;
+  }[];
+  latest_inspection_notes?: string | null;
   last_inspected_at?: string;
   consumable_cycle?: ConsumableCycle;
   condition_schedule?: ConditionSchedule;
   refill_histories?: any[];
   inspections?: any[];
+  latest_inspection?: any;
 }
 
 export interface FacilityAuditReport {

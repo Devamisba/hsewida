@@ -6,7 +6,8 @@ import {
   CheckCircle2, 
   Printer, 
   Search,
-  Filter
+  Filter,
+  AlertTriangle
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
@@ -93,7 +94,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                 </span>
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                Monitoring tabung APAR & kotak P3K kadaluarsa atau butuh restock isi ulang
+                Monitoring APAR &amp; P3K dengan masa berlaku ≤ H-1 Tahun (365 hari), kadaluarsa, atau item P3K bermasalah
               </p>
             </div>
           </div>
@@ -188,7 +189,7 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                     <tr>
                       <th className="px-4 py-3 font-extrabold text-slate-700">Kode & Tag</th>
                       <th className="px-4 py-3 font-extrabold text-slate-700">Zona & Lokasi</th>
-                      <th className="px-4 py-3 font-extrabold text-slate-700">Spesifikasi Media</th>
+                      <th className="px-4 py-3 font-extrabold text-slate-700">Spesifikasi &amp; Detail Refill</th>
                       <th className="px-4 py-3 font-extrabold text-slate-700">Batas Kadaluarsa</th>
                       <th className="px-4 py-3 font-extrabold text-slate-700 text-right print:hidden">Aksi</th>
                     </tr>
@@ -201,15 +202,25 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                         </td>
                       </tr>
                     ) : (
-                      filteredList.map((item) => {
+                      filteredList.map((item: any) => {
                         const locName = getFacilityDetailLocation(item);
                         const specs = item.specifications || {};
                         const expDate = item.consumable_cycle?.expired_at || "-";
                         const isP3k = item.category === "p3k";
                         const unitLabel = isP3k ? "P3K" : "APAR";
+                        const days = item.days_until_expired;
+                        const failedItems: any[] = Array.isArray(item.failed_checklist_items) ? item.failed_checklist_items : [];
+                        const reasons: string[] = Array.isArray(item.refill_reasons) ? item.refill_reasons : [];
+
+                        const expBadgeCls =
+                          days !== null && days !== undefined && days < 0
+                            ? "text-rose-700 bg-rose-50 border-rose-200"
+                            : days !== null && days !== undefined && days <= 365
+                            ? "text-amber-800 bg-amber-50 border-amber-200"
+                            : "text-slate-700 bg-slate-50 border-slate-200";
 
                         return (
-                          <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                          <tr key={item.id} className="hover:bg-slate-50/80 transition align-top">
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-extrabold text-slate-900 text-xs">{item.code}</span>
@@ -225,22 +236,57 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                               <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold uppercase mb-0.5">
                                 {item.area_zone || "ZONA"}
                               </span>
-                              <div className="text-slate-800 font-medium truncate max-w-[220px]">
+                              <div className="text-slate-800 font-medium truncate max-w-[200px]">
                                 {locName || "-"}
                               </div>
                             </td>
                             <td className="px-4 py-3">
                               <span className="font-semibold text-slate-800 block">
-                                {item.category === 'p3k' ? (specs.box_type || "Kotak P3K Standar") : (specs.type || "Dry Chemical Powder")}
+                                {isP3k ? (specs.box_type || "Kotak P3K Standar") : (specs.type || "Dry Chemical Powder")}
                               </span>
-                              <span className="text-slate-500 text-[11px]">
-                                {item.category === 'p3k' ? `Kategori: ${item.nama_item || 'Kotak P3K'}` : `Kapasitas: ${specs.capacity || "3 Kg"}`}
+                              <span className="text-slate-500 text-[11px] block">
+                                {isP3k ? `Unit: ${item.nama_item || "Kotak P3K"}` : `Kapasitas: ${specs.capacity || "3 Kg"}`}
                               </span>
+
+                              {reasons.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {reasons.map((r, rIdx) => (
+                                    <span
+                                      key={rIdx}
+                                      className="inline-block px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold"
+                                    >
+                                      {r}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {failedItems.length > 0 && (
+                                <div className="mt-1.5 p-2 rounded-lg bg-rose-50/80 border border-rose-200 space-y-0.5">
+                                  <span className="text-[10px] font-extrabold text-rose-800 flex items-center gap-1">
+                                    <AlertTriangle size={10} className="shrink-0" />
+                                    Item Perlu Refill:
+                                  </span>
+                                  <ul className="text-[10px] text-rose-900 space-y-0.5 list-disc list-inside">
+                                    {failedItems.map((fi, idx) => (
+                                      <li key={fi.id || idx}>
+                                        <span className="font-bold">{fi.label}</span> ({fi.jawaban})
+                                        {fi.damage_description ? `: ${fi.damage_description}` : ""}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3">
-                              <span className="inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 text-[11px]">
+                              <span className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded border text-[11px] ${expBadgeCls}`}>
                                 <Clock size={12} /> {expDate}
                               </span>
+                              {days !== null && days !== undefined && (
+                                <span className="block text-[10px] text-slate-500 mt-0.5 font-medium">
+                                  {days < 0 ? `Lewat ${Math.abs(days)} hari` : `${days} hari lagi`}
+                                </span>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-right print:hidden">
                               {onSelectFacilityForRefill && auth.hasAnyPermission(["monitoring.capa.create", "monitoring.capa.manage"]) && (

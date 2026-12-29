@@ -115,11 +115,14 @@ class RealAparWidatraSeeder extends Seeder
             $capacityStr = $item['capacity'] ? ($item['capacity'] . ' Kg') : '3 Kg';
             $namaItem = "APAR " . $code . " - " . $item['location'];
 
-            // Check if this item is in the refill list (Februari 2026)
-            $isNeedsRefill = isset($refillCodes[$code]);
             // Expiry date
             $expiredDateStr = $item['parsed_exp'] ?: '2028-04-06';
             $expiredDate = Carbon::parse($expiredDateStr);
+
+            // Trigger refill APAR hanya jika masa kadaluarsa sudah masuk H-1 Tahun (<= 365 hari)
+            $daysRemaining = $today->diffInDays($expiredDate, false);
+            $isNeedsRefill = $daysRemaining <= 365;
+            $wasInHistoricalRefillList = isset($refillCodes[$code]);
 
             $statusExp = 'AMAN';
             if ($today->gt($expiredDate)) {
@@ -146,7 +149,7 @@ class RealAparWidatraSeeder extends Seeder
                         'detail_location' => $item['location'],
                         'area_zone' => $areaKey,
                         'no_urut' => $item['no'],
-                        'is_refill_queue' => $isNeedsRefill
+                        'is_refill_queue' => false
                     ],
                     'status' => ($statusExp === 'KADALUARSA' ? 'Needs Attention' : 'Good'),
                     'status_aktif' => true,
@@ -160,12 +163,12 @@ class RealAparWidatraSeeder extends Seeder
                 [
                     'expired_at' => $expiredDateStr,
                     'threshold_warning_hari' => 30,
-                    'last_refilled_at' => ($isNeedsRefill ? '2021-02-01' : null)
+                    'last_refilled_at' => ($wasInHistoricalRefillList ? '2021-02-01' : null)
                 ]
             );
 
-            // If in refill list, record history
-            if ($isNeedsRefill) {
+            // If in historical refill list, record history
+            if ($wasInHistoricalRefillList) {
                 FacilityRefillHistory::firstOrCreate(
                     [
                         'facility_id' => $facility->id,
