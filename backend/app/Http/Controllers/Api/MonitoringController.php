@@ -1631,6 +1631,37 @@ class MonitoringController extends Controller
     }
 
     /**
+     * Create a CAPA item linked to an inspection.
+     */
+    public function storeCapa(Request $request)
+    {
+        $validated = $request->validate([
+            'inspection_id' => 'required|integer|exists:facility_inspections,id',
+            'finding_description' => 'required|string|max:1000',
+            'severity' => 'nullable|string|max:50',
+            'action_plan' => 'nullable|string|max:1000',
+            'pic_name' => 'nullable|string|max:150',
+            'due_date' => 'nullable|date',
+        ]);
+
+        $capa = InspectionCapa::create([
+            'inspection_id' => $validated['inspection_id'],
+            'finding_description' => $validated['finding_description'],
+            'severity' => $validated['severity'] ?? 'Mayor',
+            'action_plan' => $validated['action_plan'] ?? 'Perbaikan / pergantian fasilitas segera',
+            'pic_name' => $validated['pic_name'] ?? 'Tim HSE',
+            'due_date' => $validated['due_date'] ?? now()->addDays(7)->toDateString(),
+            'status' => 'Open',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tiket CAPA berhasil dibuat.',
+            'data' => $capa->load('inspection.facility'),
+        ], 201);
+    }
+
+    /**
      * Close a CAPA item with proof photo.
      */
     public function closeCapa(Request $request, $id)

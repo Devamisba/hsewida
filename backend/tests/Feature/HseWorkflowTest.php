@@ -6,8 +6,10 @@ use Tests\TestCase;
 use App\Models\User;
 use App\Models\WorkPermit;
 use App\Models\SafetyFacility;
+use App\Models\SafetyOfficer;
 use App\Models\FacilityConsumableCycle;
 use App\Models\FacilityInspection;
+use App\Models\InspectionCapa;
 use App\Models\Location;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -68,13 +70,20 @@ class HseWorkflowTest extends TestCase
     }
 
     /**
-     * Test 3: Submitting Work Permit with H-3 validation and auto-numbering.
+     * Test 3: Full 4-Level Work Permit Approval, RBAC Isolation, Public QR Verify, Close, Reject & Extend.
      */
     public function test_submit_work_permit_and_approval_flow(): void
     {
         $vendorUser = User::where('email', 'vendor@hse.com')->first();
         $picUser = User::where('email', 'pic@hse.com')->first();
         $hseUser = User::where('email', 'hse@hse.com')->first();
+        $gaDeptUser = User::where('email', 'ga_dept@hse.com')->first();
+        $gaDivUser = User::where('email', 'ga_div@hse.com')->first();
+        $inspektor = User::where('email', 'inspektor@hse.com')->first();
+        $hseHead = User::where('email', 'hse_head@hse.com')->first();
+        $safetyOfficer = SafetyOfficer::where('is_active', true)->first();
+
+        $this->assertNotNull($safetyOfficer);
 
         // 1. Submit Permit
         $permitPayload = [
@@ -126,18 +135,91 @@ class HseWorkflowTest extends TestCase
         $this->assertNotEmpty($submitRes->json('data.permit_number'));
         $this->assertEquals('Menunggu PIC Widatra', $submitRes->json('data.status'));
 
-        // 2. PIC Widatra Approves
+        // Unauthorized roles cannot approve Stage 1
+        $this->actingAs($inspektor)->postJson("/api/v1/permits/{$permitId}/approve")->assertStatus(403);
+        $this->actingAs($hseHead)->postJson("/api/v1/permits/{$permitId}/approve")->assertStatus(403);
+        $this->actingAs($hseUser)->postJson("/api/v1/permits/{$permitId}/approve")->assertStatus(403);
+
+        // 2. Level 1: PIC Widatra Approves -> Menunggu HSE
         $approvePicRes = $this->actingAs($picUser)->postJson("/api/v1/permits/{$permitId}/approve", [
             'note' => 'Disetujui oleh PIC Widatra untuk verifikasi HSE.',
         ]);
         $approvePicRes->assertStatus(200);
         $this->assertEquals('Menunggu HSE', $approvePicRes->json('data.status'));
 
-        // 3. HSE Checks Review Queue
+        // 3. Level 2: HSE Review Queue & Approval (requires safety_officer_id; hse_section_head blocked)
         $hseQueueRes = $this->actingAs($hseUser)->getJson('/api/v1/permits/review-queue');
         $hseQueueRes->assertStatus(200);
-        $found = collect($hseQueueRes->json('data'))->firstWhere('id', $permitId);
-        $this->assertNotNull($found);
+        $this->assertNotNull(collect($hseQueueRes->json('data'))->firstWhere('id', $permitId));
+
+        $this->actingAs($hseHead)->postJson("/api/v1/permits/{$permitId}/approve", [
+            'safety_officer_id' => $safetyOfficer->id,
+        ])->assertStatus(403);
+        $this->actingAs($hseUser)->postJson("/api/v1/permits/{$permitId}/approve")->assertStatus(422);
+
+        $approveHseRes = $this->actingAs($hseUser)->postJson("/api/v1/permits/{$permitId}/approve", [
+            'safety_officer_id' => $safetyOfficer->id,
+        ]);
+        $approveHseRes->assertStatus(200);
+        $this->assertEquals('Menunggu Dept Head HRD&GA', $approveHseRes->json('data.status'));
+
+        // 4. Level 3: GA Dept Head Approves -> Menunggu Head Division HRD&GA
+        $this->actingAs($gaDivUser)->postJson("/api/v1/permits/{$permitId}/approve")->assertStatus(403);
+        $approveGaDept = $this->actingAs($gaDeptUser)->postJson("/api/v1/permits/{$permitId}/approve");
+        $approveGaDept->assertStatus(200);
+        $this->assertEquals('Menunggu Head Division HRD&GA', $approveGaDept->json('data.status'));
+
+        // 5. Level 4: GA Div Head Approves -> Disetujui + QR Token active
+        $approveGaDiv = $this->actingAs($gaDivUser)->postJson("/api/v1/permits/{$permitId}/approve");
+        $approveGaDiv->assertStatus(200);
+        $this->assertEquals('Disetujui', $approveGaDiv->json('data.status'));
+        $qrToken = $approveGaDiv->json('data.qr_code_token');
+        $this->assertNotEmpty($qrToken);
+
+        // Public QR Verification endpoint
+        $this->getJson("/api/v1/permits/verify/{$qrToken}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'Disetujui');
+
+        // 6. Close Permit
+        $this->actingAs($hseUser)->postJson("/api/v1/permits/{$permitId}/close", [
+            'note' => 'Pekerjaan selesai dan housekeeping aman.',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.status', 'Selesai');
+
+        // 7. Reject Flow
+        $rejectPermitRes = $this->actingAs($vendorUser)->postJson('/api/v1/permits', $permitPayload)->assertStatus(201);
+        $rejectPermitId = $rejectPermitRes->json('data.id');
+        $this->actingAs($picUser)->postJson("/api/v1/permits/{$rejectPermitId}/reject", [
+            'reject_reason' => 'JSA belum mencantumkan pengendalian percikan api.',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.status', 'Ditolak');
+
+        // 8. Extend Flow (approved permit within extension window)
+        $extParent = WorkPermit::find($permitId);
+        $extParent->update([
+            'status' => 'Disetujui',
+            'start_date' => Carbon::today()->subDays(2)->toDateString(),
+            'end_date' => Carbon::today()->addDays(1)->toDateString(),
+            'project_end_date' => Carbon::today()->addDays(10)->toDateString(),
+        ]);
+
+        $eligibleRes = $this->actingAs($vendorUser)->getJson('/api/v1/permits/eligible-extensions')->assertStatus(200);
+        $this->assertNotNull(collect($eligibleRes->json('data'))->firstWhere('id', $permitId));
+
+        $this->actingAs($vendorUser)->postJson("/api/v1/permits/{$permitId}/extend")
+            ->assertStatus(200)
+            ->assertJsonPath('data.next_phase', 1);
+
+        $extendPayload = $permitPayload;
+        $extendPayload['requestType'] = 'Perpanjangan';
+        $extendPayload['parentPermitId'] = $permitId;
+        $extendPayload['mulaiKerja'] = Carbon::today()->addDays(2)->toDateString();
+        $extendPayload['selesaiKerja'] = Carbon::today()->addDays(5)->toDateString();
+        $this->actingAs($vendorUser)->postJson('/api/v1/permits', $extendPayload)
+            ->assertStatus(201)
+            ->assertJsonPath('data.status', 'Menunggu PIC Widatra')
+            ->assertJsonPath('data.extension_phase', 1);
     }
 
     /**
@@ -265,5 +347,139 @@ class HseWorkflowTest extends TestCase
 
         $afterRefill = $this->actingAs($hseUser)->getJson('/api/v1/monitoring/refill-summary')->assertStatus(200);
         $this->assertNotContains('PHPUNIT-P3K-RED', collect($afterRefill->json('data.list'))->pluck('code')->all());
+    }
+
+    /**
+     * Test 6: Field QR Inspection, Safety Officer Verification RBAC, CAPA Creation/Closure & 3-Stage Audit Report Approval.
+     */
+    public function test_monitoring_capa_and_audit_report_approval_flows(): void
+    {
+        $inspektor = User::where('email', 'inspektor@hse.com')->first();
+        $picK3 = User::where('email', 'pick3@hse.com')->first();
+        $safetyOfficer = User::where('email', 'hse@hse.com')->first();
+        $hseHead = User::where('email', 'hse_head@hse.com')->first();
+        $location = Location::first();
+
+        $apar = SafetyFacility::create([
+            'code' => 'PHPUNIT-APAR-QR',
+            'nama_item' => 'APAR Scan Test',
+            'category' => 'apar',
+            'tipe_item' => 'CONSUMABLE',
+            'qr_code_id' => 'QR-PHPUNIT-APAR-QR',
+            'location_id' => $location->id,
+            'area_zone' => 'UMUM',
+            'specifications' => [],
+            'status' => 'Good',
+            'status_aktif' => true,
+        ]);
+        FacilityConsumableCycle::create([
+            'facility_id' => $apar->id,
+            'expired_at' => Carbon::today()->addDays(800)->toDateString(),
+            'threshold_warning_hari' => 30,
+        ]);
+
+        // 1. Petugas field inspection with failed parameter -> status Critical, NOT in Refill Queue
+        $petugasRes = $this->actingAs($inspektor)->postJson("/api/v1/monitoring/scan/{$apar->code}/petugas", [
+            'inspector_name' => 'Inspektor Lapangan Test',
+            'notes' => 'Selang tabung retak saat cek lapangan.',
+            'tbg' => true,
+            'slg' => false,
+            'nozz' => true,
+            'sgl' => true,
+            'lev' => true,
+        ]);
+        $petugasRes->assertStatus(200);
+        $inspId = $petugasRes->json('data.inspection.id');
+        $apar->refresh();
+        $this->assertEquals('Critical', $apar->status);
+        $this->assertFalse($apar->needsRefillQueue($apar->latestInspection));
+
+        // 2. Inspection Verification RBAC: Inspektor & HSE Section Head must be forbidden (403); PIC K3 / Safety Officer succeeds (200)
+        $this->actingAs($inspektor)->postJson("/api/v1/monitoring/scan/{$apar->code}/pic", [
+            'pic_name' => 'Test',
+            'verification_status' => 'VERIFIED',
+        ])->assertStatus(403);
+        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/scan/{$apar->code}/pic", [
+            'pic_name' => 'Test',
+            'verification_status' => 'VERIFIED',
+        ])->assertStatus(403);
+        $this->actingAs($picK3)->postJson("/api/v1/monitoring/scan/{$apar->code}/pic", [
+            'pic_name' => $picK3->name,
+            'verification_status' => 'REVISE',
+            'verification_notes' => 'Segera ganti selang baru.',
+        ])->assertStatus(200);
+
+        // 3. CAPA Create & Close restores facility to Good / Pass
+        $capaRes = $this->actingAs($safetyOfficer)->postJson('/api/v1/monitoring/capa', [
+            'inspection_id' => $inspId,
+            'finding_description' => 'Ganti selang APAR retak',
+            'severity' => 'Kritis',
+        ])->assertStatus(201);
+        $capaId = $capaRes->json('data.id');
+
+        $this->actingAs($safetyOfficer)->putJson("/api/v1/monitoring/capa/{$capaId}/close", [
+            'note' => 'Selang baru sudah dipasang.',
+        ])->assertStatus(200);
+        $this->assertEquals('Good', $apar->fresh()->status);
+
+        // 4. Audit Report 3-Stage Approval Flow (Inspektor -> Safety Officer -> HSE Section Head)
+        $month = Carbon::now()->format('Y-m');
+
+        // Inspektor without notes rejected (422); HSE Section Head submit blocked (403)
+        $this->actingAs($inspektor)->postJson('/api/v1/monitoring/audit-reports/submit', [
+            'report_month' => $month,
+            'category' => 'apar',
+            'area_zone' => 'UMUM',
+            'notes' => '',
+        ])->assertStatus(422);
+        $this->actingAs($hseHead)->postJson('/api/v1/monitoring/audit-reports/submit', [
+            'report_month' => $month,
+            'category' => 'apar',
+            'area_zone' => 'UMUM',
+            'notes' => 'Test',
+        ])->assertStatus(403);
+
+        $reportRes = $this->actingAs($inspektor)->postJson('/api/v1/monitoring/audit-reports/submit', [
+            'report_month' => $month,
+            'category' => 'apar',
+            'area_zone' => 'UMUM',
+            'notes' => 'Laporan audit bulanan zona umum siap direview.',
+        ])->assertStatus(201);
+        $reportId = $reportRes->json('data.id');
+        $this->assertEquals('PENDING_SAFETY_OFFICER', $reportRes->json('data.status'));
+
+        // Stage 1: HSE Section Head & PIC K3 cannot approve Safety Officer stage (403); Safety Officer approves (200)
+        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
+            ->assertStatus(403);
+        $this->actingAs($picK3)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
+            ->assertStatus(403);
+
+        $stage1Res = $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => 'Sesuai hasil cek lapangan.',
+        ])->assertStatus(200);
+        $this->assertEquals('PENDING_HSE_HEAD', $stage1Res->json('data.status'));
+
+        // Stage 2: Safety Officer cannot approve final stage (403); HSE Section Head approves (APPROVED)
+        $this->actingAs($safetyOfficer)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve")
+            ->assertStatus(403);
+        $stage2Res = $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$reportId}/approve", [
+            'notes' => 'Disetujui final.',
+        ])->assertStatus(200);
+        $this->assertEquals('APPROVED', $stage2Res->json('data.status'));
+
+        // 5. Safety Officer Direct Submit skips Stage 1 -> PENDING_HSE_HEAD, then Reject Flow
+        $soSubmitRes = $this->actingAs($safetyOfficer)->postJson('/api/v1/monitoring/audit-reports/submit', [
+            'report_month' => $month,
+            'category' => 'hydrant',
+            'area_zone' => 'ALL',
+            'notes' => 'Pengajuan langsung Safety Officer.',
+        ])->assertStatus(201);
+        $soReportId = $soSubmitRes->json('data.id');
+        $this->assertEquals('PENDING_HSE_HEAD', $soSubmitRes->json('data.status'));
+
+        $this->actingAs($hseHead)->postJson("/api/v1/monitoring/audit-reports/{$soReportId}/reject", [
+            'reject_reason' => 'Foto dokumentasi hydrant kurang lengkap.',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.status', 'REJECTED');
     }
 }
