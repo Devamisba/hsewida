@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { 
   Search, 
   CheckCircle2, 
@@ -15,7 +15,6 @@ import {
   ClipboardList, 
   Check,
   Layers,
-  ArrowUpDown,
   QrCode,
   FileText,
   Navigation
@@ -75,16 +74,17 @@ export function InspectionDataTable({
   });
   const [zoneOptions, setZoneOptions] = useState<string[]>(DEFAULT_AREA_ZONES);
 
+  const [searchParams] = useSearchParams();
   // Filters
   const defaultMonth = getCurrentLocalMonth();
   const [facilityCategory, setFacilityCategory] = useState<string>("all");
-  const [checkStatusFilter, setCheckStatusFilter] = useState<string>("ALL");
+  const [checkStatusFilter, setCheckStatusFilter] = useState<string>(() => searchParams.get("check_status") || "ALL");
   const [selectedMonth, setSelectedMonth] = useState<string>(defaultMonth);
-  const [sortBy, setSortBy] = useState<string>(defaultSortBy);
+  const sortBy = defaultSortBy;
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [selectedZone, setSelectedZone] = useState("ALL");
-  const [resultFilter, setResultFilter] = useState("ALL");
+  const [resultFilter, setResultFilter] = useState(() => searchParams.get("result_status") || "ALL");
   const [dateRangeFilter, setDateRangeFilter] = useState("all");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [pendingReportCount, setPendingReportCount] = useState(0);
@@ -92,6 +92,19 @@ export function InspectionDataTable({
   const [directDownloadingPdf, setDirectDownloadingPdf] = useState(false);
   const fetchSeqRef = useRef(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const paramResult = searchParams.get("result_status");
+    const paramCheck = searchParams.get("check_status");
+    if (paramResult && ["ALL", "Pass", "Fail"].includes(paramResult)) {
+      setResultFilter(paramResult);
+      setCurrentPage(1);
+    }
+    if (paramCheck && ["ALL", "CHECKED", "UNCHECKED", "PENDING", "VERIFIED"].includes(paramCheck)) {
+      setCheckStatusFilter(paramCheck);
+      setCurrentPage(1);
+    }
+  }, [searchParams]);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -236,7 +249,6 @@ export function InspectionDataTable({
     setSelectedMonth(currentMonth);
     setSearchTerm("");
     setDebouncedSearchTerm("");
-    setSortBy(defaultSortBy);
     setCurrentPage(1);
   };
 
@@ -247,8 +259,7 @@ export function InspectionDataTable({
     resultFilter !== "ALL" || 
     dateRangeFilter !== "all" || 
     selectedMonth !== defaultMonth ||
-    searchTerm.trim() !== "" ||
-    sortBy !== defaultSortBy;
+    searchTerm.trim() !== "";
 
   // Open Quick Verify Modal
   const handleOpenQuickVerify = (item: any) => {
@@ -390,12 +401,24 @@ export function InspectionDataTable({
     <div className="space-y-4 font-sans text-slate-800">
       
       {/* ======================================================== */}
-      {/* 1. KPI SUMMARY CARDS                                     */}
+      {/* 1. KPI SUMMARY CARDS (Clickable Filters)                 */}
       {/* ======================================================== */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         
         {/* Card 1: Total Fasilitas Terdaftar */}
-        <div className="p-3.5 bg-white border border-slate-200 rounded-xl shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setCheckStatusFilter("ALL");
+            setResultFilter("ALL");
+            setCurrentPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl shadow-xs transition cursor-pointer ${
+            checkStatusFilter === "ALL" && resultFilter === "ALL"
+              ? "border border-slate-400 ring-1 ring-slate-200"
+              : "border border-slate-200 hover:border-slate-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total Fasilitas</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
@@ -406,11 +429,23 @@ export function InspectionDataTable({
             <span className="text-2xl font-black text-slate-900">{summary.total_facilities || summary.total || 0}</span>
             <span className="text-xs text-slate-400">Unit</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Total armada fasilitas terdaftar</p>
-        </div>
+          <p className="text-[11px] text-slate-500 mt-1">Klik untuk tampilkan semua</p>
+        </button>
 
         {/* Card 2: Sudah Dicek Bulan Ini */}
-        <div className="p-3.5 bg-white border border-emerald-200 rounded-xl shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setCheckStatusFilter((prev) => (prev === "CHECKED" ? "ALL" : "CHECKED"));
+            setResultFilter("ALL");
+            setCurrentPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl shadow-xs transition cursor-pointer ${
+            checkStatusFilter === "CHECKED"
+              ? "border-2 border-emerald-500 ring-2 ring-emerald-100"
+              : "border border-emerald-200 hover:border-emerald-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-emerald-800">Sudah Dicek Bulan Ini</span>
             <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -424,10 +459,24 @@ export function InspectionDataTable({
           <p className="text-[11px] text-emerald-600 mt-1">
             {summary.verified || 0} Terverifikasi, {summary.pending_verification || 0} Menunggu Safety Officer
           </p>
-        </div>
+        </button>
 
         {/* Card 3: Belum Dicek Bulan Ini */}
-        <div className={`p-3.5 bg-white rounded-xl shadow-xs border ${summary.unchecked > 0 ? "border-amber-300 ring-1 ring-amber-200" : "border-slate-200"}`}>
+        <button
+          type="button"
+          onClick={() => {
+            setCheckStatusFilter((prev) => (prev === "UNCHECKED" ? "ALL" : "UNCHECKED"));
+            setResultFilter("ALL");
+            setCurrentPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl shadow-xs transition cursor-pointer ${
+            checkStatusFilter === "UNCHECKED"
+              ? "border-2 border-amber-500 ring-2 ring-amber-100"
+              : summary.unchecked > 0
+              ? "border border-amber-300 ring-1 ring-amber-200 hover:border-amber-400"
+              : "border border-slate-200 hover:border-slate-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-amber-800">Belum Dicek Bulan Ini</span>
             <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
@@ -441,12 +490,28 @@ export function InspectionDataTable({
           <p className="text-[11px] text-amber-600 mt-1">
             {summary.days_left_in_month ? `${summary.days_left_in_month} hari tersisa di siklus ini` : (summary.unchecked > 0 ? "Perlu segera diinspeksi di lapangan" : "Semua unit telah diperiksa")}
           </p>
-        </div>
+        </button>
 
-        {/* Card 4: Temuan Lapangan */}
-        <div className="p-3.5 bg-white border border-slate-200 rounded-xl shadow-xs">
+        {/* Card 4: Temuan / Rusak */}
+        <button
+          type="button"
+          onClick={() => {
+            setResultFilter((prev) => (prev === "Fail" ? "ALL" : "Fail"));
+            setCheckStatusFilter("ALL");
+            setCurrentPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl shadow-xs transition cursor-pointer ${
+            resultFilter === "Fail"
+              ? "border-2 border-rose-500 ring-2 ring-rose-100 bg-rose-50/30"
+              : (summary.findings || 0) > 0
+              ? "border border-rose-300 ring-1 ring-rose-200 hover:border-rose-400"
+              : "border border-slate-200 hover:border-slate-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Temuan Lapangan</span>
+            <span className={`text-xs font-semibold ${(summary.findings || 0) > 0 ? "text-rose-800" : "text-slate-500"}`}>
+              Temuan / Rusak
+            </span>
             <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center">
               <AlertTriangle size={15} />
             </div>
@@ -455,10 +520,14 @@ export function InspectionDataTable({
             <span className="text-2xl font-black text-rose-700">{summary.findings || 0}</span>
             <span className="text-xs text-slate-400">Unit kendala</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            {summary.findings > 0 ? "Ada catatan fisik / tekanan kurang" : "Kondisi fisik aman & lolos"}
+          <p className={`text-[11px] mt-1 font-medium ${(summary.findings || 0) > 0 ? "text-rose-700" : "text-slate-500"}`}>
+            {resultFilter === "Fail"
+              ? "Filter aktif · Klik untuk tampilkan semua"
+              : (summary.findings || 0) > 0
+              ? "Klik untuk cari unit temuan / rusak"
+              : "Kondisi fisik aman & lolos"}
           </p>
-        </div>
+        </button>
 
       </div>
 
@@ -526,22 +595,24 @@ export function InspectionDataTable({
             </select>
           </div>
 
-          {/* 4. Filter Urutan Data (2 cols on lg) */}
-          <div className="lg:col-span-2 flex items-center gap-1.5">
-            <ArrowUpDown size={14} className="text-slate-400 shrink-0 hidden sm:block" />
+          {/* 4. Filter Hasil / Temuan Unit (2 cols on lg) */}
+          <div className="lg:col-span-2">
             <select
-              value={sortBy}
+              value={resultFilter}
               onChange={(e) => {
-                setSortBy(e.target.value);
+                setResultFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full py-2 px-2.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:outline-none focus:border-slate-600 truncate"
-              title="Urutan Tampilan Data"
+              className={`w-full py-2 px-2.5 text-xs border rounded-lg bg-white font-semibold focus:outline-none truncate ${
+                resultFilter === "Fail"
+                  ? "border-rose-400 text-rose-700 bg-rose-50/40"
+                  : "border-slate-300 text-slate-800 focus:border-slate-600"
+              }`}
+              title="Filter Hasil / Temuan Lapangan"
             >
-              <option value="code_asc">Urut Kode (A-01, ...)</option>
-              <option value="unchecked_first">Belum Dicek Dulu</option>
-              <option value="checked_first">Sudah Dicek Dulu</option>
-              <option value="latest">Waktu Terbaru</option>
+              <option value="ALL">Semua Hasil</option>
+              <option value="Fail">Ada Temuan / Rusak ({summary.findings || 0})</option>
+              <option value="Pass">Baik &amp; Lolos ({summary.passed || 0})</option>
             </select>
           </div>
 

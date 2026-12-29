@@ -531,10 +531,10 @@ export function InspectionModal({ isOpen, onClose, item, type, onSuccess }: Insp
 
   const conditionStatus = useMemo(() => {
     if (config.isConsumable) {
-      if (isFailed) return { status: "PERLU_TINDAKAN", label: "PERLU TINDAKAN / REFILL", color: "text-rose-700 bg-rose-50 border-rose-200" };
+      if (isFailed) return { status: "RUSAK", label: "RUSAK / REFILL", color: "text-rose-700 bg-rose-50 border-rose-200" };
       return { status: "AMAN", label: "KONDISI AMAN", color: "text-emerald-700 bg-emerald-50 border-emerald-200" };
     } else {
-      if (isFailed) return { status: "RUSAK", label: "PERLU PERBAIKAN", color: "text-rose-700 bg-rose-50 border-rose-200" };
+      if (isFailed) return { status: "RUSAK", label: "RUSAK", color: "text-rose-700 bg-rose-50 border-rose-200" };
       return { status: "BAIK", label: "KONDISI BAIK", color: "text-emerald-700 bg-emerald-50 border-emerald-200" };
     }
   }, [config.isConsumable, isFailed]);
@@ -682,10 +682,12 @@ export function InspectionModal({ isOpen, onClose, item, type, onSuccess }: Insp
                   <span className="font-bold text-slate-700 uppercase tracking-wider">Status Kesiapan Unit:</span>
                   <span className={`px-2.5 py-1 rounded-full font-extrabold text-xs ${
                     item.calculated_status === 'AMAN' || item.calculated_status === 'BAIK' ? 'bg-emerald-100 text-emerald-800' :
-                    item.calculated_status === 'MENDEKATI_KADALUARSA' || item.calculated_status === 'PERLU_PERHATIAN' ? 'bg-amber-100 text-amber-800' :
+                    item.calculated_status === 'MENDEKATI_KADALUARSA' ? 'bg-amber-100 text-amber-800' :
                     'bg-rose-100 text-rose-800'
                   }`}>
-                    {item.calculated_status || item.status || "BAIK"}
+                    {(item.calculated_status === 'PERLU_PERHATIAN' || item.calculated_status === 'PERLU_PERBAIKAN' || item.calculated_status === 'NEEDS ATTENTION')
+                      ? 'RUSAK'
+                      : (item.calculated_status || item.status || "BAIK")}
                   </span>
                 </div>
 

@@ -1155,7 +1155,8 @@ function FacilityDataTable({
       case "H_1BULAN": return "H-3 Bulan (< 3 Bulan)";
       case "KADALUARSA": return "Kadaluarsa";
       case "BAIK": return "Kondisi Baik";
-      case "PERLU_PERHATIAN": return "Perhatian";
+      case "PERLU_PERHATIAN":
+      case "PERLU_PERBAIKAN":
       case "RUSAK": return "Rusak";
       case "JADWAL_TERLEWAT": return "Terlewat";
       default: return status;
@@ -2195,7 +2196,7 @@ export function MonitoringStatusBadge({ status }: { status: string }) {
       </span>
     );
   }
-  if (s === "H_3BULAN" || s === "H-3 BULAN" || s === "MENDEKATI_KADALUARSA" || s === "H-30" || s === "H_1BULAN" || s === "H-1 BULAN" || s === "WARNING" || s === "NEEDS ATTENTION") {
+  if (s === "H_3BULAN" || s === "H-3 BULAN" || s === "MENDEKATI_KADALUARSA" || s === "H-30" || s === "H_1BULAN" || s === "H-1 BULAN" || s === "WARNING") {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-50 text-orange-800 border border-orange-200">
         <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
@@ -2221,11 +2222,11 @@ export function MonitoringStatusBadge({ status }: { status: string }) {
       </span>
     );
   }
-  if (s === "RUSAK" || s === "PERLU_PERHATIAN" || s === "CRITICAL" || s === "NEEDS ATTENTION") {
+  if (s === "RUSAK" || s === "PERLU_PERHATIAN" || s === "PERLU_PERBAIKAN" || s === "CRITICAL" || s === "NEEDS ATTENTION") {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">
         <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-        RUSAK / TINDAKAN
+        RUSAK
       </span>
     );
   }

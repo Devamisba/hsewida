@@ -123,8 +123,11 @@ class SafetyFacility extends Model
         } else {
             // KONDISI
             $schedule = $this->conditionSchedule;
+            $facSt = strtoupper((string) ($this->status ?: ''));
+            $isFacDamaged = in_array($facSt, ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'PERLU_PERBAIKAN', 'NEEDS ATTENTION'], true);
+
             if (!$schedule) {
-                return 'BAIK';
+                return $isFacDamaged ? 'RUSAK' : 'BAIK';
             }
 
             if ($schedule->terakhir_diperiksa) {
@@ -139,8 +142,15 @@ class SafetyFacility extends Model
                 return 'JADWAL_TERLEWAT';
             }
 
-            $st = $schedule->status_kondisi_terakhir ?: 'BAIK';
-            return ($st === 'PERLU_PERHATIAN') ? 'RUSAK' : $st;
+            $st = strtoupper((string) ($schedule->status_kondisi_terakhir ?: 'BAIK'));
+            if (
+                $isFacDamaged ||
+                in_array($st, ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'PERLU_PERBAIKAN', 'NEEDS ATTENTION'], true)
+            ) {
+                return 'RUSAK';
+            }
+
+            return $st;
         }
     }
 

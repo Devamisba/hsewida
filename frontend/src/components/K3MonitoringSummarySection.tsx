@@ -410,7 +410,7 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
                       onClick={() => {
                         setAttentionModalOpen(false);
                         if (item.is_finding && inspectionsTarget) {
-                          navigate(inspectionsTarget);
+                          navigate(`${inspectionsTarget}?result_status=Fail`);
                         } else if (facilitiesTarget) {
                           navigate(facilitiesTarget);
                         }
@@ -459,11 +459,11 @@ export function K3MonitoringSummarySection({ monitoring }: K3MonitoringSummarySe
                   type="button"
                   onClick={() => {
                     setAttentionModalOpen(false);
-                    navigate("/inspeksi");
+                    navigate(findingsCount > 0 ? "/inspeksi?result_status=Fail" : "/inspeksi");
                   }}
                   className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
-                  Buka Inspeksi K3
+                  {findingsCount > 0 ? `Lihat Unit Temuan (${findingsCount})` : "Buka Inspeksi K3"}
                 </button>
               )}
               {facilitiesTarget && (

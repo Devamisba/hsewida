@@ -400,12 +400,29 @@ class MonitoringController extends Controller
             }
         }
 
-        // 7. Filter result_status (Pass vs Fail, scoped to selected month)
+        $damagedFacilityStatuses = ['RUSAK', 'CRITICAL', 'PERLU_PERHATIAN', 'PERLU_PERBAIKAN', 'NEEDS ATTENTION'];
+
+        // 7. Filter result_status (Pass vs Fail, scoped to selected month + active damaged facilities on Fail)
         if ($resultStatus && $resultStatus !== 'ALL') {
-            $query->whereHas('inspections', function ($q) use ($resultStatus, $applyLatestInMonthScope) {
-                $applyLatestInMonthScope($q);
-                $q->where('result_status', $resultStatus);
-            });
+            if ($resultStatus === 'Fail') {
+                $query->where(function ($sub) use ($applyLatestInMonthScope, $damagedFacilityStatuses) {
+                    $sub->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
+                        $applyLatestInMonthScope($q);
+                        $q->where('result_status', 'Fail');
+                    })->orWhere(function ($dq) use ($damagedFacilityStatuses, $applyLatestInMonthScope) {
+                        $dq->whereIn(DB::raw('UPPER(COALESCE(status, ""))'), $damagedFacilityStatuses)
+                           ->whereDoesntHave('inspections', function ($q) use ($applyLatestInMonthScope) {
+                               $applyLatestInMonthScope($q);
+                               $q->where('result_status', 'Pass');
+                           });
+                    });
+                });
+            } else {
+                $query->whereHas('inspections', function ($q) use ($resultStatus, $applyLatestInMonthScope) {
+                    $applyLatestInMonthScope($q);
+                    $q->where('result_status', $resultStatus);
+                });
+            }
         }
 
         // Calculate KPI summary on base query (category + zone) scoped to selected month
@@ -428,9 +445,17 @@ class MonitoringController extends Controller
         $verifiedCount = (clone $baseQuery)->whereHas('inspections', $applyVerifiedScope)->count();
         $pendingCount = (clone $baseQuery)->whereHas('inspections', $applyPendingScope)->count();
 
-        $findingsCount = (clone $baseQuery)->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
-            $applyLatestInMonthScope($q);
-            $q->where('result_status', 'Fail');
+        $findingsCount = (clone $baseQuery)->where(function ($sub) use ($applyLatestInMonthScope, $damagedFacilityStatuses) {
+            $sub->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
+                $applyLatestInMonthScope($q);
+                $q->where('result_status', 'Fail');
+            })->orWhere(function ($dq) use ($damagedFacilityStatuses, $applyLatestInMonthScope) {
+                $dq->whereIn(DB::raw('UPPER(COALESCE(status, ""))'), $damagedFacilityStatuses)
+                   ->whereDoesntHave('inspections', function ($q) use ($applyLatestInMonthScope) {
+                       $applyLatestInMonthScope($q);
+                       $q->where('result_status', 'Pass');
+                   });
+            });
         })->count();
         $passedCount = (clone $baseQuery)->whereHas('inspections', function ($q) use ($applyLatestInMonthScope) {
             $applyLatestInMonthScope($q);
@@ -1263,15 +1288,18 @@ class MonitoringController extends Controller
             if ($currentExpiryStatus === 'KADALUARSA') {
                 $hasilStatus = 'KADALUARSA';
                 $resultStatus = 'Fail';
-            } elseif ($hasIssue || $currentExpiryStatus === 'MENDEKATI_KADALUARSA') {
-                $hasilStatus = $currentExpiryStatus === 'MENDEKATI_KADALUARSA' ? 'MENDEKATI_KADALUARSA' : 'PERLU_PERHATIAN';
-                $resultStatus = $hasIssue ? 'Fail' : 'Pass';
+            } elseif ($hasIssue) {
+                $hasilStatus = 'RUSAK';
+                $resultStatus = 'Fail';
+            } elseif ($currentExpiryStatus === 'MENDEKATI_KADALUARSA') {
+                $hasilStatus = 'MENDEKATI_KADALUARSA';
+                $resultStatus = 'Pass';
             } else {
                 $hasilStatus = 'AMAN';
                 $resultStatus = 'Pass';
             }
 
-            $facility->status = ($resultStatus === 'Pass') ? 'Good' : 'Needs Attention';
+            $facility->status = ($resultStatus === 'Pass') ? 'Good' : 'Critical';
 
             // Khusus P3K atau Consumable yang mengalami kekurangan/kerusakan -> masukkan ke antrean refill
             $specs = $facility->specifications ?? [];
@@ -1330,10 +1358,9 @@ class MonitoringController extends Controller
         // Auto create alert if result requires attention
         if (in_array($hasilStatus, ['RUSAK', 'PERLU_PERHATIAN', 'KADALUARSA', 'MENDEKATI_KADALUARSA'])) {
             $alertType = match ($hasilStatus) {
-                'RUSAK' => 'RUSAK',
                 'KADALUARSA' => 'KADALUARSA',
                 'MENDEKATI_KADALUARSA' => 'H-30',
-                default => 'PERLU_PERHATIAN',
+                default => 'RUSAK',
             };
 
             FacilityAlert::create([
@@ -1887,13 +1914,13 @@ class MonitoringController extends Controller
 
             $facility->specifications = $specs;
             $facility->last_inspected_at = now()->toDateString();
-            $facility->status = $allPassed ? 'Good' : 'Needs Attention';
+            $facility->status = $allPassed ? 'Good' : 'Critical';
             $facility->save();
 
             if ($facility->conditionSchedule) {
                 $facility->conditionSchedule->update([
                     'terakhir_diperiksa' => now()->toDateString(),
-                    'status_kondisi_terakhir' => $allPassed ? 'BAIK' : 'PERLU_PERBAIKAN',
+                    'status_kondisi_terakhir' => $allPassed ? 'BAIK' : 'RUSAK',
                 ]);
             }
 
@@ -1995,7 +2022,7 @@ class MonitoringController extends Controller
             if ($facility->conditionSchedule) {
                 $facility->conditionSchedule->update([
                     'terakhir_diperiksa' => now()->toDateString(),
-                    'status_kondisi_terakhir' => ($validated['verification_status'] === 'VERIFIED') ? 'BAIK' : 'PERLU_PERBAIKAN',
+                    'status_kondisi_terakhir' => ($validated['verification_status'] === 'VERIFIED') ? 'BAIK' : 'RUSAK',
                 ]);
             }
 
