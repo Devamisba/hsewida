@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ActivityLogger
@@ -42,8 +43,43 @@ class ActivityLogger
                 'ip_address' => $options['ip_address'] ?? (app()->runningInConsole() ? null : request()?->ip()),
                 'created_at' => now('Asia/Jakarta'),
             ]);
+
+            self::pruneIfDue();
         } catch (\Throwable $e) {
             Log::warning('ActivityLogger failed: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Prune logs older than 1 year at most once per Asia/Jakarta calendar day.
+     */
+    public static function pruneIfDue(): int
+    {
+        try {
+            $jakartaNow = now('Asia/Jakarta');
+            $cacheKey = 'activity_logs:pruned:' . $jakartaNow->toDateString();
+            if (!Cache::add($cacheKey, true, $jakartaNow->copy()->endOfDay())) {
+                return 0;
+            }
+
+            return self::pruneExpired();
+        } catch (\Throwable $e) {
+            Log::warning('ActivityLogger daily prune check failed: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Delete activity logs older than 1 year (Asia/Jakarta).
+     */
+    public static function pruneExpired(): int
+    {
+        try {
+            $cutoff = now('Asia/Jakarta')->subYear();
+            return ActivityLog::where('created_at', '<', $cutoff)->delete();
+        } catch (\Throwable $e) {
+            Log::warning('ActivityLogger pruneExpired failed: ' . $e->getMessage());
+            return 0;
         }
     }
 }

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WorkPermit;
 use App\Models\SafetyFacility;
 use App\Models\SafetyOfficer;
+use App\Models\ActivityLog;
 use App\Models\FacilityConsumableCycle;
 use App\Models\FacilityInspection;
 use App\Models\InspectionCapa;
@@ -509,5 +510,46 @@ class HseWorkflowTest extends TestCase
             'reject_reason' => 'Foto dokumentasi hydrant kurang lengkap.',
         ])->assertStatus(200)
           ->assertJsonPath('data.status', 'REJECTED');
+    }
+
+    /**
+     * Test 7: Activity logs paginate 10 per page and automatically prune records older than 1 year.
+     */
+    public function test_activity_logs_pagination_and_one_year_retention(): void
+    {
+        $admin = User::where('email', 'admin@hse.com')->first();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        // 1 expired log (> 1 year ago) + 11 recent logs
+        $expiredLog = ActivityLog::create([
+            'user_id' => $admin->id,
+            'actor_name' => $admin->name,
+            'actor_role' => 'System Administrator',
+            'module' => 'work_permit',
+            'action' => 'approve',
+            'target_label' => 'OLD-LOG-EXPIRED',
+            'description' => 'Log lama lebih dari 1 tahun',
+            'created_at' => Carbon::now('Asia/Jakarta')->subYear()->subDays(2),
+        ]);
+
+        for ($i = 1; $i <= 11; $i++) {
+            ActivityLog::create([
+                'user_id' => $admin->id,
+                'actor_name' => $admin->name,
+                'actor_role' => 'System Administrator',
+                'module' => 'work_permit',
+                'action' => 'approve',
+                'target_label' => "RECENT-LOG-{$i}",
+                'description' => "Log terbaru {$i}",
+                'created_at' => Carbon::now('Asia/Jakarta')->subMinutes($i),
+            ]);
+        }
+
+        $resPage1 = $this->actingAs($admin)->getJson('/api/v1/audit-logs')->assertStatus(200);
+        $this->assertNull(ActivityLog::find($expiredLog->id));
+        $this->assertEquals(10, $resPage1->json('data.pagination.per_page'));
+        $this->assertCount(10, $resPage1->json('data.items'));
+        $this->assertGreaterThanOrEqual(11, $resPage1->json('data.pagination.total'));
+        $this->assertGreaterThanOrEqual(2, $resPage1->json('data.pagination.last_page'));
     }
 }

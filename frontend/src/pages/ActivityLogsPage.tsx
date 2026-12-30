@@ -54,7 +54,7 @@ export default function ActivityLogsPage() {
   const [pagination, setPagination] = useState({
     current_page: 1,
     last_page: 1,
-    per_page: 20,
+    per_page: 10,
     total: 0,
   });
   const [summary, setSummary] = useState<{
@@ -90,7 +90,7 @@ export default function ActivityLogsPage() {
         date_to: dateTo || undefined,
         search: debouncedSearch || undefined,
         page,
-        per_page: 20,
+        per_page: 10,
       });
       if (res?.success && res.data) {
         setItems(Array.isArray(res.data.items) ? res.data.items : []);
@@ -145,7 +145,7 @@ export default function ActivityLogsPage() {
                   Log Aktivitas &amp; Jejak Audit Sistem
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Pantau siapa yang menyetujui, menolak izin, mengubah data fasilitas K3, hingga mengubah hak akses lengkap beserta jam WIB.
+                  Pantau siapa yang menyetujui, menolak izin, mengubah data fasilitas K3, hingga mengubah hak akses lengkap beserta jam WIB. Sistem menyimpan log 1 tahun terakhir secara otomatis.
                 </p>
               </div>
             </div>
@@ -465,11 +465,13 @@ export default function ActivityLogsPage() {
                 </div>
 
                 {/* Pagination */}
-                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate-500">
-                    Total <strong>{pagination.total}</strong> log &bull; Halaman{" "}
+                    Total <strong>{pagination.total}</strong> log &bull;{" "}
+                    <strong>{pagination.per_page}</strong>/halaman &bull; Halaman{" "}
                     <strong>{pagination.current_page}</strong> dari{" "}
-                    <strong>{pagination.last_page}</strong>
+                    <strong>{pagination.last_page}</strong>{" "}
+                    <span className="text-slate-400">(retensi 1 tahun terakhir)</span>
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\ActivityLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,8 @@ class ActivityLogController extends Controller
                 'message' => 'Akses ditolak: Log Aktivitas hanya dapat diakses oleh Administrator.',
             ], 403);
         }
+
+        ActivityLogger::pruneIfDue();
 
         $query = ActivityLog::query();
 
@@ -67,7 +70,7 @@ class ActivityLogController extends Controller
             });
         }
 
-        $perPage = max(5, min(100, (int) $request->input('per_page', 20)));
+        $perPage = max(5, min(100, (int) $request->input('per_page', 10)));
         $paginated = $query->orderByDesc('id')->paginate($perPage);
 
         $todayStart = Carbon::today('Asia/Jakarta')->startOfDay();

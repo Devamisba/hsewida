@@ -146,3 +146,9 @@ Artisan::command('hse:sync-permit-status', function () {
     $this->info("Sukses! Sebanyak {$count} izin kerja kedaluwarsa telah diperbarui statusnya (Selesai/Ditolak Sistem).");
     return 0;
 })->purpose('Sinkronisasi status izin kerja yang tanggal akhirnya telah berakhir (Selesai jika sudah disetujui, Ditolak jika belum disetujui)')->everyMinute();
+
+Artisan::command('hse:prune-activity-logs', function () {
+    $deleted = \App\Support\ActivityLogger::pruneExpired();
+    $this->info("Sukses! Sebanyak {$deleted} log aktivitas yang berusia lebih dari 1 tahun telah dihapus.");
+    return 0;
+})->purpose('Hapus otomatis log aktivitas sistem yang berusia lebih dari 1 tahun (retensi 1 tahun terakhir)')->daily();
