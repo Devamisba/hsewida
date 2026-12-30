@@ -264,18 +264,18 @@ export default function DashboardGAPage() {
           <K3MonitoringSummarySection monitoring={dashboardData.monitoring} />
 
           {(canViewButuhPersetujuan || canViewMonitorVendor) && (
-            <div className={cn("grid grid-cols-1 gap-6", canViewButuhPersetujuan && canViewMonitorVendor && "lg:grid-cols-2")}>
+            <div className={cn("grid grid-cols-1 gap-6 items-stretch", canViewButuhPersetujuan && canViewMonitorVendor && "lg:grid-cols-2")}>
               
               {/* Kiri: Izin Menunggu Validasi */}
               {canViewButuhPersetujuan && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-              <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center">
+                <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+              <div className="p-4 md:p-5 border-b border-warning-container bg-warning-container/10 flex justify-between items-center shrink-0">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <FileCheck size={18} className="text-warning" />
                   Butuh Persetujuan
                 </h3>
               </div>
-              <div className="p-0 overflow-x-auto">
+              <div className="p-0 overflow-x-auto flex-1 flex flex-col">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-gray-50 border-b border-gray-100">
                     <tr>
@@ -334,8 +334,8 @@ export default function DashboardGAPage() {
 
             {/* Kanan: Monitor Vendor (Hari Ini) */}
             {canViewMonitorVendor && (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-              <div className="p-4 md:p-5 border-b border-info-container bg-info-container/10 flex justify-between items-center">
+              <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+              <div className="p-4 md:p-5 border-b border-info-container bg-info-container/10 flex justify-between items-center shrink-0">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <Building2 size={18} className="text-info" />
                   Monitor Vendor (Hari Ini)
@@ -346,7 +346,7 @@ export default function DashboardGAPage() {
                   </span>
                 )}
               </div>
-              <div className="p-0">
+              <div className="p-0 flex-1 flex flex-col">
                 {activeVendorsList.length > 0 ? (
                   <ul className="divide-y divide-gray-100">
                     {activeVendorsList.map((vendor: any, i: number) => {
@@ -407,7 +407,7 @@ export default function DashboardGAPage() {
                     })}
                   </ul>
                 ) : (
-                  <div className="p-8 text-center text-gray-500">
+                  <div className="p-8 text-center text-gray-500 flex-1 flex flex-col items-center justify-center">
                     <Building2 size={32} className="mx-auto mb-2 opacity-20" />
                     <p className="text-sm font-medium text-gray-800">Tidak ada vendor berkegiatan di area hari ini.</p>
                     <p className="text-xs text-gray-400 mt-0.5">Daftar vendor akan aktif saat izin kerja disetujui dan tanggal kerja dimulai.</p>
@@ -422,10 +422,10 @@ export default function DashboardGAPage() {
 
           {/* Pekerjaan Aktif Hari Ini & Aktivitas Pengajuan Izin */}
           {canViewPermitDashboard && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             {/* Kiri: Pekerjaan Aktif Hari Ini */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-              <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+            <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+              <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <CheckCircle2 size={18} className="text-success" />
                   Pekerjaan Aktif Hari Ini
@@ -440,7 +440,7 @@ export default function DashboardGAPage() {
                   </button>
                 )}
               </div>
-              <div className="p-0">
+              <div className="p-0 flex-1 flex flex-col">
                 {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
                   <ul className="divide-y divide-gray-100">
                     {dashboardData.activeToday.map((job: any) => (
@@ -470,18 +470,18 @@ export default function DashboardGAPage() {
                     ))}
                   </ul>
                 ) : (
-                  <div className="p-8 text-center text-gray-500">
+                  <div className="p-8 text-center text-gray-500 flex-1 flex flex-col items-center justify-center min-h-[220px]">
                     <FileText size={32} className="mx-auto mb-2 opacity-20" />
                     <p className="text-sm font-medium text-gray-800">Tidak ada pekerjaan aktif hari ini.</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
+                    <p className="text-xs text-gray-400 mt-0.5 max-w-xs">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Kanan: Aktivitas Pengajuan Izin */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-              <div className="p-4 md:p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+              <div className="p-4 md:p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
                   <p className="text-xs text-gray-500 mt-0.5">
@@ -506,7 +506,7 @@ export default function DashboardGAPage() {
                 </div>
               </div>
 
-              <div className={cn("p-4 md:p-5 w-full transition-opacity duration-200", chartLoading && "opacity-50")}>
+              <div className={cn("p-4 md:p-5 w-full flex-1 flex items-center transition-opacity duration-200", chartLoading && "opacity-50")}>
                 <ResponsiveContainer width="100%" height={230}>
                   <BarChart data={dashboardData.chartData || []} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
@@ -534,17 +534,17 @@ export default function DashboardGAPage() {
 
           {/* Panel Khusus Admin: Log Aktivitas & Kontrol Hak Akses */}
           {isAdminRole && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
               {/* Kiri (2 cols): Log Aktivitas Terbaru */}
-              <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 md:p-5 border-b border-gray-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+              <div className="lg:col-span-2 bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+                <div className="p-4 md:p-5 border-b border-gray-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                    <div className="p-2 rounded-lg bg-slate-900 text-white shrink-0">
                       <History size={16} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-base font-bold text-gray-900">Log Aktivitas Terbaru (Audit K3)</h3>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-500 mt-0.5">
                         Rekaman persetujuan, penolakan izin, perubahan data fasilitas, &amp; akses beserta jam WIB
                       </p>
                     </div>
@@ -552,16 +552,16 @@ export default function DashboardGAPage() {
                   <button
                     type="button"
                     onClick={() => navigate("/activity-logs")}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap self-start sm:self-center"
                   >
                     <span>Lihat Semua Log</span>
                     <ArrowRight size={13} />
                   </button>
                 </div>
 
-                <div className="divide-y divide-gray-100">
+                <div className="divide-y divide-gray-100 flex-1 flex flex-col">
                   {Array.isArray(dashboardData.recentActivityLogs) && dashboardData.recentActivityLogs.length > 0 ? (
-                    dashboardData.recentActivityLogs.map((log: any) => {
+                    dashboardData.recentActivityLogs.slice(0, 5).map((log: any) => {
                       const d = parseLocalDate(log.created_at);
                       const timeStr = d
                         ? d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) +
@@ -599,7 +599,7 @@ export default function DashboardGAPage() {
                       );
                     })
                   ) : (
-                    <div className="p-8 text-center text-gray-400 text-xs">
+                    <div className="p-8 text-center text-gray-400 text-xs flex-1 flex flex-col items-center justify-center">
                       <History size={28} className="mx-auto mb-1.5 opacity-30" />
                       <p className="font-semibold text-gray-600">Belum ada aktivitas baru tercatat.</p>
                       <p className="mt-0.5">Approval izin kerja, perubahan data fasilitas, &amp; akses akan muncul otomatis di sini.</p>
@@ -609,20 +609,20 @@ export default function DashboardGAPage() {
               </div>
 
               {/* Kanan (1 col): Kontrol Hak Akses & Ringkasan Akun */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 md:p-5 border-b border-gray-100 bg-purple-50/50 flex items-center gap-2.5">
-                  <div className="p-1.5 rounded-lg bg-purple-700 text-white">
+              <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+                <div className="p-4 md:p-5 border-b border-gray-100 bg-purple-50/40 flex items-center gap-2.5 shrink-0">
+                  <div className="p-2 rounded-lg bg-purple-700 text-white shrink-0">
                     <KeyRound size={16} />
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-gray-900">Kontrol Hak Akses</h3>
-                    <p className="text-xs text-gray-500">Ringkasan user, role &amp; kendali akses</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Ringkasan user, role &amp; kendali akses</p>
                   </div>
                 </div>
 
-                <div className="p-4 md:p-5 space-y-4 text-xs">
+                <div className="p-4 md:p-5 flex-1 flex flex-col gap-4 text-xs">
                   <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
                       <div className="text-lg font-black text-emerald-700">
                         {dashboardData.rbacSummary?.activeUsers ?? 0}
                       </div>
@@ -634,7 +634,7 @@ export default function DashboardGAPage() {
                       </div>
                       <div className="text-[10px] font-bold text-slate-600">Nonaktif</div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200">
+                    <div className="p-2.5 rounded-xl bg-purple-50/80 border border-purple-200">
                       <div className="text-lg font-black text-purple-700">
                         {dashboardData.rbacSummary?.totalRoles ?? 0}
                       </div>
@@ -643,18 +643,20 @@ export default function DashboardGAPage() {
                   </div>
 
                   {Array.isArray(dashboardData.rbacSummary?.roles) && dashboardData.rbacSummary.roles.length > 0 && (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
                         Distribusi Akun per Role
                       </div>
-                      <div className="max-h-44 overflow-y-auto pr-1 space-y-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-1.5">
                         {dashboardData.rbacSummary.roles.map((r: any) => (
                           <div
                             key={r.id}
-                            className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80"
+                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50/90 border border-slate-200/80 min-w-0"
                           >
-                            <span className="font-semibold text-gray-700 truncate">{r.name}</span>
-                            <span className="font-mono font-bold text-gray-900 bg-white px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                            <span className="font-semibold text-gray-700 truncate text-[11px]" title={r.name}>
+                              {r.name}
+                            </span>
+                            <span className="font-mono font-bold text-gray-900 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[11px] shrink-0">
                               {r.users_count}
                             </span>
                           </div>
@@ -663,7 +665,7 @@ export default function DashboardGAPage() {
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-gray-100 space-y-2">
+                  <div className="mt-auto pt-3 border-t border-gray-100 space-y-2">
                     <button
                       type="button"
                       onClick={() => navigate("/master-data?tab=users_roles&sub=roles")}

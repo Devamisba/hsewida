@@ -274,11 +274,11 @@ export default function DashboardPage() {
           <K3MonitoringSummarySection monitoring={dashboardData.monitoring} />
 
           {(canCreatePermit || canViewPermitDashboard) && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
               
               {/* Kiri: Quick Actions & Pekerjaan Aktif */}
               {(canCreatePermit || canViewButuhPersetujuan || canViewPermitDashboard) && (
-                <div className={cn("space-y-6", canViewPermitDashboard ? "lg:col-span-2" : "lg:col-span-3")}>
+                <div className={cn("space-y-6 flex flex-col", canViewPermitDashboard ? "lg:col-span-2" : "lg:col-span-3")}>
               
               {/* Section 2: Quick Actions (Khusus Role Pemohon / Pembuat Permit) */}
               {canCreatePermit && (
@@ -383,8 +383,8 @@ export default function DashboardPage() {
 
               {/* Section 4: Today's Active Permits Mini-table */}
               {canViewPermitDashboard && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col flex-1">
+                <div className="p-4 md:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                     <CheckCircle2 size={18} className="text-success" />
                     Pekerjaan Aktif Hari Ini
@@ -393,7 +393,7 @@ export default function DashboardPage() {
                     Lihat Semua <ArrowRight size={14} />
                   </button>
                 </div>
-                <div className="p-0">
+                <div className="p-0 flex-1 flex flex-col">
                   {dashboardData.activeToday && dashboardData.activeToday.length > 0 ? (
                     <ul className="divide-y divide-gray-100">
                       {dashboardData.activeToday.map((job: any) => (
@@ -423,7 +423,7 @@ export default function DashboardPage() {
                       ))}
                     </ul>
                   ) : (
-                    <div className="p-8 text-center text-gray-500">
+                    <div className="p-8 text-center text-gray-500 flex-1 flex flex-col items-center justify-center min-h-[200px]">
                       <FileText size={32} className="mx-auto mb-2 opacity-20" />
                       <p className="text-sm font-medium text-gray-800">Tidak ada pekerjaan aktif hari ini.</p>
                       <p className="text-xs text-gray-400 mt-0.5">Izin kerja yang telah disetujui akan muncul saat tanggal kerja tiba.</p>
@@ -437,34 +437,37 @@ export default function DashboardPage() {
 
             {/* Kanan: Grafik Aktivitas */}
             {canViewPermitDashboard && (
-              <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col">
-              <div className="mb-6">
-                <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  {PERMIT_CHART_SUBTITLES[chartPeriod]}
-                </p>
+              <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden flex flex-col h-full">
+              <div className="p-4 md:p-5 border-b border-gray-100 bg-gray-50/50 space-y-3 shrink-0">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Aktivitas Pengajuan Izin</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {PERMIT_CHART_SUBTITLES[chartPeriod]}
+                  </p>
+                </div>
+                <div className="inline-flex items-center bg-gray-100 p-1 rounded-lg">
+                  {(['daily', 'weekly', 'monthly', 'yearly'] as const).map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setChartPeriod(p)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap",
+                        p === chartPeriod ? "bg-primary text-on-primary shadow-2xs" : "text-gray-600 hover:text-gray-900"
+                      )}
+                    >
+                      {p.charAt(0).toUpperCase() + p.slice(1)}
+                    </button>
+                  ))}
+                </div>
               </div>
               
-              <div className={cn("flex-1 min-h-[250px] w-full transition-opacity duration-200", chartLoading && "opacity-50")}>
-  <div className="flex gap-2 mt-2 mb-4">
-    {(['daily','weekly','monthly','yearly'] as const).map(p => (
-      <button
-        key={p}
-        onClick={() => setChartPeriod(p)}
-        className={cn(
-          "px-3 py-1 rounded text-sm font-medium cursor-pointer transition-colors",
-          p === chartPeriod ? "bg-primary text-on-primary" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-        )}
-      >
-        {p.charAt(0).toUpperCase() + p.slice(1)}
-      </button>
-    ))}
-  </div>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dashboardData.chartData || []} margin={{ top: 0, right: 0, bottom: 0, left: -25 }}>
+              <div className={cn("p-4 md:p-5 flex-1 min-h-[250px] w-full flex items-center transition-opacity duration-200", chartLoading && "opacity-50")}>
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={dashboardData.chartData || []} margin={{ top: 4, right: 4, bottom: 0, left: -25 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
                     <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 11}} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 11}} />
+                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 11}} allowDecimals={false} />
                     <Tooltip 
                       cursor={{fill: '#f3f4f6'}}
                       contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
