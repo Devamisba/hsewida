@@ -51,7 +51,7 @@ export function DateInputDDMMYY({
   onChange,
   min,
   max,
-  placeholder = "dd/mm/yy",
+  placeholder = "dd/mm/yyyy",
   required = false,
   disabled = false,
   className,
@@ -159,7 +159,7 @@ export function DateInputDDMMYY({
         required={required}
         autoComplete="off"
         className={cn(
-          "w-full pl-3.5 pr-20 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-2xs",
+          "w-full pl-3.5 pr-24 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-2xs",
           disabled && "bg-slate-100 cursor-not-allowed opacity-60 text-slate-500",
           className
         )}
@@ -168,7 +168,7 @@ export function DateInputDDMMYY({
       {/* Calendar Button & Badge at Right */}
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 z-10">
         <span className="text-[10px] font-mono font-semibold px-1 py-0.5 bg-slate-100 rounded text-slate-500 select-none hidden sm:inline-block">
-          dd/mm/yy
+          dd/mm/yyyy
         </span>
         <button
           type="button"

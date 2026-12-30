@@ -1507,8 +1507,8 @@ class MonitoringController extends Controller
         $specs = $facility->specifications ?? [];
         $specs['is_refill_queue'] = false;
         $specs['inspection_status_label'] = $facility->category === 'p3k' 
-            ? "Refill & Restock P3K Selesai (" . now('Asia/Jakarta')->format('d/m/y') . ")"
-            : "Refill Media Selesai (" . now('Asia/Jakarta')->format('d/m/y') . ")";
+            ? "Refill & Restock P3K Selesai (" . now('Asia/Jakarta')->format('d/m/Y') . ")"
+            : "Refill Media Selesai (" . now('Asia/Jakarta')->format('d/m/Y') . ")";
         $facility->specifications = $specs;
 
         // Jika inspeksi terakhir unit P3K sempat Fail sebelum refill/restock, pulihkan ke Pass setelah refill selesai.

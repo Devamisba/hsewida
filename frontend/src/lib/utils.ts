@@ -87,7 +87,7 @@ export function getJakartaDateParts(dateInput: Date = new Date()): {
     second: Number(secondStr),
     isoDate: `${yearStr}-${monthStr}-${dayStr}`,
     monthKey: `${yearStr}-${monthStr}`,
-    ddmmyy: `${dayStr}/${monthStr}/${yearStr.slice(-2)}`,
+    ddmmyy: `${dayStr}/${monthStr}/${yearStr}`,
     hhmm: `${hourStr}:${minuteStr}`,
     hhmmDot: `${hourStr}.${minuteStr}`,
     hhmmssDot: `${hourStr}.${minuteStr}.${secondStr}`,
@@ -102,7 +102,7 @@ export function formatJakartaISODate(dateInput: Date = new Date()): string {
 }
 
 /**
- * Mengubah tanggal ke format standar DD/MM/YY dalam zona waktu Asia/Jakarta.
+ * Mengubah tanggal ke format standar DD/MM/YYYY dalam zona waktu Asia/Jakarta.
  */
 export function formatDateDDMMYY(dateStr?: string | null): string {
   if (!dateStr) return "-";
@@ -113,15 +113,15 @@ export function formatDateDDMMYY(dateStr?: string | null): string {
       const clean = raw.slice(0, 10);
       const parts = clean.split("-");
       if (parts.length === 3 && parts[0].length === 4) {
-        return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0].slice(-2)}`;
+        return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0]}`;
       }
     }
     const d = parseLocalDate(raw);
     if (d && !isNaN(d.getTime())) {
       const dd = String(d.getDate()).padStart(2, "0");
       const mm = String(d.getMonth() + 1).padStart(2, "0");
-      const yy = String(d.getFullYear()).slice(-2);
-      return `${dd}/${mm}/${yy}`;
+      const yyyy = String(d.getFullYear());
+      return `${dd}/${mm}/${yyyy}`;
     }
     return raw;
   } catch {
@@ -130,7 +130,7 @@ export function formatDateDDMMYY(dateStr?: string | null): string {
 }
 
 /**
- * Memformat tanggal & jam ke DD/MM/YY, HH.mm WIB dalam zona waktu Asia/Jakarta.
+ * Memformat tanggal & jam ke DD/MM/YYYY, HH.mm WIB dalam zona waktu Asia/Jakarta.
  */
 export function formatDateTimeDDMMYY(
   dateStr?: string | null,
@@ -144,17 +144,17 @@ export function formatDateTimeDDMMYY(
 
     const dd = String(d.getDate()).padStart(2, "0");
     const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yy = String(d.getFullYear()).slice(-2);
+    const yyyy = String(d.getFullYear());
     const hasTime = raw.includes(":") || (raw.includes("T") && raw.length > 10);
     if (!hasTime) {
-      return `${dd}/${mm}/${yy}`;
+      return `${dd}/${mm}/${yyyy}`;
     }
 
     const hh = String(d.getHours()).padStart(2, "0");
     const mi = String(d.getMinutes()).padStart(2, "0");
     const ss = String(d.getSeconds()).padStart(2, "0");
     const timeStr = options?.withSeconds ? `${hh}.${mi}.${ss}` : `${hh}.${mi}`;
-    return `${dd}/${mm}/${yy}, ${timeStr}${options?.includeWib === false ? "" : " WIB"}`;
+    return `${dd}/${mm}/${yyyy}, ${timeStr}${options?.includeWib === false ? "" : " WIB"}`;
   } catch {
     return dateStr || "-";
   }

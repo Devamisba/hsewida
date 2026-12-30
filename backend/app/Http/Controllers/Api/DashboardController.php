@@ -632,7 +632,7 @@ class DashboardController extends Controller
 
                     $noteParts = [];
                     if ($isExpired && $cycle?->expired_at) {
-                        $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at, 'Asia/Jakarta')->format('d/m/y');
+                        $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at, 'Asia/Jakarta')->format('d/m/Y');
                     }
                     if (($isFinding || $fac->category === 'p3k') && $isLatestInspFail) {
                         $failedItems = $fac->extractFailedChecklistItems($latestInsp);

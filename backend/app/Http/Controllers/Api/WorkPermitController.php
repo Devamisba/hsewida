@@ -1404,7 +1404,7 @@ class WorkPermitController extends Controller
                 'end_date' => $permit->end_date ? $permit->end_date->format('Y-m-d') : null,
                 'project_end_date' => $permit->project_end_date ? $permit->project_end_date->format('Y-m-d') : ($permit->end_date ? $permit->end_date->format('Y-m-d') : null),
                 'extension_phase' => (int) ($permit->extension_phase ?? 0),
-                'period' => ($permit->start_date ? $permit->start_date->format('d/m/y') : '-') . ' s/d ' . ($permit->end_date ? $permit->end_date->format('d/m/y') : '-'),
+                'period' => ($permit->start_date ? $permit->start_date->format('d/m/Y') : '-') . ' s/d ' . ($permit->end_date ? $permit->end_date->format('d/m/Y') : '-'),
                 'total_workers' => $permit->total_workers ?: ($permit->workers ? $permit->workers->count() : 1),
                 'risk_level' => $permit->risk_level ?: 'Sedang',
                 'status' => $permit->status,
