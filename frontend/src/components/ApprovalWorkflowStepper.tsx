@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Lock, XCircle, ShieldCheck, Check, X, Minus } from "lucide-react";
-import { cn, formatPermitStatus, parseLocalDate } from "@/lib/utils";
+import { cn, formatPermitStatus, formatDateTimeDDMMYY } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 
 interface ApprovalRecord {
@@ -117,18 +117,7 @@ export function ApprovalWorkflowStepper({
 
   const formatApprovalDate = (dateStr?: string) => {
     if (!dateStr) return "";
-    try {
-      const d = parseLocalDate(dateStr);
-      if (!d) return String(dateStr).slice(0, 16);
-      return d.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return String(dateStr).slice(0, 16);
-    }
+    return formatDateTimeDDMMYY(dateStr);
   };
 
   // Cari data penolakan dari audit trail

@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { parseLocalDate } from "@/lib/utils";
+import { formatDateDDMMYY, getJakartaDateParts } from "@/lib/utils";
 
 export type AuditCategoryKey =
   | "apar"
@@ -131,13 +131,15 @@ export function normalizeAuditCategoryKey(raw?: string): AuditCategoryKey | "all
 
 function parseMonthYear(monthStr: string): { year: string; monthName: string; slug: string } {
   const match = /^(\d{4})-(\d{2})$/.exec(String(monthStr || "").trim());
-  const now = new Date();
+  const jkt = getJakartaDateParts();
   if (!match) {
-    const mName = MONTHS_ID[now.getMonth()];
+    const mIdx = Math.max(0, Math.min(11, Number(jkt.month) - 1));
+    const mName = MONTHS_ID[mIdx];
+    const yearStr = String(jkt.year);
     return {
-      year: String(now.getFullYear()),
+      year: yearStr,
       monthName: mName,
-      slug: `${mName}_${now.getFullYear()}`,
+      slug: `${mName}_${yearStr}`,
     };
   }
   const year = match[1];
@@ -147,17 +149,22 @@ function parseMonthYear(monthStr: string): { year: string; monthName: string; sl
 }
 
 function formatDateSlash(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return getJakartaDateParts(date).ddmmyy;
 }
 
 function formatSignatureDate(dateStr?: string | null): string {
   if (!dateStr) return "";
   try {
-    const d = parseLocalDate(dateStr);
-    if (!d) return String(dateStr);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const s = String(dateStr).trim();
+    const iso = /Z|[+-]\d{2}:?\d{2}$/.test(s)
+      ? s
+      : s.includes(" ") || s.includes("T")
+      ? `${s.replace(" ", "T")}+07:00`
+      : `${s}T00:00:00+07:00`;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(dateStr);
+    const jkt = getJakartaDateParts(d);
+    return `${jkt.ddmmyy} ${jkt.hhmm} WIB`;
   } catch {
     return "";
   }
@@ -245,7 +252,7 @@ export function buildCategoryAuditStats(rows: any[], cfg: CategoryConfig) {
     });
     expiringRows.forEach((r) => {
       const fac = r.facility || {};
-      const exp = fac.consumable_cycle?.expired_at || "-";
+      const exp = formatDateDDMMYY(fac.consumable_cycle?.expired_at);
       const days = fac.days_until_expired;
       const expNote =
         typeof days === "number" && days < 0
@@ -268,7 +275,7 @@ export function buildCategoryAuditStats(rows: any[], cfg: CategoryConfig) {
       if (isRowFailed(r)) tags.push("Isi Kurang");
       if (isRefillRequested(r)) tags.push("Perlu Restock");
       if (isExpiringWithin3Months(r)) {
-        const exp = r.facility?.consumable_cycle?.expired_at || "-";
+        const exp = formatDateDDMMYY(r.facility?.consumable_cycle?.expired_at);
         tags.push(`Exp < 3 Bln (${exp})`);
       }
 

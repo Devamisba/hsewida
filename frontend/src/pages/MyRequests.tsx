@@ -21,7 +21,7 @@ import {
   Layers,
   RotateCcw
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, formatJakartaISODate, getJakartaDateParts, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
@@ -61,9 +61,9 @@ function mapApiToRequest(item: any) {
   const cumulativeStartDate = rootStartDate || item.cumulative_start_date || parentStartDate || currentStart;
 
   // Real-time lifecycle auto-resolution: jika izin berstatus Disetujui tapi masa kerja telah selesai, status efektif adalah Selesai
-  const todayStr = new Date().toLocaleDateString('en-CA');
-  const now = new Date();
-  const currentHourMinute = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const jakartaNow = getJakartaDateParts();
+  const todayStr = jakartaNow.isoDate;
+  const currentHourMinute = jakartaNow.hhmm;
   const endTime = item.daily_end_time || item.jamKerjaAkhir || "23:59";
   const isPeriodEnded = Boolean(
     currentEnd && (
@@ -200,7 +200,7 @@ export default function MyRequestsPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const statusCounts = useMemo(() => {
-    const todayStr = new Date().toLocaleDateString('en-CA');
+    const todayStr = formatJakartaISODate();
     let activeTotal = 0;
     let pending = 0;
     let disetujui = 0;
@@ -241,7 +241,7 @@ export default function MyRequestsPage() {
   }, [requests]);
 
   const filteredRequests = useMemo(() => {
-    const todayStr = new Date().toLocaleDateString('en-CA');
+    const todayStr = formatJakartaISODate();
 
     return requests.filter((req) => {
       // Safety filter: Izin Selesai dan Izin yang masa kerjanya telah berakhir langsung masuk ke menu Riwayat

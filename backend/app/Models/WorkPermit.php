@@ -44,6 +44,8 @@ class WorkPermit extends Model
         'project_end_date' => 'date:Y-m-d',
         'total_workers' => 'integer',
         'extension_phase' => 'integer',
+        'created_at' => 'datetime:Y-m-d H:i:s',
+        'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
 
     protected $appends = [

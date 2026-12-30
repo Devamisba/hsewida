@@ -19,7 +19,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { cn, parseLocalDate } from "@/lib/utils";
+import { cn, formatDateTimeDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { K3MonitoringSummarySection } from "@/components/K3MonitoringSummarySection";
@@ -562,12 +562,7 @@ export default function DashboardGAPage() {
                 <div className="divide-y divide-gray-100 flex-1 flex flex-col">
                   {Array.isArray(dashboardData.recentActivityLogs) && dashboardData.recentActivityLogs.length > 0 ? (
                     dashboardData.recentActivityLogs.slice(0, 5).map((log: any) => {
-                      const d = parseLocalDate(log.created_at);
-                      const timeStr = d
-                        ? d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) +
-                          ", " +
-                          `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")} WIB`
-                        : log.created_at || "-";
+                      const timeStr = formatDateTimeDDMMYY(log.created_at, { includeWib: true });
                       const actMeta = getActivityActionMeta(log.action);
                       const modMeta = getActivityModuleMeta(log.module);
                       return (

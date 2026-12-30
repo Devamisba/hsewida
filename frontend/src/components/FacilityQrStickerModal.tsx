@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, Printer, ShieldCheck, MapPin, QrCode, AlertCircle, Layers } from "lucide-react";
 import { QRCodeSVG } from "./QRCodeSVG";
+import { formatDateDDMMYY } from "@/lib/utils";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 
 interface FacilityQrStickerModalProps {
@@ -10,17 +11,7 @@ interface FacilityQrStickerModalProps {
   allFacilities?: any[];
 }
 
-const formatStickerDate = (dateStr?: string | null) => {
-  if (!dateStr) return "-";
-  const clean = String(dateStr).slice(0, 10);
-  const parts = clean.split("-");
-  if (parts.length === 3) {
-    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-    const mIdx = parseInt(parts[1], 10) - 1;
-    return `${parseInt(parts[2], 10)} ${months[mIdx] || parts[1]} ${parts[0]}`;
-  }
-  return clean;
-};
+const formatStickerDate = (dateStr?: string | null) => formatDateDDMMYY(dateStr);
 
 export function FacilityQrStickerModal({ isOpen, onClose, facility, allFacilities }: FacilityQrStickerModalProps) {
   const [printMode, setPrintMode] = useState<"single" | "bulk">("single");

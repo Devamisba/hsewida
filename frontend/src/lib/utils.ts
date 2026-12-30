@@ -40,46 +40,152 @@ export function formatPermitStatus(status?: string | null): string {
   return status;
 }
 
+export const JAKARTA_TIMEZONE = "Asia/Jakarta";
+
+/**
+ * Mengambil komponen waktu saat ini (atau Date tertentu) secara akurat dalam zona waktu Asia/Jakarta (WIB).
+ */
+export function getJakartaDateParts(dateInput: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  isoDate: string;
+  monthKey: string;
+  ddmmyy: string;
+  hhmm: string;
+  hhmmDot: string;
+  hhmmssDot: string;
+} {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: JAKARTA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(dateInput);
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || "00";
+  const yearStr = get("year");
+  const monthStr = get("month");
+  const dayStr = get("day");
+  const hourStr = get("hour") === "24" ? "00" : get("hour");
+  const minuteStr = get("minute");
+  const secondStr = get("second");
+
+  return {
+    year: Number(yearStr),
+    month: Number(monthStr),
+    day: Number(dayStr),
+    hour: Number(hourStr),
+    minute: Number(minuteStr),
+    second: Number(secondStr),
+    isoDate: `${yearStr}-${monthStr}-${dayStr}`,
+    monthKey: `${yearStr}-${monthStr}`,
+    ddmmyy: `${dayStr}/${monthStr}/${yearStr.slice(-2)}`,
+    hhmm: `${hourStr}:${minuteStr}`,
+    hhmmDot: `${hourStr}.${minuteStr}`,
+    hhmmssDot: `${hourStr}.${minuteStr}.${secondStr}`,
+  };
+}
+
+/**
+ * Mengembalikan tanggal ISO (YYYY-MM-DD) dalam zona waktu Asia/Jakarta (pengganti toISOString().slice(0, 10)).
+ */
+export function formatJakartaISODate(dateInput: Date = new Date()): string {
+  return getJakartaDateParts(dateInput).isoDate;
+}
+
+/**
+ * Mengubah tanggal ke format standar DD/MM/YY dalam zona waktu Asia/Jakarta.
+ */
 export function formatDateDDMMYY(dateStr?: string | null): string {
   if (!dateStr) return "-";
   try {
-    const clean = String(dateStr).slice(0, 10);
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      const year = parts[0];
-      const month = parts[1];
-      const day = parts[2];
-      const yy = year.length === 4 ? year.slice(-2) : year;
-      return `${day}/${month}/${yy}`;
+    const raw = String(dateStr).trim();
+    const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    if (!hasExplicitTz) {
+      const clean = raw.slice(0, 10);
+      const parts = clean.split("-");
+      if (parts.length === 3 && parts[0].length === 4) {
+        return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0].slice(-2)}`;
+      }
     }
-    const d = new Date(dateStr);
-    if (!isNaN(d.getTime())) {
+    const d = parseLocalDate(raw);
+    if (d && !isNaN(d.getTime())) {
       const dd = String(d.getDate()).padStart(2, "0");
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       const yy = String(d.getFullYear()).slice(-2);
       return `${dd}/${mm}/${yy}`;
     }
-    return dateStr;
+    return raw;
   } catch {
     return dateStr || "-";
   }
 }
 
 /**
- * Safely parse a date string from API/DB without unwanted UTC offset additions.
- * If a string represents local time (WIB) but has ISO 'Z' or microseconds,
- * this function parses the literal year, month, day, hours, and minutes as intended.
+ * Memformat tanggal & jam ke DD/MM/YY, HH.mm WIB dalam zona waktu Asia/Jakarta.
+ */
+export function formatDateTimeDDMMYY(
+  dateStr?: string | null,
+  options?: { withSeconds?: boolean; includeWib?: boolean }
+): string {
+  if (!dateStr) return "-";
+  try {
+    const raw = String(dateStr).trim();
+    const d = parseLocalDate(raw);
+    if (!d || isNaN(d.getTime())) return raw;
+
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yy = String(d.getFullYear()).slice(-2);
+    const hasTime = raw.includes(":") || (raw.includes("T") && raw.length > 10);
+    if (!hasTime) {
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    const timeStr = options?.withSeconds ? `${hh}.${mi}.${ss}` : `${hh}.${mi}`;
+    return `${dd}/${mm}/${yy}, ${timeStr}${options?.includeWib === false ? "" : " WIB"}`;
+  } catch {
+    return dateStr || "-";
+  }
+}
+
+/**
+ * Parse tanggal/waktu dari API secara konsisten ke jam dinding Asia/Jakarta (WIB):
+ * - Jika string membawa zona waktu UTC ('Z') atau offset ('+07:00', dll.), dikonversi akurat ke Asia/Jakarta.
+ * - Jika string sudah lokal ('YYYY-MM-DD' atau 'YYYY-MM-DD HH:mm:ss'), di-parse apa adanya tanpa geser timezone OS.
  */
 export function parseLocalDate(dateStr?: string | null): Date | null {
   if (!dateStr) return null;
   try {
-    const normalized = String(dateStr).trim().replace(/Z$/i, "").replace("T", " ").split(".")[0];
+    const raw = String(dateStr).trim();
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const instant = new Date(raw);
+      if (!isNaN(instant.getTime())) {
+        const jkt = getJakartaDateParts(instant);
+        return new Date(jkt.year, jkt.month - 1, jkt.day, jkt.hour, jkt.minute, jkt.second);
+      }
+    }
+
+    const normalized = raw.replace("T", " ").split(".")[0];
     const [datePart, timePart] = normalized.split(" ");
     if (!datePart) return null;
     const dateParts = datePart.split("-").map(Number);
     if (dateParts.length !== 3 || dateParts.some(isNaN)) {
-      const fallback = new Date(dateStr);
-      return isNaN(fallback.getTime()) ? null : fallback;
+      const fallback = new Date(raw);
+      if (isNaN(fallback.getTime())) return null;
+      const jkt = getJakartaDateParts(fallback);
+      return new Date(jkt.year, jkt.month - 1, jkt.day, jkt.hour, jkt.minute, jkt.second);
     }
     const timeParts = timePart ? timePart.split(":").map(Number) : [0, 0, 0];
     return new Date(

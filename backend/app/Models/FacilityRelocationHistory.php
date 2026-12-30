@@ -31,7 +31,9 @@ class FacilityRelocationHistory extends Model
         'from_longitude' => 'float',
         'to_latitude' => 'float',
         'to_longitude' => 'float',
-        'moved_at' => 'datetime',
+        'moved_at' => 'datetime:Y-m-d H:i:s',
+        'created_at' => 'datetime:Y-m-d H:i:s',
+        'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
 
     public function facility(): BelongsTo

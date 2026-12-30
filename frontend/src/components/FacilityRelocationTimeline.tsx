@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, MapPin, Navigation, Clock, User, ChevronDown, ChevronUp } from "lucide-react";
 import { FacilityRelocationHistory } from "@/services/api";
-import { parseLocalDate } from "@/lib/utils";
+import { formatDateTimeDDMMYY } from "@/lib/utils";
 
 interface FacilityRelocationTimelineProps {
   items: FacilityRelocationHistory[];
@@ -10,18 +10,7 @@ interface FacilityRelocationTimelineProps {
 }
 
 function formatMovedAt(dateStr?: string | null): string {
-  if (!dateStr) return "-";
-  const d = parseLocalDate(dateStr);
-  if (!d) return String(dateStr).slice(0, 16);
-  return (
-    d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }) + " WIB"
-  );
+  return formatDateTimeDDMMYY(dateStr, { includeWib: true });
 }
 
 function formatPlaceLabel(loc?: string | null, zone?: string | null): { locText: string; zoneText: string | null } {

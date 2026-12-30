@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { SafetyFacility, FacilityRelocationHistory, api } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { formatDateDDMMYY, formatDateTimeDDMMYY } from "@/lib/utils";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
 import { FacilityRelocationTimeline } from "@/components/FacilityRelocationTimeline";
 import { cn, parseLocalDate } from "@/lib/utils";
@@ -433,37 +434,9 @@ export function FacilityDetailActionModal({
     return isConsumable ? "Media Pemadam APAR" : "Fasilitas Mekanis";
   };
 
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return "-";
-    try {
-      const d = parseLocalDate(dateStr);
-      if (!d) return dateStr;
-      return d.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDate = (dateStr?: string | null) => formatDateDDMMYY(dateStr);
 
-  const formatDateTime = (dateStr?: string | null) => {
-    if (!dateStr) return "-";
-    try {
-      const d = parseLocalDate(dateStr);
-      if (!d) return dateStr;
-      return d.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      }) + " WIB";
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDateTime = (dateStr?: string | null) => formatDateTimeDDMMYY(dateStr, { includeWib: true });
 
   const qrPayload = typeof window !== "undefined"
     ? `${window.location.origin}/scan/apar/${facility.code}`

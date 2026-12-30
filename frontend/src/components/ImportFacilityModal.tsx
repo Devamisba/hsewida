@@ -11,7 +11,7 @@ import {
   Database,
   ArrowRight
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDateDDMMYY } from "@/lib/utils";
 import { api } from "@/services/api";
 import { downloadFacilityExcelTemplate } from "@/utils/excelTemplate";
 import { fetchActiveZoneNames } from "@/utils/areaZones";
@@ -562,7 +562,7 @@ export function ImportFacilityModal({ isOpen, onClose, onSuccess }: ImportFacili
                           </td>
                           <td className="px-3 py-2.5 whitespace-nowrap font-mono text-slate-700">
                             {row.tipe_item === "CONSUMABLE" ? (
-                              <span className="text-emerald-700 font-medium">Exp: {row.expired_at}</span>
+                              <span className="text-emerald-700 font-medium">Exp: {formatDateDDMMYY(row.expired_at)}</span>
                             ) : (
                               <span className="text-blue-700 font-medium">Setiap {row.interval_pemeriksaan_hari} hr</span>
                             )}

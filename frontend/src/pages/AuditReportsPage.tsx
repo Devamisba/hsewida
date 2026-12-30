@@ -24,7 +24,7 @@ import {
   Flame,
 } from "lucide-react";
 import { Header } from "@/components/Header";
-import { cn, parseLocalDate } from "@/lib/utils";
+import { cn, formatDateTimeDDMMYY, getJakartaDateParts } from "@/lib/utils";
 import { api, FacilityAuditReport } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
@@ -78,25 +78,11 @@ function getAuditReportCode(r?: Pick<FacilityAuditReport, "id" | "report_month" 
 }
 
 function getCurrentLocalMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return getJakartaDateParts().monthKey;
 }
 
 function formatTs(ts?: string | null): string {
-  if (!ts) return "-";
-  try {
-    const d = parseLocalDate(ts);
-    if (!d) return ts;
-    return d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return ts;
-  }
+  return formatDateTimeDDMMYY(ts, { includeWib: true });
 }
 
 export default function AuditReportsPage() {

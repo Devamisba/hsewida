@@ -25,7 +25,7 @@ import {
   Search,
   RotateCcw
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, getJakartaDateParts, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
@@ -66,9 +66,9 @@ function mapApiToHistory(item: any) {
   const cumulativeStartDate = rootStartDate || item.cumulative_start_date || parentStartDate || currentStart;
 
   // Real-time lifecycle auto-resolution: jika izin berstatus Disetujui tapi masa kerja telah selesai, status efektif adalah Selesai
-  const todayStr = new Date().toLocaleDateString('en-CA'); // format: YYYY-MM-DD
-  const now = new Date();
-  const currentHourMinute = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const jakartaNow = getJakartaDateParts();
+  const todayStr = jakartaNow.isoDate; // format: YYYY-MM-DD (Asia/Jakarta)
+  const currentHourMinute = jakartaNow.hhmm;
   const endTime = item.daily_end_time || item.jamKerjaAkhir || "23:59";
   const isPeriodEnded = Boolean(
     currentEnd && (

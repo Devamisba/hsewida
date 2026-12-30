@@ -72,15 +72,15 @@ class MonitoringController extends Controller
         $facilities = $query->orderBy('code')->get();
 
         // Monthly tracking info
-        $selectedMonth = $request->input('month', now()->format('Y-m'));
+        $selectedMonth = $request->input('month', now('Asia/Jakarta')->format('Y-m'));
         try {
-            $parsedDate = Carbon::createFromFormat('Y-m', $selectedMonth);
+            $parsedDate = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Jakarta');
             $targetYear = $parsedDate->year;
             $targetMonth = $parsedDate->month;
         } catch (\Exception $e) {
-            $targetYear = (int) now()->year;
-            $targetMonth = (int) now()->month;
-            $selectedMonth = now()->format('Y-m');
+            $targetYear = (int) now('Asia/Jakarta')->year;
+            $targetMonth = (int) now('Asia/Jakarta')->month;
+            $selectedMonth = now('Asia/Jakarta')->format('Y-m');
         }
 
         $inspectedIds = FacilityInspection::where(function($q) use ($targetYear, $targetMonth) {
@@ -127,7 +127,7 @@ class MonitoringController extends Controller
                 'selected_month' => $selectedMonth,
                 'target_year' => $targetYear,
                 'target_month' => $targetMonth,
-                'days_left' => max(0, (int) now()->endOfMonth()->diffInDays(now())),
+                'days_left' => max(0, (int) now('Asia/Jakarta')->endOfMonth()->diffInDays(now('Asia/Jakarta'))),
                 'total' => $totalInList,
                 'checked' => $checkedInList,
                 'unchecked' => $uncheckedInList,
@@ -228,25 +228,26 @@ class MonitoringController extends Controller
         $sortBy = $request->input('sort_by', 'code_asc'); // code_asc, unchecked_first, checked_first, latest
 
         // Selected month handling for monthly schedule & real-time tracker
-        $selectedMonth = $request->input('month', now()->format('Y-m'));
+        $selectedMonth = $request->input('month', now('Asia/Jakarta')->format('Y-m'));
         try {
-            $parsedDate = Carbon::createFromFormat('Y-m', $selectedMonth);
+            $parsedDate = Carbon::createFromFormat('Y-m', $selectedMonth, 'Asia/Jakarta');
             $targetYear = $parsedDate->year;
             $targetMonth = $parsedDate->month;
         } catch (\Exception $e) {
-            $targetYear = (int) now()->year;
-            $targetMonth = (int) now()->month;
-            $selectedMonth = now()->format('Y-m');
+            $targetYear = (int) now('Asia/Jakarta')->year;
+            $targetMonth = (int) now('Asia/Jakarta')->month;
+            $selectedMonth = now('Asia/Jakarta')->format('Y-m');
         }
 
-        $selectedMonthStart = Carbon::create($targetYear, $targetMonth, 1)->startOfMonth();
-        $currentMonthStart = Carbon::now()->startOfMonth();
+        $selectedMonthStart = Carbon::create($targetYear, $targetMonth, 1, 0, 0, 0, 'Asia/Jakarta')->startOfMonth();
+        $jakartaNow = Carbon::now('Asia/Jakarta');
+        $currentMonthStart = $jakartaNow->copy()->startOfMonth();
         if ($selectedMonthStart->lt($currentMonthStart)) {
             $daysLeftInMonth = 0;
         } elseif ($selectedMonthStart->gt($currentMonthStart)) {
             $daysLeftInMonth = $selectedMonthStart->daysInMonth;
         } else {
-            $daysLeftInMonth = max(0, (int) Carbon::now()->diffInDays(Carbon::now()->endOfMonth()));
+            $daysLeftInMonth = max(0, (int) $jakartaNow->copy()->diffInDays($jakartaNow->copy()->endOfMonth()));
         }
 
         $applyMonthScope = function ($q) use ($targetYear, $targetMonth) {
@@ -360,9 +361,9 @@ class MonitoringController extends Controller
             $query->whereHas('inspections', function ($iq) use ($dateRange, $applyLatestInMonthScope, $targetYear, $targetMonth) {
                 $applyLatestInMonthScope($iq);
                 if ($dateRange === 'today') {
-                    $iq->whereDate('created_at', Carbon::today());
+                    $iq->whereDate('created_at', Carbon::today('Asia/Jakarta'));
                 } elseif ($dateRange === 'last_7_days') {
-                    $iq->whereDate('created_at', '>=', Carbon::today()->subDays(7));
+                    $iq->whereDate('created_at', '>=', Carbon::today('Asia/Jakarta')->subDays(7));
                 } elseif ($dateRange === 'this_month') {
                     $iq->whereYear('created_at', $targetYear)
                        ->whereMonth('created_at', $targetMonth);
@@ -1382,19 +1383,19 @@ class MonitoringController extends Controller
             // Update schedule condition
             if ($facility->conditionSchedule) {
                 $facility->conditionSchedule->update([
-                    'terakhir_diperiksa' => now()->toDateString(),
+                    'terakhir_diperiksa' => now('Asia/Jakarta')->toDateString(),
                     'status_kondisi_terakhir' => $hasilStatus,
                 ]);
             }
         }
 
-        $facility->last_inspected_at = now()->toDateString();
+        $facility->last_inspected_at = now('Asia/Jakarta')->toDateString();
         $facility->save();
 
         $inspection = FacilityInspection::create([
             'facility_id' => $facility->id,
             'inspector_id' => $user->id,
-            'inspection_date' => now()->toDateString(),
+            'inspection_date' => now('Asia/Jakarta')->toDateString(),
             'tipe_checklist' => $checklistType,
             'checklist_results' => $answers,
             'result_status' => $resultStatus,
@@ -1427,7 +1428,7 @@ class MonitoringController extends Controller
                 'severity' => $validated['severity'] ?? ($hasilStatus === 'RUSAK' ? 'Kritis' : 'Mayor'),
                 'action_plan' => $validated['action_plan'] ?? 'Perbaikan / pergantian fasilitas segera',
                 'pic_name' => $validated['pic_name'] ?? 'Tim HSE',
-                'due_date' => $validated['due_date'] ?? now()->addDays(7)->toDateString(),
+                'due_date' => $validated['due_date'] ?? now('Asia/Jakarta')->addDays(7)->toDateString(),
                 'status' => 'Open',
             ]);
         }
@@ -1480,14 +1481,14 @@ class MonitoringController extends Controller
         if ($cycle) {
             $cycle->update([
                 'expired_at' => $validated['new_expired_at'],
-                'last_refilled_at' => now()->toDateString(),
+                'last_refilled_at' => now('Asia/Jakarta')->toDateString(),
             ]);
         } else {
             $cycle = FacilityConsumableCycle::create([
                 'facility_id' => $facility->id,
                 'expired_at' => $validated['new_expired_at'],
                 'threshold_warning_hari' => 30,
-                'last_refilled_at' => now()->toDateString(),
+                'last_refilled_at' => now('Asia/Jakarta')->toDateString(),
             ]);
         }
 
@@ -1495,7 +1496,7 @@ class MonitoringController extends Controller
         $history = FacilityRefillHistory::create([
             'facility_id' => $facility->id,
             'user_id' => $request->user()->id,
-            'refill_date' => now()->toDateString(),
+            'refill_date' => now('Asia/Jakarta')->toDateString(),
             'old_expired_at' => $oldExp,
             'new_expired_at' => $validated['new_expired_at'],
             'vendor_name' => $validated['vendor_name'] ?? 'Vendor Rekanan',
@@ -1506,8 +1507,8 @@ class MonitoringController extends Controller
         $specs = $facility->specifications ?? [];
         $specs['is_refill_queue'] = false;
         $specs['inspection_status_label'] = $facility->category === 'p3k' 
-            ? "Refill & Restock P3K Selesai (" . now()->format('d/m/Y') . ")"
-            : "Refill Media Selesai (" . now()->format('d/m/Y') . ")";
+            ? "Refill & Restock P3K Selesai (" . now('Asia/Jakarta')->format('d/m/y') . ")"
+            : "Refill Media Selesai (" . now('Asia/Jakarta')->format('d/m/y') . ")";
         $facility->specifications = $specs;
 
         // Jika inspeksi terakhir unit P3K sempat Fail sebelum refill/restock, pulihkan ke Pass setelah refill selesai.
@@ -1838,8 +1839,9 @@ class MonitoringController extends Controller
         $monitoredCount = SafetyFacility::where('category', 'apar')
             ->where('status_aktif', true)
             ->where(function ($q) {
-                $q->whereMonth('last_inspected_at', now()->month)
-                  ->whereYear('last_inspected_at', now()->year);
+                $jakartaNow = now('Asia/Jakarta');
+                $q->whereMonth('last_inspected_at', $jakartaNow->month)
+                  ->whereYear('last_inspected_at', $jakartaNow->year);
             })->count();
         $unmonitoredCount = max(0, $totalApar - $monitoredCount);
 
@@ -2039,7 +2041,7 @@ class MonitoringController extends Controller
                 'facility_id' => $facility->id,
                 'inspector_id' => auth()->id(),
                 'inspector_name' => $validated['inspector_name'],
-                'inspection_date' => now()->toDateString(),
+                'inspection_date' => now('Asia/Jakarta')->toDateString(),
                 'tipe_checklist' => $tipeChecklist,
                 'checklist_results' => $checklistResults,
                 'result_status' => $resultStatus,
@@ -2071,13 +2073,13 @@ class MonitoringController extends Controller
             }
 
             $facility->specifications = $specs;
-            $facility->last_inspected_at = now()->toDateString();
+            $facility->last_inspected_at = now('Asia/Jakarta')->toDateString();
             $facility->status = $allPassed ? 'Good' : 'Critical';
             $facility->save();
 
             if ($facility->conditionSchedule) {
                 $facility->conditionSchedule->update([
-                    'terakhir_diperiksa' => now()->toDateString(),
+                    'terakhir_diperiksa' => now('Asia/Jakarta')->toDateString(),
                     'status_kondisi_terakhir' => $allPassed ? 'BAIK' : 'RUSAK',
                 ]);
             }
@@ -2166,7 +2168,7 @@ class MonitoringController extends Controller
                 $latestInspection->update([
                     'pic_name' => $validated['pic_name'],
                     'inspection_stage' => 'PIC_VERIFIED',
-                    'verified_at' => now(),
+                    'verified_at' => now('Asia/Jakarta'),
                     'verification_status' => $validated['verification_status'],
                     'verification_notes' => $verificationNotes,
                 ]);
@@ -2188,7 +2190,7 @@ class MonitoringController extends Controller
 
             if ($facility->conditionSchedule) {
                 $facility->conditionSchedule->update([
-                    'terakhir_diperiksa' => now()->toDateString(),
+                    'terakhir_diperiksa' => now('Asia/Jakarta')->toDateString(),
                     'status_kondisi_terakhir' => ($validated['verification_status'] === 'VERIFIED') ? 'BAIK' : 'RUSAK',
                 ]);
             }

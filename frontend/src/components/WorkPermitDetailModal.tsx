@@ -14,7 +14,7 @@ import {
   RotateCcw,
   XCircle
 } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, parseLocalDate } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, formatJakartaISODate, parseLocalDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 import { ApprovalWorkflowStepper } from "./ApprovalWorkflowStepper";
 import { ProjectPhaseTimeline } from "./ProjectPhaseTimeline";
@@ -126,7 +126,7 @@ export const canUserExtendPermit = (
   if (permit.hasActiveChild) return false;
 
   // Bila Target Proyek dari izin induk sudah melewati hari ini, perpanjangan dikunci
-  const todayStr = new Date().toLocaleDateString("en-CA");
+  const todayStr = formatJakartaISODate();
   const rootProjectEnd = resolveRootProjectEndDate(permit);
   if (rootProjectEnd && todayStr > rootProjectEnd) {
     return false;
@@ -156,7 +156,7 @@ export const canUserResubmitPermit = (
     Boolean(permit.parentPermitId || permit.parent_permit_id);
 
   if (isExtension) {
-    const todayStr = new Date().toLocaleDateString("en-CA");
+    const todayStr = formatJakartaISODate();
     const rootProjectEnd = resolveRootProjectEndDate(permit);
     if (rootProjectEnd && todayStr > rootProjectEnd) {
       return false;

@@ -25,8 +25,8 @@ class DashboardController extends Controller
     {
         WorkPermitService::syncExpiredPermits();
         $user = $request->user();
-        $today = Carbon::today()->toDateString();
-        $threeDaysLater = Carbon::today()->addDays(3)->toDateString();
+        $today = Carbon::today('Asia/Jakarta')->toDateString();
+        $threeDaysLater = Carbon::today('Asia/Jakarta')->addDays(3)->toDateString();
         $period = strtolower($request->query('period', 'monthly'));
 
         $isVendor = in_array(strtolower(optional($user->role)->code ?? ''), ['pemohon', 'vendor', 'kontraktor', 'contractor']);
@@ -167,7 +167,7 @@ class DashboardController extends Controller
     public function hseDashboard(Request $request)
     {
         WorkPermitService::syncExpiredPermits();
-        $today = Carbon::today()->toDateString();
+        $today = Carbon::today('Asia/Jakarta')->toDateString();
 
         $pendingReview = WorkPermit::with(['location', 'vendor'])
             ->where('status', 'Menunggu HSE')
@@ -269,7 +269,7 @@ class DashboardController extends Controller
     public function gaDashboard(Request $request)
     {
         WorkPermitService::syncExpiredPermits();
-        $today = Carbon::today()->toDateString();
+        $today = Carbon::today('Asia/Jakarta')->toDateString();
         $user = $request->user();
         $roleCode = strtolower(($user && $user->role) ? $user->role->code : '');
         if ($roleCode === 'admin') {
@@ -632,7 +632,7 @@ class DashboardController extends Controller
 
                     $noteParts = [];
                     if ($isExpired && $cycle?->expired_at) {
-                        $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at)->format('d/m/Y');
+                        $noteParts[] = 'Exp: ' . Carbon::parse($cycle->expired_at, 'Asia/Jakarta')->format('d/m/y');
                     }
                     if (($isFinding || $fac->category === 'p3k') && $isLatestInspFail) {
                         $failedItems = $fac->extractFailedChecklistItems($latestInsp);

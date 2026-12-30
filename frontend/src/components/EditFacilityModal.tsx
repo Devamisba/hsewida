@@ -11,7 +11,7 @@ import {
   Calendar,
   Trash2
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getJakartaDateParts } from "@/lib/utils";
 import { SafetyFacility, api } from "@/services/api";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames, mergeZoneOptions } from "@/utils/areaZones";
 import {
@@ -108,8 +108,8 @@ export function EditFacilityModal({
         if (cycle?.expired_at) {
           setExpiredAt(cycle.expired_at.slice(0, 10));
         } else {
-          const d = new Date();
-          d.setFullYear(d.getFullYear() + 1);
+          const jkt = getJakartaDateParts();
+          const d = new Date(Date.UTC(Number(jkt.year) + 1, Number(jkt.month) - 1, Number(jkt.day)));
           setExpiredAt(d.toISOString().slice(0, 10));
         }
         setThresholdWarning(cycle?.threshold_warning_hari || 30);

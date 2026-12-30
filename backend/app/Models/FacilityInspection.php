@@ -27,9 +27,12 @@ class FacilityInspection extends Model
     ];
 
     protected $casts = [
-        'inspection_date' => 'date',
+        'inspection_date' => 'date:Y-m-d',
         'checklist_results' => 'array',
         'foto_bukti' => 'array',
+        'verified_at' => 'datetime:Y-m-d H:i:s',
+        'created_at' => 'datetime:Y-m-d H:i:s',
+        'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
 
     public function facility()

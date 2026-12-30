@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
+import { formatDateDDMMYY } from "@/lib/utils";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { getFacilityDetailLocation } from "@/utils/facilityLocations";
 
@@ -219,7 +220,9 @@ export function RefillQueueModal({ isOpen, onClose, onSelectFacilityForRefill }:
                       filteredList.map((item: any) => {
                         const locName = getFacilityDetailLocation(item);
                         const specs = item.specifications || {};
-                        const expDate = item.consumable_cycle?.expired_at || "-";
+                        const expDate = item.consumable_cycle?.expired_at
+                          ? formatDateDDMMYY(item.consumable_cycle.expired_at)
+                          : "-";
                         const isP3k = item.category === "p3k";
                         const unitLabel = isP3k ? "P3K" : "APAR";
                         const days = item.days_until_expired;

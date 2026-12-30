@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { CheckCircle, XCircle, Clock, Eye, CheckSquare, Search, RotateCcw, Briefcase, AlertTriangle, Users, FileCheck, X, Shield, Printer, Lock, CalendarPlus, UserCheck } from "lucide-react";
-import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, resolveCumulativeEndDate } from "@/lib/utils";
+import { cn, calculateInclusiveDays, formatPermitStatus, formatDateDDMMYY, getJakartaDateParts, resolveCumulativeEndDate } from "@/lib/utils";
 import { api } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { PrintPermitModal } from "@/components/PrintPermitModal";
@@ -86,9 +86,9 @@ function mapApiToReview(item: any) {
     noHpHse: item.hse_officer_phone || item.noHpHse || "-",
     risiko: item.risk_level || "Rendah",
     status: (() => {
-      const todayStr = new Date().toLocaleDateString('en-CA');
-      const now = new Date();
-      const currentHourMinute = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const jakartaNow = getJakartaDateParts();
+      const todayStr = jakartaNow.isoDate;
+      const currentHourMinute = jakartaNow.hhmm;
       const endTime = item.daily_end_time || item.jamKerjaAkhir || "23:59";
       const isPeriodEnded = Boolean(
         currentEnd && (

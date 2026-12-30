@@ -33,7 +33,7 @@ import {
   ArrowLeftRight,
   Camera
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDateDDMMYY, getJakartaDateParts } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { InspectionModal } from "@/components/InspectionModal";
 import { AddInspectionModal } from "@/components/AddInspectionModal";
@@ -1157,12 +1157,14 @@ function FacilityDataTable({
   const [openActionMenuId, setOpenActionMenuId] = useState<number | string | null>(null);
   const ITEMS_PER_PAGE = 15;
 
-  // Real-time Monthly Tracker metrics for active category
-  const now = new Date();
+  // Real-time Monthly Tracker metrics for active category (Asia/Jakarta)
+  const jktNow = getJakartaDateParts();
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-  const currentMonthLabel = `${monthNames[now.getMonth()]} ${now.getFullYear()}`;
-  const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeftInMonth = Math.max(0, daysInCurrentMonth - now.getDate());
+  const jktYear = Number(jktNow.year);
+  const jktMonthIndex = Math.max(0, Math.min(11, Number(jktNow.month) - 1));
+  const currentMonthLabel = `${monthNames[jktMonthIndex]} ${jktYear}`;
+  const daysInCurrentMonth = new Date(Date.UTC(jktYear, jktMonthIndex + 1, 0)).getUTCDate();
+  const daysLeftInMonth = Math.max(0, daysInCurrentMonth - Number(jktNow.day));
 
   const totalUnits = facilities.length;
   const checkedThisMonth = useMemo(() => facilities.filter(f => Boolean(f.is_checked_this_month)).length, [facilities]);
@@ -1325,17 +1327,7 @@ function FacilityDataTable({
     return JSON.stringify(s).slice(0, 30);
   };
 
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return "-";
-    const clean = String(dateStr).slice(0, 10);
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-      const mIdx = parseInt(parts[1], 10) - 1;
-      return `${parseInt(parts[2], 10)} ${months[mIdx] || parts[1]} ${parts[0]}`;
-    }
-    return clean;
-  };
+  const formatDate = (dateStr?: string | null) => formatDateDDMMYY(dateStr);
 
   return (
     <div className="flex flex-col h-full">

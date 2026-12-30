@@ -323,7 +323,7 @@ class WorkPermitController extends Controller
             'childPermits:id,parent_permit_id,permit_number,status,request_type,extension_phase,start_date,end_date'
         ]);
 
-        $today = now()->format('Y-m-d');
+        $today = now('Asia/Jakarta')->format('Y-m-d');
 
         // Tanpa izin lihat semua (permits.history.manage), pengguna hanya melihat arsip miliknya (anti-IDOR)
         if (!$user->hasPermission('permits.history.manage') && $roleCode !== 'admin') {
@@ -510,7 +510,7 @@ class WorkPermitController extends Controller
 
         // Rule Lead Time: start_date >= today + minLeadDays (only for new requests)
         $start = Carbon::parse($validated['mulaiKerja'])->startOfDay();
-        $minStart = Carbon::today()->addDays($minLeadDays)->startOfDay();
+        $minStart = Carbon::today('Asia/Jakarta')->addDays($minLeadDays)->startOfDay();
         if ($validated['requestType'] === 'Baru' && $start->lt($minStart)) {
             return response()->json([
                 'success' => false,
@@ -630,7 +630,7 @@ class WorkPermitController extends Controller
             }
 
             // Cek apakah target proyek izin induk / masa berlaku induk sudah habis
-            $today = Carbon::today();
+            $today = Carbon::today('Asia/Jakarta');
             $parentEnd = $parentPermit->end_date ? Carbon::parse($parentPermit->end_date)->startOfDay() : null;
             if ($parentEnd && $parentEnd->lt($today)) {
                 return response()->json([
@@ -755,7 +755,7 @@ class WorkPermitController extends Controller
                 'note' => $isExtendedByStaff
                     ? "Pengajuan perpanjangan izin kerja diajukan oleh {$user->name} atas nama vendor."
                     : ($validated['requestType'] === 'Perpanjangan' ? 'Pengajuan perpanjangan izin kerja oleh vendor.' : 'Pengajuan permit kerja baru oleh vendor.'),
-                'action_date' => now(),
+                'action_date' => now('Asia/Jakarta'),
             ]);
 
             if ($isExtendedByStaff) {
@@ -886,7 +886,7 @@ class WorkPermitController extends Controller
         $permit = WorkPermit::findOrFail($id);
 
         // Jika izin kerja telah melewati tanggal masa berlaku, tolak otomatis
-        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today())) {
+        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today('Asia/Jakarta'))) {
             WorkPermitService::syncExpiredPermits();
             return response()->json([
                 'success' => false,
@@ -967,7 +967,7 @@ class WorkPermitController extends Controller
             'role_at_action' => $recordedRoleAtAction,
             'action' => 'Approve',
             'note' => $approvalNote,
-            'action_date' => now(),
+            'action_date' => now('Asia/Jakarta'),
         ]);
 
         // Send Notification to Vendor
@@ -1008,7 +1008,7 @@ class WorkPermitController extends Controller
         $permit = WorkPermit::findOrFail($id);
 
         // Jika izin kerja telah melewati tanggal masa berlaku, tolak otomatis
-        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today())) {
+        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today('Asia/Jakarta'))) {
             WorkPermitService::syncExpiredPermits();
             return response()->json([
                 'success' => false,
@@ -1045,7 +1045,7 @@ class WorkPermitController extends Controller
             'role_at_action' => $roleCode,
             'action' => 'Reject',
             'note' => $request->reject_reason,
-            'action_date' => now(),
+            'action_date' => now('Asia/Jakarta'),
         ]);
 
         // Send Notification to Vendor
@@ -1125,7 +1125,7 @@ class WorkPermitController extends Controller
         $durationToAdd = $maxPermitDays > 0 ? ($maxPermitDays - 1) : 5;
 
         $endDate = Carbon::parse($parent->end_date)->startOfDay();
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Jakarta');
         if ($endDate->lt($today)) {
             return response()->json([
                 'success' => false,
@@ -1205,7 +1205,7 @@ class WorkPermitController extends Controller
         $extensionWindowDays = (int) SystemSetting::getValue('extension_window_days', 3);
         $maxPermitDays = (int) SystemSetting::getValue('max_permit_duration_days', 6);
         $durationToAdd = $maxPermitDays > 0 ? ($maxPermitDays - 1) : 5;
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Jakarta');
 
         $query = WorkPermit::with([
             'location', 
@@ -1315,7 +1315,7 @@ class WorkPermitController extends Controller
         $permit = WorkPermit::findOrFail($id);
 
         // Jika izin kerja telah melewati tanggal masa berlaku, tolak otomatis
-        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today())) {
+        if ($permit->end_date && Carbon::parse($permit->end_date)->startOfDay()->lt(Carbon::today('Asia/Jakarta'))) {
             WorkPermitService::syncExpiredPermits();
             return response()->json([
                 'success' => false,
@@ -1338,7 +1338,7 @@ class WorkPermitController extends Controller
             'role_at_action' => $roleCode,
             'action' => 'Close',
             'note' => $request->note ?? 'Penutupan izin kerja resmi & verifikasi safety housekeeping selesai.',
-            'action_date' => now(),
+            'action_date' => now('Asia/Jakarta'),
         ]);
 
         Notification::create([

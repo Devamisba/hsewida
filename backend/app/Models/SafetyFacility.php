@@ -105,8 +105,8 @@ class SafetyFacility extends Model
                 return 'AMAN';
             }
 
-            $today = Carbon::today();
-            $expiredDate = Carbon::parse($cycle->expired_at)->startOfDay();
+            $today = Carbon::today('Asia/Jakarta');
+            $expiredDate = Carbon::parse($cycle->expired_at, 'Asia/Jakarta')->startOfDay();
 
             if ($today->gt($expiredDate)) {
                 return 'KADALUARSA';
@@ -131,9 +131,9 @@ class SafetyFacility extends Model
             }
 
             if ($schedule->terakhir_diperiksa) {
-                $lastInspected = Carbon::parse($schedule->terakhir_diperiksa)->startOfDay();
+                $lastInspected = Carbon::parse($schedule->terakhir_diperiksa, 'Asia/Jakarta')->startOfDay();
                 $interval = $schedule->interval_pemeriksaan_hari ?: 30;
-                $daysSince = Carbon::today()->diffInDays($lastInspected);
+                $daysSince = Carbon::today('Asia/Jakarta')->diffInDays($lastInspected);
 
                 if ($daysSince > $interval) {
                     return 'JADWAL_TERLEWAT';
@@ -160,8 +160,8 @@ class SafetyFacility extends Model
     public function getDaysUntilExpiredAttribute(): ?int
     {
         if ($this->tipe_item === 'CONSUMABLE' && $this->consumableCycle && $this->consumableCycle->expired_at) {
-            $today = Carbon::today();
-            $expired = Carbon::parse($this->consumableCycle->expired_at)->startOfDay();
+            $today = Carbon::today('Asia/Jakarta');
+            $expired = Carbon::parse($this->consumableCycle->expired_at, 'Asia/Jakarta')->startOfDay();
             if ($today->gt($expired)) {
                 return -1 * abs((int)$today->diffInDays($expired));
             }
@@ -201,9 +201,9 @@ class SafetyFacility extends Model
             if (!$this->conditionSchedule->terakhir_diperiksa) {
                 return true;
             }
-            $last = Carbon::parse($this->conditionSchedule->terakhir_diperiksa)->startOfDay();
+            $last = Carbon::parse($this->conditionSchedule->terakhir_diperiksa, 'Asia/Jakarta')->startOfDay();
             $interval = $this->conditionSchedule->interval_pemeriksaan_hari ?: 30;
-            return Carbon::today()->diffInDays($last) > $interval;
+            return Carbon::today('Asia/Jakarta')->diffInDays($last) > $interval;
         }
         return false;
     }

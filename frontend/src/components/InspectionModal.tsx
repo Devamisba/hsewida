@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { X, CheckCircle2, AlertTriangle, ArrowRight } from "lucide-react";
 import { api } from "@/services/api";
+import { formatDateDDMMYY } from "@/lib/utils";
 
 interface CategoryOption {
   label: string;
@@ -694,7 +695,7 @@ export function InspectionModal({ isOpen, onClose, item, type, onSuccess }: Insp
                 {config.isConsumable ? (
                   <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
                     <span className="text-slate-600">Batas Kadaluarsa Media / Masa Berlaku:</span>
-                    <strong className="font-mono text-slate-900">{item.expired || item.consumableCycle?.expired_at || "-"}</strong>
+                    <strong className="font-mono text-slate-900">{formatDateDDMMYY(item.expired || item.consumableCycle?.expired_at)}</strong>
                   </div>
                 ) : (
                   <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">

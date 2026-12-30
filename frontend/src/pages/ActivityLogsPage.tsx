@@ -18,7 +18,7 @@ import {
 import { Header } from "@/components/Header";
 import { api, ActivityLogItem } from "@/services/api";
 import { auth } from "@/lib/auth";
-import { cn, parseLocalDate } from "@/lib/utils";
+import { cn, formatDateDDMMYY, getJakartaDateParts } from "@/lib/utils";
 import {
   ACTIVITY_ACTION_OPTIONS,
   ACTIVITY_MODULE_OPTIONS,
@@ -28,16 +28,14 @@ import {
 
 function formatLogTimestamp(ts?: string | null): { date: string; time: string } {
   if (!ts) return { date: "-", time: "-" };
-  const d = parseLocalDate(ts);
-  if (!d) return { date: ts, time: "" };
-  const date = d.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const time = `${pad(d.getHours())}.${pad(d.getMinutes())} WIB`;
-  return { date, time };
+  const date = formatDateDDMMYY(ts);
+  if (date === "-") return { date: ts, time: "" };
+  const parsed = new Date(
+    /Z|[+-]\d{2}:?\d{2}$/.test(ts.trim()) ? ts.trim() : `${ts.trim().replace(" ", "T")}+07:00`
+  );
+  if (isNaN(parsed.getTime())) return { date, time: "" };
+  const jkt = getJakartaDateParts(parsed);
+  return { date, time: `${jkt.hhmmDot} WIB` };
 }
 
 export default function ActivityLogsPage() {

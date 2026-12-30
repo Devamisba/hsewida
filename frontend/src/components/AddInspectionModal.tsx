@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { X, Save, ShieldAlert, AlertCircle, Clock, Calendar, CheckCircle2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getJakartaDateParts } from "@/lib/utils";
 import { api } from "@/services/api";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
 import { FacilityLocationOption, fetchActiveFacilityLocations } from "@/utils/facilityLocations";
@@ -66,9 +66,9 @@ export function AddInspectionModal({ isOpen, onClose, activeTab, onSuccess }: Ad
       setSelectedCategoryTab(initialCat);
       applyDefaultsForTab(initialCat);
 
-      // Default expired date: 1 year from now
-      const d = new Date();
-      d.setFullYear(d.getFullYear() + 1);
+      // Default expired date: 1 year from now (WIB)
+      const jkt = getJakartaDateParts();
+      const d = new Date(Date.UTC(Number(jkt.year) + 1, Number(jkt.month) - 1, Number(jkt.day)));
       setExpiredAt(d.toISOString().slice(0, 10));
       fetchActiveZoneNames().then((names) => {
         setZoneOptions(names);

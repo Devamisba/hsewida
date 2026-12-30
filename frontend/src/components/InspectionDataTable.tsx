@@ -22,7 +22,7 @@ import {
 import { api, SafetyFacility } from "@/services/api";
 import { auth } from "@/lib/auth";
 import { DEFAULT_AREA_ZONES, fetchActiveZoneNames } from "@/utils/areaZones";
-import { parseLocalDate, cn } from "@/lib/utils";
+import { formatDateTimeDDMMYY, getJakartaDateParts, cn } from "@/lib/utils";
 import { SubmitAuditReportConfirmModal } from "@/components/SubmitAuditReportConfirmModal";
 import { showSystemAlert } from "@/components/SystemAlertModal";
 import { exportAuditReportToPdf } from "@/utils/exportAuditReportPdf";
@@ -37,10 +37,7 @@ interface InspectionDataTableProps {
 }
 
 function getCurrentLocalMonth(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
+  return getJakartaDateParts().monthKey;
 }
 
 export function InspectionDataTable({ 
@@ -304,28 +301,7 @@ export function InspectionDataTable({
 
   // Format Helper
   const formatDateTime = (dateStr?: string) => {
-    if (!dateStr) return "-";
-    try {
-      const d = parseLocalDate(dateStr);
-      if (!d) return dateStr;
-      const hasTime = dateStr.includes(":") || (dateStr.includes("T") && dateStr.length > 10);
-      if (!hasTime) {
-        return d.toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        });
-      }
-      return d.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }) + " WIB";
-    } catch {
-      return dateStr;
-    }
+    return formatDateTimeDDMMYY(dateStr, { includeWib: true });
   };
 
   const dynamicZoneKeys = Array.from(
@@ -1461,7 +1437,7 @@ export function InspectionDataTable({
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between text-slate-300 gap-x-3">
-                    <span>Waktu Potret: {formatDateTime(activePhotoMeta?.inspection_date || new Date().toISOString())}</span>
+                    <span>Waktu Potret: {formatDateTime(activePhotoMeta?.inspection_date || getJakartaDateParts().isoDate)}</span>
                     <span className="font-mono text-cyan-300">GPS: {activePhotoMeta?.gps_coordinates || "-7.644263, 112.694194"} (±3m)</span>
                   </div>
                   <div className="text-slate-400">

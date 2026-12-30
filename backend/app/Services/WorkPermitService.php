@@ -22,7 +22,7 @@ class WorkPermitService
             $jakartaNow = Carbon::now('Asia/Jakarta');
             $today = $jakartaNow->toDateString();
             $currentTime = $jakartaNow->format('H:i');
-            $now = Carbon::now();
+            $now = $jakartaNow->copy();
             $totalChanged = 0;
 
             // 1. Izin Disetujui yang masa kerjanya telah tuntas:
@@ -102,7 +102,7 @@ class WorkPermitService
     public static function calculateSafeManHours(iterable $permits, ?Carbon $sinceDate = null): int
     {
         $safeManHours = 0;
-        $todayCarbon = Carbon::today();
+        $todayCarbon = Carbon::today('Asia/Jakarta');
         $minStart = $sinceDate ? $sinceDate->copy()->startOfDay() : null;
 
         foreach ($permits as $p) {

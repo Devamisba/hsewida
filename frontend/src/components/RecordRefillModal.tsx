@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { api } from "@/services/api";
+import { getJakartaDateParts } from "@/lib/utils";
 import {
   extractFailedChecklistItems,
   getDaysUntilDate,
@@ -21,8 +22,8 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
   const isP3k = facility?.category === "p3k" || facility?.tipe_fasilitas === "p3k";
 
   const defaultNewExp = (months = 12) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + months);
+    const jkt = getJakartaDateParts();
+    const d = new Date(Date.UTC(Number(jkt.year), Number(jkt.month) - 1 + months, Number(jkt.day)));
     return d.toISOString().slice(0, 10);
   };
 
@@ -56,9 +57,7 @@ export function RecordRefillModal({ isOpen, onClose, facility, onSuccess }: Reco
   const selectedDaysLeft = getDaysUntilDate(newExpiredAt);
 
   const setExtensionMonths = (months: number) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + months);
-    setNewExpiredAt(d.toISOString().slice(0, 10));
+    setNewExpiredAt(defaultNewExp(months));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

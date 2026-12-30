@@ -21,7 +21,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
-import { cn, parseLocalDate } from "@/lib/utils";
+import { cn, formatDateDDMMYY, formatDateTimeDDMMYY, getJakartaDateParts, parseLocalDate } from "@/lib/utils";
 import { api, SafetyFacility } from "@/services/api";
 import { PLANT_CENTER, syncGeofenceFromSettingsMap } from "@/utils/facilityCoordinates";
 import { auth } from "@/lib/auth";
@@ -31,20 +31,7 @@ import { isChecklistItemPassed } from "@/utils/facilityChecklist";
 type ViewMode = "CHOICE" | "PENGECEKAN";
 
 const formatDateTime = (dateStr?: string | null) => {
-  if (!dateStr) return "-";
-  try {
-    const d = parseLocalDate(dateStr);
-    if (!d || isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }) + " WIB";
-  } catch {
-    return dateStr;
-  }
+  return formatDateTimeDDMMYY(dateStr, { includeWib: true });
 };
 
 interface CategoryInspectionConfig {
@@ -568,16 +555,9 @@ export default function AparScanPage() {
       ctx.fillStyle = gradient;
       ctx.fillRect(0, height - bannerHeight, width, bannerHeight);
 
-      // 3. Render teks watermark digital resmi K3
-      const now = new Date();
-      const dateStr = now.toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }) + " WIB";
+      // 3. Render teks watermark digital resmi K3 (Asia/Jakarta real-time)
+      const jkt = getJakartaDateParts(new Date());
+      const dateStr = `${jkt.ddmmyy}, ${jkt.hhmmssDot} WIB`;
 
       const latStr = currentGps ? currentGps.lat.toFixed(6) : "-7.644263";
       const lngStr = currentGps ? currentGps.lng.toFixed(6) : "112.694194";
@@ -837,7 +817,7 @@ export default function AparScanPage() {
                   </span>
                   <div className="text-[11px] text-slate-500 mt-1 font-mono">
                     {categoryConfig.isConsumable 
-                      ? `Exp: ${facility.consumable_cycle?.expired_at || "-"}`
+                      ? `Exp: ${formatDateDDMMYY(facility.consumable_cycle?.expired_at)}`
                       : `Interval: ${facility.condition_schedule?.interval_pemeriksaan_hari || 30} Hari`}
                   </div>
                 </div>
@@ -1100,10 +1080,7 @@ export default function AparScanPage() {
                       // Tanggal inspeksi singkat jika ada
                       let inspDateLabel = "-";
                       if (monthInspections.length > 0) {
-                        const d = parseLocalDate(monthInspections[0].created_at || monthInspections[0].inspection_date);
-                        if (d) {
-                          inspDateLabel = `${d.getDate()} ${m.short}`;
-                        }
+                        inspDateLabel = formatDateDDMMYY(monthInspections[0].created_at || monthInspections[0].inspection_date);
                       }
 
                       return (
