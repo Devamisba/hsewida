@@ -8,7 +8,6 @@ import {
   CheckCircle2, 
   ChevronRight, 
   FileCheck, 
-  ScanLine, 
   AlertTriangle,
   ShieldCheck,
   ClipboardCheck,
@@ -250,7 +249,7 @@ export default function DashboardHSEPage() {
                   onClick={() => navigate('/review')}
                   className="flex-1 sm:flex-none whitespace-nowrap flex items-center justify-center gap-2 bg-success-container/30 text-success border border-success/30 px-3.5 py-2 rounded-lg hover:bg-success-container/50 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
                 >
-                  <ScanLine size={16} /> Antrean Review Izin
+                  <FileCheck size={16} /> Antrean Review Izin
                 </button>
               )}
               {canViewMonitoringPage && (
